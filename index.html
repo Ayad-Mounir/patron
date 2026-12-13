@@ -32,7 +32,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direct
 .r button{flex:1}
 .hint{color:var(--mute);font-size:12.5px;text-align:center;padding:4px}
 #grip{min-height:30px;border-width:2px 0 0;border-color:var(--acc);border-radius:0;font-size:12px;color:var(--acc);font-weight:700;flex:none}
-#bar{display:flex;gap:6px;padding:5px 8px;background:var(--bar);border-top:1px solid var(--edge)}
+#bar{display:flex;gap:3px;padding:5px 8px;background:var(--bar);border-top:1px solid var(--edge)}
 #bar button{flex:1;flex-direction:column;min-height:52px;font-size:11px;gap:0;padding:0}
 #bar span{font-size:20px;line-height:1.15}
 #toast{max-width:92vw;position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px;z-index:9}
@@ -67,6 +67,8 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 <button id="grip"></button>
 <div id="sheet"></div>
 <div id="bar">
+  <button data-m="point"><span>⊙</span>نقطة</button>
+  <button data-m="notch"><span>⊥</span>كرانة</button>
   <button data-m="rect"><span>▭</span>مستطيل</button>
   <button data-m="par"><span>∥</span>موازٍ</button>
   <button data-m="draw"><span>✏️</span>قلم</button>
@@ -161,7 +163,9 @@ function dhit(X,Y){const c=[];
   if(D.e)c.push(['de',Math.hypot(sx(D.e.x)-X,sy(D.e.y)-Y),28]);
   if(D.s)c.push(['ds',Math.hypot(sx(D.s.x)-X,sy(D.s.y)-Y),28]);
   let best='pan',bd=1e9;for(const[k,d,r]of c)if(d<r&&d<bd){bd=d;best=k}return best}
-function dragMove(X,Y){const k=drag.kind;if(k==='fm')return freeMove(X,Y);if(k[0]==='p')return pdrag(X,Y);
+function dragMove(X,Y){const k=drag.kind;if(k==='fm')return freeMove(X,Y);
+  if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);drag.off={x:q.x-wx(drag.X),y:q.y-wy(drag.Y)}}
+    return movePoint(psel,Math.round((wx(X)+drag.off.x)*10)/10,Math.round((wy(Y)+drag.off.y)*10)/10)}if(k[0]==='p')return pdrag(X,Y);
   if(k==='ds')D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);
   else if(k==='de')D.e=dsnap(X,Y);
   else if(k==='dh'){const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,Lc=Math.hypot(dx,dy)||1,mx=(D.s.x+D.e.x)/2,my=(D.s.y+D.e.y)/2;
@@ -218,6 +222,7 @@ function draw(){
     host(D.s,'#16a34a');host(D.e,'#dc2626');
     if(D.s)ring(D.s,'#16a34a');if(D.e)ring(D.e,'#dc2626');tag(D.s,'#16a34a');tag(D.e,'#dc2626')}
   if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke()}
+  drawPds(v);
   for(const p of doc.pts){const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);draw()}
@@ -294,7 +299,7 @@ function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add
 function pcXform(pc,fn,fh){snapshot();pcPtIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
   pc.ls.forEach(i=>{const l=LN(i);if(l.h){const h=fh(l.h);l.h={x:rd(h.x),y:rd(h.y)}}});save()}
 function dupPiece(pc){snapshot();const b=pcBox(pc),dx=rightEdge()-b.x0,map=new Map(),np=id=>{if(!map.has(id)){const q=P(id);map.set(id,ptAt(q.x+dx,q.y).id)}return map.get(id)},ls=[];
-  for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;if(l.i)nl.i=l.i;doc.lines.push(nl);ls.push(nl.id)}
+  for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;if(l.i)nl.i=l.i;if(l.nt)nl.nt=[...l.nt];doc.lines.push(nl);ls.push(nl.id)}
   doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name+' نسخة',ls});cutSel=new Set(ls);save();fit()}
 // touch hit-test for the selected piece: vertices / edge handles (edit) or the whole piece (move)
 function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
@@ -318,6 +323,48 @@ function innerTap(X,Y){const l=hitLn(X,Y);if(!l)return;const pc=curPiece(),outli
   const comp=[...piece(l)],ids=comp.some(i=>outline.has(i))?[l.id]:comp;
   if(pc){snapshot();const off=pc.ls.includes(l.id);ids.forEach(i=>{if(off){delete LN(i).i;pc.ls=pc.ls.filter(k=>k!==i)}else{LN(i).i=innerMode;if(!pc.ls.includes(i))pc.ls.push(i)}});cutSel=new Set(pc.ls);save()}
   else{const off=inner.has(l.id);ids.forEach(i=>off?inner.delete(i):inner.set(i,innerMode))}}
+// ---- PDS menus: Point (add / move / delete) and Notch ----
+let psub='move',nsub='add',psel=null,pdist='';
+const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A.y;return[(x*dx+y*dy)/L2,(y*dx-x*dy)/L2]};
+const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
+const dirty=ids=>PC().forEach(p=>{if(p.gb&&p.ls.some(i=>ids.includes(i)))p.gb.dirty=1});
+const ptPos=r=>r&&(r.p?P(r.p):LN(r.l)&&LN(r.l).v?pts(LN(r.l))[r.i+1]:null);
+function hitAny(X,Y){let best=null,bd=24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
+  doc.lines.forEach(l=>{t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
+function movePoint(r,x,y){if(r.p){const q=P(r.p);q.x=rd(x);q.y=rd(y);return}const l=LN(r.l),mid=pts(l).slice(1,-1);mid[r.i]={x,y};setV(l,mid)}
+// length along the line of the spot under the finger
+function alongAt(l,X,Y){const c=pts(l);let run=0,best=1e9,at=0;for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
+  t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy),n=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(d<best){best=d;at=run+t*n}run+=n}return at}
+// a typed distance is measured from the end nearest to the tap
+function wanted(l,X,Y){const L=llen(l);let d=alongAt(l,X,Y);const v=num(pdist);if(!isNaN(v)){if(v<=0||v>=L){toast('المسافة بين 0 و '+f(L));return null}d=d<L/2?v:L-v}else d=Math.round(d*10)/10;return d}
+function splitLine(l,d){const c=pts(l),L=plen(c);if(d<.05||d>L-.05)return toast('النقطة قريبة جداً من الطرف');snapshot();
+  const q=along(c,d),n=addPt(q.x,q.y),head=[],tail=[];let run=0;for(let i=1;i<c.length-1;i++){run+=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(run<d-.05)head.push(c[i]);else if(run>d+.05)tail.push(c[i])}
+  const nl={id:doc.n++,a:n.id,b:l.b},curved=!!(l.h||l.v),notes=(l.nt||[]).map(t=>t*L);if(l.g)nl.g=1;if(l.i)nl.i=l.i;dirty([l.id]);l.b=n.id;doc.lines.push(nl);
+  setV(l,curved?head:[]);setV(nl,curved?tail:[]);l.nt=notes.filter(x=>x<d).map(x=>x/d);nl.nt=notes.filter(x=>x>=d).map(x=>(x-d)/(L-d));
+  PC().forEach(p=>{const i=p.ls.indexOf(l.id);if(i>=0)p.ls.splice(i+1,0,nl.id)});psel={p:n.id};save();toast('تمت إضافة النقطة')}
+function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1);mid.splice(r.i,1);dirty([l.id]);setV(l,mid);save();return}
+  const at=doc.lines.filter(l=>l.a===r.p||l.b===r.p);if(at.length!==2)return toast('هذه النقطة لا يمكن حذفها (خاصها تجمع خطين)');
+  const[l,m]=at,end=k=>k.a===r.p?k.b:k.a;if(end(l)===end(m))return toast('لا يمكن: سيختفي الشكل');snapshot();
+  const c1=pts(l).slice(),c2=pts(m).slice();if(l.a===r.p)c1.reverse();if(m.b===r.p)c2.reverse();
+  const L1=plen(c1),L2=plen(c2),notes=[...(l.nt||[]).map(t=>(l.a===r.p?1-t:t)*L1),...(m.nt||[]).map(t=>L1+(m.b===r.p?1-t:t)*L2)];
+  const curved=l.h||l.v||m.h||m.v,mid=curved?[...c1.slice(1,-1),c1[c1.length-1],...c2.slice(1,-1)].filter((q,i)=>i!==c1.length-2):[];
+  dirty([l.id,m.id]);const a=end(l),b=end(m);l.a=a;l.b=b;doc.lines=doc.lines.filter(k=>k!==m);setV(l,mid);const T=plen(pts(l));l.nt=notes.map(x=>Math.min(1,x/(L1+L2)));
+  PC().forEach(p=>p.ls=p.ls.filter(i=>i!==m.id));clean();psel=null;save()}
+const notchAt=l=>(l.nt||[]).map((t,i)=>{const c=pts(l),L=plen(c);return{i,p:along(c,t*L),q:along(c,Math.min(L,t*L+.05)),o:along(c,Math.max(0,t*L-.05))}});
+function ptTap(X,Y){if(mode==='notch'){
+    if(nsub==='del'){let best=null,bd=24;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save()}return}
+    const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();(l.nt=l.nt||[]).push(d/llen(l));save();return}
+  if(psub==='add'){const l=hitLn(X,Y);if(!l)return;const d=wanted(l,X,Y);if(d!==null)splitLine(l,d);return}
+  const r=hitAny(X,Y);if(psub==='del'){if(r)deletePoint(r);return}psel=r;sheetOpen=sheetOpen||!!r}
+function drawPds(v){
+  // notches point to the inside of their piece
+  const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls),poly=seq&&cornersOf(seq).poly;
+    for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
+      g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
+  if(mode!=='point')return;for(const l of doc.lines)if(l.v)for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
+  const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke()}}
+
 function pdrag(X,Y){const k=drag.kind,pc=curPiece();if(!pc)return;
   if(!drag.pre){drag.pre=true;snapshot();drag.w0={x:wx(drag.X),y:wy(drag.Y)};drag.pts=pcPtIds(pc).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}});
     if(k==='pv'){const q=P(drag.tid);drag.off={x:q.x-drag.w0.x,y:q.y-drag.w0.y}}
@@ -332,7 +379,7 @@ function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;inner.clear();innerMode=0;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
+function setMode(m){mode=m;psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -341,7 +388,13 @@ function renderSheet(){
   const btn=(a,t,c,v,x)=>`<button data-a="${a}" data-v="${v||''}" class="${c||''}" ${x||''}>${t}</button>`;
   const org=btn('from','من البداية',from==='a'?'on':'','a')+btn('from','من النهاية',from==='b'?'on':'','b');
   let h='';
-  if(mode==='draw'){
+  if(mode==='point'){const q=ptPos(psel);h=`<div class="ttl">⊙ Point — النقطة</div><div class="r">${btn('psub','Add إضافة',psub==='add'?'on':'','add')}${btn('psub','Move تحريك',psub==='move'?'on':'','move')}${btn('psub','Delete حذف',psub==='del'?'on':'','del')}</div>`
+    +(psub==='add'?`<div class="r">${fl('pd','المسافة من أقرب طرف (اختياري)',pdist)}</div><div class="hint">اضغط على الخط</div>`
+    :psub==='del'?`<div class="hint">اضغط على النقطة</div>`
+    :q?`<div class="r">${fl('mx','X (+ يمين / − يسار)','0')}${fl('my','Y (+ أعلى / − أسفل)','0')}</div><div class="r">${btn('pmove','تحريك النقطة','on')}</div>`:`<div class="hint">اسحب النقطة، أو اضغط عليها لكتابة المسافة</div>`)}
+  else if(mode==='notch')h=`<div class="ttl">⊥ Notch — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
+    +(nsub==='add'?`<div class="r">${fl('pd','المسافة من أقرب طرف (اختياري)',pdist)}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
+  else if(mode==='draw'){
     if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
     else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
@@ -408,6 +461,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pundo'){const q=[...cutSel];q.pop();cutSel=new Set(q)}
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
+  else if(a==='psub'){psub=b.dataset.v;psel=null}
+  else if(a==='nsub')nsub=b.dataset.v;
+  else if(a==='pmove'){const q=ptPos(psel),dx=val('mx'),dy=val('my');if(q&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy)){snapshot();movePoint(psel,q.x+dx,q.y+dy);save()}}
   else if(a==='inmode')innerMode=innerMode===+b.dataset.v?0:+b.dataset.v;
   else if(a==='pmv'){const pc=curPiece(),dx=val('pmx'),dy=val('pmy');if(pc&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy))pcXform(pc,q=>({x:q.x+dx,y:q.y+dy}),h=>h);else toast('أدخل مسافة النقل X أو Y')}
   else if(a==='prot'){const pc=curPiece(),ang=val('pra');if(pc&&!isNaN(ang)){pcAng=ang;const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2,t=ang*Math.PI/180*(b.dataset.v==='r'?-1:1),c=Math.cos(t),s2=Math.sin(t);
@@ -423,6 +479,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='delp'&&sl){snapshot();const ids=piece(sl);doc.lines=doc.lines.filter(l=>!ids.has(l.id));clean();sel=null;save();toast('تم حذف القطعة')}
   render()};
 
+$('sheet').oninput=e=>{if(e.target.id==='pd')pdist=e.target.value};
 $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece(),t=e.target.value.trim();if(pc&&t){pc.name=t;save();draw()}return}if(mode!=='draw'||!D)return;const id=e.target.id,v=num(e.target.value);if(isNaN(v))return;let re=false;
   const on=pt=>{const l=LN(pt.line),L=llen(l);if(v<0||v>L)return toast('المدى من 0 إلى '+f(L));const sa=rd(from==='a'?v:L-v),q=along(pts(l),sa);pt.x=rd(q.x);pt.y=rd(q.y);pt.sa=sa};
   if(id==='ds'&&D.s&&D.s.line)on(D.s);
@@ -430,7 +487,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   else if((id==='dx'||id==='dy')&&D.s){re=!!(D.e&&D.e.line);const e0=D.e||D.s;D.e={x:e0.x,y:e0.y};D.e[id==='dx'?'x':'y']=rd((id==='dx'?D.s.x:D.s.y)+v)}
   else if(id==='db')D.k=v;
   draw();if(re)render();else sync()};
-const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;save();render()};
+const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
 $('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
 $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
 
@@ -439,7 +496,8 @@ const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.client
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(ptrs.size===2){if(drag&&drag.pre){doc=JSON.parse(past.pop())}drag=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,s:view.s,w:{x:wx((a[0]+b[0])/2),y:wy((a[1]+b[1])/2)}};return}
   if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};
-  if(document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
+  if(document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
+  if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()];view.s=Math.min(120,Math.max(.5,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));
@@ -450,9 +508,10 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
   if(!drag)return;const d=drag;drag=null;
   if(!d.moved){const now=Date.now();
     if(lastTap&&now-lastTap.t<350&&Math.hypot(X-lastTap.X,Y-lastTap.Y)<35){const on=!document.body.classList.contains('full');
-      if(on){cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
-    lastTap={t:now,X,Y,cut:[...cutSel],sel,pend:pend&&{...pend},D:D&&JSON.stringify(D)};
+      if(on){if(past.length>lastTap.n){doc=JSON.parse(past.pop());save()}cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
+    lastTap={t:now,X,Y,n:past.length,cut:[...cutSel],sel,pend:pend&&{...pend},D:D&&JSON.stringify(D)};
     if(document.body.classList.contains('full'))return;
+    if(mode==='point'||mode==='notch'){ptTap(X,Y);render();return}
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
     if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
     const l=hitLn(X,Y),x=wx(X),y=wy(Y),inBox=PC().find(p=>{const b=pcBox(p);return b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1}),owner=l&&PC().find(p=>p.ls.includes(l.id));
@@ -460,7 +519,7 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
     else if(l){if(cutSel.has(l.id))cutSel.delete(l.id);else{if(curPiece())cutSel=new Set();cutSel.add(l.id)}}
     else if(inBox)cutSel=new Set(inBox.ls);
     else if(curPiece())cutSel=new Set();
-    render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p'||d.kind==='fm')save();render()}};
+    render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p'||d.kind==='fm'||d.kind==='mv')save();render()}};
 cv.onpointercancel=e=>{ptrs.delete(e.pointerId);drag=null;if(!ptrs.size)pinch=null};
 cv.onwheel=e=>{e.preventDefault();const[X,Y]=xy(e),w={x:wx(X),y:wy(Y)};view.s=Math.min(120,Math.max(.5,view.s*(e.deltaY<0?1.1:.9)));view.ox=X-w.x*view.s;view.oy=Y+w.y*view.s;draw()};
 
@@ -518,6 +577,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
       L.poly.filter(q=>!L.turns.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3)).forEach(q=>point(q,'3'))});
     R.open.forEach(l=>poly(pts(l),'8',false));
     for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
+    ls.forEach(l=>(l.nt||[]).forEach(t=>{const c=pts(l);point(along(c,t*plen(c)),'4')}));
     ls.filter(l=>l.g).forEach(l=>{const c=pts(l);w(0,'LINE',8,'7',...xy(c[0]),11,mm(c[c.length-1].x),21,mm(c[c.length-1].y))});
     if(!R.loops.length||R.open.length)open.push(name);w(0,'ENDBLK',8,'1')});
   w(0,'ENDSEC',0,'SECTION',2,'ENTITIES');text({x:0,y:0},'ANSI/AAMA');text({x:0,y:-1.5},'Style Name: PATRON');text({x:0,y:-3},'Units: METRIC');
@@ -553,7 +613,7 @@ async function zipBuild(dir,changed){const parts=[],cens=[];let off=0;
 // every point of an imported piece remembers its place in the record
 const RAW=v=>Math.round(v*1e4/2.54);
 function livePoint(r){if(r.p)return P(r.p);const l=LN(r.l);return l?pts(l)[r.i+1]:null}
-function pieceEdits(pc){const now=pc.gb.map.map(r=>({r,q:livePoint(r)}));if(now.some(n=>!n.q))return{err:'تغير عدد النقط'};
+function pieceEdits(pc){if(pc.gb.dirty)return{err:'تغير عدد النقط'};const now=pc.gb.map.map(r=>({r,q:livePoint(r)}));if(now.some(n=>!n.q))return{err:'تغير عدد النقط'};
   // the piece's placement on screen is the displacement shared by most points
   const votes=new Map();for(const{r,q}of now){const k=Math.round((q.x-r.x)*100)+','+Math.round((q.y-r.y)*100);const v=votes.get(k)||{n:0,dx:q.x-r.x,dy:q.y-r.y};v.n++;votes.set(k,v)}
   const T=[...votes.values()].sort((a,b)=>b.n-a.n)[0];if(!T||(T.n<2&&now.length>2))return{err:'القطعة مدورة أو مقلوبة'};
@@ -568,6 +628,7 @@ async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)r
   for(const pc of mine.filter(p=>p.gb.z===k)){const R=pieceEdits(pc);if(R.err){bad.push(pc.name+' ('+R.err+')');continue}if(!R.edits.size)continue;
     const x=dir.es.find(e=>e.name===pc.gb.rec),P2=patch(await readEntry(x),R.edits);changed.set(x.name,P2.out);done.push(pc.name)}
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).i)))bad.push('الأشكال الداخلية الجديدة (استعمل DXF)');
+  if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).nt&&LN(i).nt.length)))bad.push('الكرانات الجديدة (استعمل DXF)');
   if(bad.length&&!confirm('هذه القطع لن يتم تعديلها في الملف:\n'+bad.join('\n')+'\nمتابعة؟'))return;
   const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
   toast(done.length?'ZIP — القطع المعدلة: '+done.join(', '):'ZIP — بدون أي تعديل (نسخة من الأصل)')}catch(e){toast('تعذر التصدير: '+e.message)}}
