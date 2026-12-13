@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>باترون</title>
+<meta name="theme-color" content="#0d6e6e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#faf9f6;--bar:#fff;--ink:#1a2332;--mute:#6b7280;--g1:#ece8de;--g2:#d6cfbf;--acc:#0d6e6e;--sel:#e8590c;--edge:#d9d3c7}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1419;--bar:#181f28;--ink:#e4e7eb;--mute:#94a3b8;--g1:#1c2530;--g2:#2a3540;--acc:#14b8b8;--sel:#fb923c;--edge:#2a3540}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px system-ui,-apple-system,sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+button{background:var(--bar);border:1px solid var(--edge);border-radius:10px;min-height:44px;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:disabled{opacity:.35}
+input{background:var(--bg);border:1px solid var(--edge);border-radius:10px;min-height:44px;width:100%;padding:0 6px;font-size:16px;direction:ltr;text-align:center}
+header{display:flex;gap:6px;padding:5px 8px;background:var(--bar);border-bottom:1px solid var(--edge)}
+header b{flex:1;align-self:center}
+header button{min-width:40px;min-height:38px;padding:0}
+#cw{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direction:ltr}
+#sheet{background:var(--bar);padding:6px 8px;display:flex;flex-direction:column;gap:6px;max-height:34vh;flex:none;overflow-y:auto}
+.ttl{font-weight:700;font-size:13px;color:var(--acc)}
+.r{display:flex;gap:6px;align-items:flex-end}
+.r label{flex:1;font-size:11px;color:var(--mute);display:flex;flex-direction:column;gap:2px;min-width:0}
+.r button{flex:1}
+.hint{color:var(--mute);font-size:12.5px;text-align:center;padding:4px}
+#grip{min-height:30px;border-width:2px 0 0;border-color:var(--acc);border-radius:0;font-size:12px;color:var(--acc);font-weight:700;flex:none}
+#bar{display:flex;gap:6px;padding:5px 8px;background:var(--bar);border-top:1px solid var(--edge)}
+#bar button{flex:1;flex-direction:column;min-height:52px;font-size:11px;gap:0;padding:0}
+#bar span{font-size:20px;line-height:1.15}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <b>باترون</b>
+  <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
+  <button id="undo">↶</button><button id="redo">↷</button>
+  <button id="fit">⊙</button><button id="exp">⬇</button><button id="clr">🗑</button>
+</header>
+<div id="cw"><canvas id="c"></canvas></div>
+<button id="grip"></button>
+<div id="sheet"></div>
+<div id="bar">
+  <button data-m="rect"><span>▭</span>مستطيل</button>
+  <button data-m="par"><span>∥</span>موازٍ</button>
+  <button data-m="draw"><span>✏️</span>قلم</button>
+  <button data-m="trim"><span>✂️</span>قص</button>
+  <button data-m="piece"><span>🧩</span>قطع</button>
+  <button data-m="del"><span>🗑</span>حذف</button>
+</div>
+<div id="toast"></div>
+
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),KEY='patron-step1';
+let doc={pts:[],lines:[],n:1},past=[],fut=[],view={ox:30,oy:300,s:14},W=0,H=0;
+let mode='piece',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,RH=30,OF=1;
+const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',pcAng=90;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pts&&d.lines)doc=d}catch(e){}
+doc.pieces=(doc.pieces||[]).filter(p=>p.ls);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
+const snapshot=()=>{past.push(JSON.stringify(doc));if(past.length>100)past.shift();fut=[]};
+const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)};
+const P=id=>doc.pts.find(p=>p.id===id),LN=id=>doc.lines.find(l=>l.id===id);
+const sx=x=>view.ox+x*view.s,sy=y=>view.oy-y*view.s,wx=X=>(X-view.ox)/view.s,wy=Y=>(view.oy-Y)/view.s;
+const num=s=>{const t=String(s||'').trim().replace(',','.').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));return t===''?NaN:Number(t)};
+const f=v=>String(Math.round(v*100)/100),rd=v=>Math.round(v*1000)/1000;
+function cpts(a,b,h,n=32){if(!h)return[a,b];const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,qx=mx+2*h.x,qy=my+2*h.y,o=[];
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t;o.push({x:u*u*a.x+2*u*t*qx+t*t*b.x,y:u*u*a.y+2*u*t*qy+t*t*b.y})}return o}
+const pts=l=>{const a=P(l.a),b=P(l.b);if(!l.v)return cpts(a,b,l.h);const dx=b.x-a.x,dy=b.y-a.y;return[a,...l.v.map(([u,w])=>({x:a.x+u*dx-w*dy,y:a.y+u*dy+w*dx})),b]};
+const plen=c=>c.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-c[i].x,p.y-c[i].y),0),llen=l=>plen(pts(l));
+function along(c,d){for(let i=1;i<c.length;i++){const n=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);
+  if(d<=n||i===c.length-1){const t=n?Math.min(1,d/n):0;return{x:c[i-1].x+t*(c[i].x-c[i-1].x),y:c[i-1].y+t*(c[i].y-c[i-1].y)}}d-=n}return c[0]}
+
+// ---- ops ----
+const addPt=(x,y)=>{const p={id:doc.n++,x:rd(x),y:rd(y)};doc.pts.push(p);return p};
+const ptAt=(x,y)=>doc.pts.find(p=>Math.hypot(p.x-x,p.y-y)<1e-3)||addPt(x,y);
+const connect=(a,b)=>{if(a===b||doc.lines.some(l=>(l.a===a&&l.b===b)||(l.a===b&&l.b===a)))return null;const l={id:doc.n++,a,b};doc.lines.push(l);return l};
+function piece(l){const ids=new Set([l.id]),ps=new Set([l.a,l.b]);for(let more=true;more;){more=false;for(const k of doc.lines)if(!ids.has(k.id)&&(ps.has(k.a)||ps.has(k.b))){ids.add(k.id);ps.add(k.a);ps.add(k.b);more=true}}return ids}
+const clean=()=>{doc.pts=doc.pts.filter(p=>doc.lines.some(l=>l.a===p.id||l.b===p.id))};
+// trim: works on the real curve (quadratic), straight cutters are treated as infinite lines
+const lerp=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t});
+const setCtrl=(l,A,Q,B)=>{const hx=(Q.x-(A.x+B.x)/2)/2,hy=(Q.y-(A.y+B.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)l.h={x:rd(hx),y:rd(hy)};else delete l.h};
+function crossings(A,C){const ga=lineG(A),gc=lineG(C),o=[],cr=(a,b)=>a.x*b.y-a.y*b.x,sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+  const at=t=>A.h?bz(ga.A,ga.Q,ga.B,t):lerp(ga.A,ga.B,t),add=t=>{const p=at(t);if(!o.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<.01))o.push({t,x:p.x,y:p.y})};
+  if(!C.h){const d=sub(gc.B,gc.A),F=t=>cr(d,sub(at(t),gc.A));
+    if(!A.h){const f0=F(0),f1=F(1);if(Math.abs(f1-f0)>1e-9)add(f0/(f0-f1));return o}
+    const N=400;let p=F(0);if(Math.abs(p)<1e-7)add(0);
+    for(let i=1;i<=N;i++){const v=F(i/N);if(Math.abs(v)<1e-7)add(i/N);else if(p*v<0&&Math.abs(p)>=1e-7){let lo=(i-1)/N,hi=i/N;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(F(m)*p>0)lo=m;else hi=m}add((lo+hi)/2)}p=v}
+    return o}
+  const c=qsamp(gc.A,gc.Q,gc.B,600),n=A.h?600:1,a=A.h?qsamp(ga.A,ga.Q,ga.B,n):[ga.A,ga.B];
+  for(let i=0;i<n;i++){const p=a[i],r=sub(a[i+1],p);for(let j=0;j<c.length-1;j++){const q=c[j],s2=sub(c[j+1],q),den=cr(r,s2);if(Math.abs(den)<1e-12)continue;
+    const u=cr(sub(q,p),s2)/den,w=cr(sub(q,p),r)/den;if(w<-1e-7||w>1+1e-7||(A.h&&(u<-1e-7||u>1+1e-7)))continue;add((i+u)/n)}}
+  return o}
+function trimTap(X,Y){const l=hitLn(X,Y),endOf=(k)=>{const a=P(k.a),b=P(k.b);return Math.hypot(sx(a.x)-X,sy(a.y)-Y)<=Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};
+  if(!pend){if(!l)return;pend={id:l.id,end:endOf(l),x:wx(X),y:wy(Y)};sel={t:'l',id:l.id};return}
+  if(!l){pend=null;sel=null;return}
+  if(l.id===pend.id){Object.assign(pend,{end:endOf(l),x:wx(X),y:wy(Y)});return}
+  const A=LN(pend.id);if(A.v||l.v){toast('قص منحنيات جربر غير متوفر بعد');pend=null;sel=null;return}
+  const g0=lineG(A),all=crossings(A,l).filter(c=>pend.end==='a'?c.t<1-1e-6:c.t>1e-6);
+  if(!all.length){toast(A.h||l.h?'الخطان لا يتقاطعان (المنحنى لا يمكن تمديده)':'الخطان متوازيان ولا يتقاطعان');return}
+  // several crossings: take the one nearest to where the line was tapped
+  all.sort((p,q)=>Math.hypot(p.x-pend.x,p.y-pend.y)-Math.hypot(q.x-pend.x,q.y-pend.y));
+  const c=all[0],curved=!!A.h;snapshot();const n=ptAt(c.x,c.y);
+  if(n.id===(pend.end==='a'?A.b:A.a)){past.pop();toast('لا يمكن القص هنا');return}
+  A[pend.end]=n.id;
+  if(curved){if(pend.end==='a')setCtrl(A,n,lerp(g0.Q,g0.B,c.t),g0.B);else setCtrl(A,g0.A,lerp(g0.A,g0.Q,c.t),n)}
+  clean();save();pend=null;sel=null;toast('تم القص عند التقاطع')}
+
+// parallel: true perpendicular offset. A curve is split into as few pieces as needed to stay within 0.3 mm
+function offsetLine(l,dist,dir){if(l.v)return{err:'الموازي لمنحنيات جربر غير متوفر بعد'};const g0=lineG(l),unit=(x,y)=>{const L=Math.hypot(x,y);return L<1e-9?null:{x:x/L,y:y/L}};
+  const chord=unit(g0.B.x-g0.A.x,g0.B.y-g0.A.y);if(!chord)return{err:'الخط قصير جداً'};
+  const side=(-chord.y)*dir[0]+chord.x*dir[1];if(Math.abs(side)<.02)return{err:'هذا الاتجاه على طول الخط — اختر اتجاهاً آخر'};
+  const sg=side>0?1:-1,move=(p,t)=>({x:p.x-t.y*sg*dist,y:p.y+t.x*sg*dist});
+  if(!l.h)return{segs:[{a:move(g0.A,chord),b:move(g0.B,chord)}]};
+  const tan=(q,t)=>{const u=1-t;return unit(u*(q.Q.x-q.A.x)+t*(q.B.x-q.Q.x),u*(q.Q.y-q.A.y)+t*(q.B.y-q.Q.y))||chord};
+  const split=(q,t)=>{const p=lerp(q.A,q.Q,t),r=lerp(q.Q,q.B,t),m=lerp(p,r,t);return[{A:q.A,Q:p,B:m},{A:m,Q:r,B:q.B}]};
+  const out=[];let bad=false;
+  const fit=(q,depth)=>{const t0=tan(q,0),t1=tan(q,1),a=move(q.A,t0),b=move(q.B,t1),den=t0.x*t1.y-t0.y*t1.x;
+    const u=((b.x-a.x)*t1.y-(b.y-a.y)*t1.x)/den,Q=Math.abs(den)<1e-4?lerp(a,b,.5):{x:a.x+u*t0.x,y:a.y+u*t0.y};
+    const near=p=>{let best=1e9;const c=qsamp(a,Q,b,120);for(let i=1;i<c.length;i++){const r={x:c[i].x-c[i-1].x,y:c[i].y-c[i-1].y},w=Math.max(0,Math.min(1,((p.x-c[i-1].x)*r.x+(p.y-c[i-1].y)*r.y)/(r.x*r.x+r.y*r.y||1)));best=Math.min(best,Math.hypot(p.x-c[i-1].x-w*r.x,p.y-c[i-1].y-w*r.y))}return best};
+    let err=0;for(let i=1;i<12;i++)err=Math.max(err,near(move(bz(q.A,q.Q,q.B,i/12),tan(q,i/12))));
+    if(err>.03&&depth<4)split(q,.5).forEach(k=>fit(k,depth+1));else{if(err>.1)bad=true;out.push({a,b,Q})}};
+  fit(g0,0);
+  return bad?{err:'البعد كبير على انحناء هذا الخط'}:{segs:out}}
+const hOf=()=>{const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,Lc=Math.hypot(dx,dy)||1,k=D.k||0,u=D.hu||0;return{x:-dy/Lc*k+dx/Lc*u,y:dx/Lc*k+dy/Lc*u}};
+const dpts=()=>cpts(D.s,D.e,D.type==='c'&&(D.k||D.hu)?hOf():null),dlen=()=>plen(dpts());
+const dpos=p=>{const L=llen(LN(p.line));return from==='a'?p.sa:L-p.sa};
+function dproj(l,X,Y){const c=pts(l);let run=0,best=1e9,sa=0;for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
+  t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy),n=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(d<best){best=d;sa=run+t*n}run+=n}
+  sa=Math.round(sa*10)/10;const q=along(c,sa);return{x:rd(q.x),y:rd(q.y),line:l.id,sa}}
+function dsnap(X,Y){const p=hitPt(X,Y);if(p)return{x:p.x,y:p.y,pt:p.id};const l=hitLn(X,Y);if(l)return dproj(l,X,Y);return{x:Math.round(wx(X)*2)/2,y:Math.round(wy(Y)*2)/2}}
+function dhit(X,Y){const c=[];
+  if(D.type==='c'&&D.s&&D.e){const h=hOf();c.push(['dh',Math.hypot(sx((D.s.x+D.e.x)/2+h.x)-X,sy((D.s.y+D.e.y)/2+h.y)-Y),44])}
+  if(D.e)c.push(['de',Math.hypot(sx(D.e.x)-X,sy(D.e.y)-Y),28]);
+  if(D.s)c.push(['ds',Math.hypot(sx(D.s.x)-X,sy(D.s.y)-Y),28]);
+  let best='pan',bd=1e9;for(const[k,d,r]of c)if(d<r&&d<bd){bd=d;best=k}return best}
+function dragMove(X,Y){const k=drag.kind;if(k[0]==='p')return pdrag(X,Y);
+  if(k==='ds')D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);
+  else if(k==='de')D.e=dsnap(X,Y);
+  else if(k==='dh'){const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,Lc=Math.hypot(dx,dy)||1,mx=(D.s.x+D.e.x)/2,my=(D.s.y+D.e.y)/2;
+    if(!drag.dh){const h=hOf();drag.dh={x:sx(mx+h.x)-drag.X,y:sy(my+h.y)-drag.Y}}
+    const px=wx(X+drag.dh.x)-mx,py=wy(Y+drag.dh.y)-my;
+    let kk=px*(-dy/Lc)+py*(dx/Lc),uu=px*dx/Lc+py*dy/Lc;
+    if(Math.hypot(kk,uu)*view.s<9){kk=0;uu=0}
+    D.k=Math.round(kk*10)/10;D.hu=Math.round(uu*10)/10}}
+function dTap(X,Y){if(!D)return;let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
+function sync(){if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
+  if(D.s&&D.s.line)set('ds',f(dpos(D.s)));
+  if(D.s&&D.e){set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
+function hitPt(X,Y){let best=null,bd=22;for(const p of doc.pts){const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd){bd=d;best=p}}return best}
+function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){const c=pts(l);for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
+  t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy);if(d<bd){bd=d;best=l}}}return best}
+
+// ---- drawing ----
+function draw(){
+  const S=getComputedStyle(document.documentElement),v=n=>S.getPropertyValue('--'+n).trim();
+  g.fillStyle=v('bg');g.fillRect(0,0,W,H);
+  const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
+  const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
+  const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
+  if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
+  for(const l of doc.lines){const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);if(l.g)g.setLineDash([10,4,2,4]);c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
+    if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
+  for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(p.name,sx((b.x0+b.x1)/2),sy((b.y0+b.y1)/2))}
+  if(mode==='piece'){const mk=C=>{for(const w of C.verts)if(w.sharp){const X=sx(w.x),Y=sy(w.y);g.fillStyle='#dc2626';g.fillRect(X-5,Y-5,10,10);g.strokeStyle='#fff';g.lineWidth=1.5;g.strokeRect(X-5,Y-5,10,10);
+      const t=f(w.interior)+'°';g.font='700 11px system-ui';const tw=g.measureText(t).width+8,tx=X+w.ox*24,ty=Y-w.oy*24;g.fillStyle='rgba(220,38,38,.92)';g.fillRect(tx-tw/2,ty-8,tw,16);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,tx,ty)}};
+    if(cutRes&&cutRes.C)mk(cutRes.C);if(pcInfo){const c0=curPiece(),C=c0&&pcInfo.get(c0.id);if(C)mk(C)}
+    const cp=curPiece();
+    if(!cp)[...cutSel].filter(LN).forEach((id,i)=>{const c=pts(LN(id)),m=along(c,plen(c)*.3),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),X,Y)});
+    if(cutRes&&cutRes.seq)for(const e of cutRes.seq){const m=bz(e.a,e.Q,e.b,.5),dx=e.b.x-e.a.x,dy=-(e.b.y-e.a.y),L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,X=sx(m.x),Y=sy(m.y);
+      g.fillStyle=v('sel');g.beginPath();g.moveTo(X+ux*9,Y+uy*9);g.lineTo(X-ux*6-uy*7,Y-uy*6+ux*7);g.lineTo(X-ux*6+uy*7,Y-uy*6-ux*7);g.fill()}
+    if(cp){if(pcTool==='edit'){
+        for(const i of cp.ls){const l=LN(i);if(l.v)continue;const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0},X=sx((A.x+B.x)/2+h.x),Y=sy((A.y+B.y)/2+h.y);g.fillStyle=v('sel');g.strokeStyle='#fff';g.lineWidth=2;g.fillRect(X-7,Y-7,14,14);g.strokeRect(X-7,Y-7,14,14)}
+        for(const id of pcPtIds(cp)){const q=P(id);g.fillStyle='#fff';g.strokeStyle=v('acc');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),10,0,7);g.fill();g.stroke()}}
+      else{const b=pcBox(cp);g.save();g.setLineDash([6,4]);g.strokeStyle=v('sel');g.lineWidth=1.5;g.strokeRect(sx(b.x0)-8,sy(b.y1)-8,(b.x1-b.x0)*view.s+16,(b.y1-b.y0)*view.s+16);g.restore();
+        g.fillStyle=v('sel');g.font='700 18px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('✥',sx((b.x0+b.x1)/2),sy(b.y1)-20)}}}
+  const sl=sel&&sel.t==='l'&&LN(sel.id);
+  if(sl){const a=P(sl.a),b=P(sl.b),an=Math.atan2(sy(b.y)-sy(a.y),sx(b.x)-sx(a.x)),X=sx(b.x),Y=sy(b.y);
+    g.fillStyle=g.strokeStyle=v('sel');g.beginPath();g.moveTo(X,Y);g.lineTo(X-14*Math.cos(an-.4),Y-14*Math.sin(an-.4));g.lineTo(X-14*Math.cos(an+.4),Y-14*Math.sin(an+.4));g.fill();
+    g.lineWidth=2;g.beginPath();g.arc(sx(a.x),sy(a.y),9,0,7);g.stroke()}
+  if(mode==='draw'&&D){const ring=(p,col)=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke();g.beginPath();g.arc(sx(p.x),sy(p.y),4,0,7);g.fill()};
+    if(D.s&&D.e){const c=dpts();g.setLineDash([7,5]);g.strokeStyle=v('sel');g.lineWidth=2.5;g.beginPath();c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);
+      if(D.type==='c'){const h=hOf(),X=sx((D.s.x+D.e.x)/2+h.x),Y=sy((D.s.y+D.e.y)/2+h.y);
+        g.save();g.setLineDash([2,4]);g.lineWidth=1;g.strokeStyle=v('sel');g.beginPath();g.moveTo(sx(D.s.x),sy(D.s.y));g.lineTo(X,Y);g.lineTo(sx(D.e.x),sy(D.e.y));g.stroke();g.restore();
+        g.fillStyle=v('sel');g.globalAlpha=.25;g.beginPath();g.arc(X,Y,26,0,7);g.fill();g.globalAlpha=1;
+        g.beginPath();g.arc(X,Y,13,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(X,Y,4,0,7);g.fill()}}
+    const host=(p,col)=>{if(!p||!p.line||!LN(p.line))return;const c=pts(LN(p.line)),L=plen(c),a0=from==='a'?0:p.sa,a1=from==='a'?p.sa:L;g.strokeStyle=col;g.globalAlpha=.8;g.lineWidth=5;g.beginPath();for(let i=0;i<=24;i++){const q=along(c,a0+(a1-a0)*i/24);g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y))}g.stroke();g.globalAlpha=1};
+    const tag=(p,col)=>{if(!p||!p.line||!LN(p.line))return;const t=f(dpos(p));g.font='700 12px system-ui';const w=g.measureText(t).width+10,x=sx(p.x),y=sy(p.y)-28;g.fillStyle=col;g.fillRect(x-w/2,y-9,w,18);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y)};
+    host(D.s,'#16a34a');host(D.e,'#dc2626');
+    if(D.s)ring(D.s,'#16a34a');if(D.e)ring(D.e,'#dc2626');tag(D.s,'#16a34a');tag(D.e,'#dc2626')}
+  if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke()}
+  for(const p of doc.pts){const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
+}
+function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);draw()}
+function fit(){if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
+  const xs=doc.pts.map(p=>p.x),ys=doc.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  view.s=Math.max(.5,Math.min(40,Math.min((W-60)/Math.max(x1-x0,10),(H-80)/Math.max(y1-y0,10))));
+  view.ox=W/2-(x0+x1)/2*view.s;view.oy=H/2+(y0+y1)/2*view.s;draw()}
+
+
+// ---- pieces: pick boundary lines in clockwise order -> cut -> move / edit ----
+const PC=()=>{const a=doc.pieces||[];a.forEach(p=>p.ls=p.ls.filter(LN));return doc.pieces=a.filter(p=>p.ls.length)};
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const curPiece=()=>{const ids=[...cutSel].filter(LN);return ids.length?PC().find(p=>p.ls.length===ids.length&&p.ls.every(i=>cutSel.has(i))):null};
+const SHARP=5;
+function lineG(l){const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0};return{l,A,B,Q:{x:(A.x+B.x)/2+2*h.x,y:(A.y+B.y)/2+2*h.y},m:(h.x||h.y)?64:1}}
+const bz=(A,Q,B,t)=>{const u=1-t;return{x:u*u*A.x+2*u*t*Q.x+t*t*B.x,y:u*u*A.y+2*u*t*Q.y+t*t*B.y}};
+const qsamp=(A,Q,B,n=20)=>{const o=[];for(let i=0;i<=n;i++)o.push(bz(A,Q,B,i/n));return o};
+const subQ=(g,t0,t1)=>{const c0=(1-t0)*(1-t1),c1=t0*(1-t1)+t1*(1-t0),c2=t0*t1;return{x:c0*g.A.x+c1*g.Q.x+c2*g.B.x,y:c0*g.A.y+c1*g.Q.y+c2*g.B.y}};
+// outline -> area, perimeter, every vertex with its interior angle; sharp = real corner (tangent break)
+function cornersOf(seq){const poly=[];let len=0;seq.forEach(e=>{const c=e.c||qsamp(e.a,e.Q,e.b);len+=plen(c);poly.push(...c.slice(0,-1))});
+  let ar=0;for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y}ar/=2;
+  const sg=ar>=0?1:-1,verts=[],dir=(p,q,fb)=>{let x=q.x-p.x,y=q.y-p.y,L=Math.hypot(x,y);if(L<1e-9){x=fb.x;y=fb.y;L=Math.hypot(x,y)||1}return{x:x/L,y:y/L}};
+  for(let i=0;i<seq.length;i++){const e0=seq[(i+seq.length-1)%seq.length],e1=seq[i],
+    din=dir(e0.c?e0.c[e0.c.length-2]:e0.Q,e0.b,{x:e0.b.x-e0.a.x,y:e0.b.y-e0.a.y}),dout=dir(e1.a,e1.c?e1.c[1]:e1.Q,{x:e1.b.x-e1.a.x,y:e1.b.y-e1.a.y}),
+    deg=Math.atan2(din.x*dout.y-din.y*dout.x,din.x*dout.x+din.y*dout.y)*sg*180/Math.PI,
+    bx=-din.x+dout.x,by=-din.y+dout.y,L=Math.hypot(bx,by)||1,o=deg>0?-1:1;
+    verts.push({x:e1.a.x,y:e1.a.y,interior:rd(180-deg),sharp:Math.abs(deg)>SHARP,ox:o*bx/L,oy:o*by/L})}
+  return{sarea:ar,area:Math.abs(ar),len,poly,verts}}
+const sharpOf=C=>C.verts.filter(v=>v.sharp),angTxt=C=>sharpOf(C).map(v=>f(v.interior)+'°').join('  ');
+// ordered closed loop made of existing lines (pieces already on the page)
+function loopSeq(ids){const ls=[...ids].map(LN).filter(l=>l&&!l.g);if(ls.length<2)return null;const deg=new Map();
+  ls.forEach(l=>{deg.set(l.a,(deg.get(l.a)||0)+1);deg.set(l.b,(deg.get(l.b)||0)+1)});if(![...deg.values()].every(d=>d===2))return null;
+  const mk=(l,rev)=>{const g=lineG(l),e=rev?{a:g.B,b:g.A,Q:g.Q}:{a:g.A,b:g.B,Q:g.Q};if(l.v){e.c=pts(l).slice();if(rev)e.c.reverse()}return e},rest=new Set(ls);let best=null;
+  while(rest.size){const first=rest.values().next().value,seq=[mk(first,false)],head=first.a;let at=first.b;rest.delete(first);
+    while(at!==head){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)return null;const rev=nx.b===at;seq.push(mk(nx,rev));at=rev?nx.a:nx.b;rest.delete(nx)}
+    const area=cornersOf(seq).area;if(!best||area>best.area)best={area,seq}}
+  return best&&best.seq}
+// the lines in the order they were tapped: each one is trimmed between its crossing with the previous and the next line
+function chain(ids){const gs=ids.map(LN).filter(Boolean).map(lineG),n=gs.length;
+  if(n<2)return{err:'اختر خطين على الأقل بالتسلسل حول القطعة'};
+  gs.forEach(g=>{g.v=[];for(let i=0;i<=g.m;i++)g.v.push(g.m===1?(i?g.B:g.A):bz(g.A,g.Q,g.B,i/g.m))});
+  const cr=(a,b)=>a.x*b.y-a.y*b.x,E=1e-7,cl=u=>Math.min(1,Math.max(0,u));
+  const inter=(gi,gj)=>{const o=[];
+    for(let a=0;a<gi.m;a++){const p=gi.v[a],r={x:gi.v[a+1].x-p.x,y:gi.v[a+1].y-p.y};
+      for(let b=0;b<gj.m;b++){const q=gj.v[b],s2={x:gj.v[b+1].x-q.x,y:gj.v[b+1].y-q.y},den=cr(r,s2);if(Math.abs(den)<1e-12)continue;
+        const qp={x:q.x-p.x,y:q.y-p.y},u=cr(qp,s2)/den,w=cr(qp,r)/den;if(u<-E||u>1+E||w<-E||w>1+E)continue;
+        o.push({x:p.x+u*r.x,y:p.y+u*r.y,ti:(a+cl(u))/gi.m,tj:(b+cl(w))/gj.m})}}
+    for(const[ga,gb,sw]of[[gi,gj,0],[gj,gi,1]])for(const[e,te]of[[ga.A,0],[ga.B,1]])for(let b=0;b<gb.m;b++){
+      const p=gb.v[b],r={x:gb.v[b+1].x-p.x,y:gb.v[b+1].y-p.y},L2=r.x*r.x+r.y*r.y||1,u=cl(((e.x-p.x)*r.x+(e.y-p.y)*r.y)/L2);
+      if(Math.hypot(e.x-p.x-u*r.x,e.y-p.y-u*r.y)<3e-3){const tb=(b+u)/gb.m;o.push(sw?{x:e.x,y:e.y,ti:tb,tj:te}:{x:e.x,y:e.y,ti:te,tj:tb})}}
+    const r2=[];for(const c of o)if(!r2.some(d=>Math.hypot(d.x-c.x,d.y-c.y)<2e-3))r2.push(c);return r2};
+  const cand=[];
+  for(let i=0;i<n;i++){const j=(i+1)%n;cand.push(inter(gs[i],gs[j]));if(!cand[i].length)return{err:`الخط ${i+1} لا يلتقي مع الخط ${j+1} — اختر الخطوط بالتسلسل حول القطعة`,bad:[i,j]}}
+  const k=new Array(n).fill(0);let best=null;
+  const tryK=()=>{const seq=[];for(let i=0;i<n;i++){const en=cand[(i+n-1)%n][k[(i+n-1)%n]],ex=cand[i][k[i]],t0=en.tj,t1=ex.ti;
+      if(Math.abs(t0-t1)<1e-6||Math.hypot(en.x-ex.x,en.y-ex.y)<1e-3)return;
+      const g=gs[i];seq.push({a:{x:en.x,y:en.y},b:{x:ex.x,y:ex.y},Q:g.m===1?{x:(en.x+ex.x)/2,y:(en.y+ex.y)/2}:subQ(g,Math.min(t0,t1),Math.max(t0,t1))})}
+    const C=cornersOf(seq);if(C.area<1e-6)return;const sc=(C.sarea<0?1e6:0)+C.area;if(!best||sc>best.sc)best={sc,seq,C}};
+  if(cand.reduce((m,c)=>m*c.length,1)<=512){for(let more=true;more;){tryK();let i=0;while(i<n){if(++k[i]<cand[i].length)break;k[i]=0;i++}more=i<n}}else tryK();
+  return best?{seq:best.seq,C:best.C}:{err:'لا يمكن تكوين شكل مغلق بهذا الترتيب — اختر الخطوط واحداً تلو الآخر حول القطعة'}}
+function pcBox(p){const all=p.ls.filter(LN).flatMap(i=>pts(LN(i)));if(!all.length)return null;
+  const x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y));return{x0,y0,x1,y1,w:x1-x0,h:y1-y0}}
+function pcGeom(p){const b=pcBox(p),segs=p.ls.filter(LN).map(i=>pts(LN(i)).map(q=>({x:q.x-b.x0,y:q.y-b.y0})));return{name:p.name,w:b.w,h:b.h,segs}}
+const rightEdge=()=>{let r=-Infinity;doc.lines.forEach(l=>pts(l).forEach(q=>{if(q.x>r)r=q.x}));return r+4};
+function extract(remove){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
+  const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[];
+  for(const e of R.seq){const a=np(e.a),b=np(e.b);if(a===b)continue;const nl={id:doc.n++,a,b};doc.lines.push(nl);
+    const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id)}
+  doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:'قطعة '+doc.pn,ls});
+  if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
+  cutSel=new Set(ls);pcTool='move';save();fit();toast('تم قص القطعة — اسحبها لتحريكها أو عدّل نقاطها')}
+function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
+function pcXform(pc,fn,fh){snapshot();pcPtIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
+  pc.ls.forEach(i=>{const l=LN(i);if(l.h){const h=fh(l.h);l.h={x:rd(h.x),y:rd(h.y)}}});save()}
+function dupPiece(pc){snapshot();const b=pcBox(pc),dx=rightEdge()-b.x0,map=new Map(),np=id=>{if(!map.has(id)){const q=P(id);map.set(id,ptAt(q.x+dx,q.y).id)}return map.get(id)},ls=[];
+  for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;doc.lines.push(nl);ls.push(nl.id)}
+  doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name+' نسخة',ls});cutSel=new Set(ls);save();fit()}
+// touch hit-test for the selected piece: vertices / edge handles (edit) or the whole piece (move)
+function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
+  if(pcTool==='edit'){let best=null,bd=1e9;
+    for(const id of pcPtIds(pc)){const q=P(id),d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<26&&d<bd){bd=d;best={k:'pv',id}}}
+    if(best)return best;
+    for(const i of pc.ls){const l=LN(i);if(l.v)continue;const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0},d=Math.hypot(sx((A.x+B.x)/2+h.x)-X,sy((A.y+B.y)/2+h.y)-Y);if(d<26&&d<bd){bd=d;best={k:'pe',id:l.id}}}
+    return best||{k:'pan'}}
+  const b=pcBox(pc),x=wx(X),y=wy(Y);return b&&x>=b.x0-.5&&x<=b.x1+.5&&y>=b.y0-.5&&y<=b.y1+.5?{k:'pm'}:{k:'pan'}}
+function pickPiece(X,Y){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(own)return own;const x=wx(X),y=wy(Y);
+  return PC().map(p=>({p,b:pcBox(p)})).filter(({b})=>b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1).sort((m,n)=>m.b.w*m.b.h-n.b.w*n.b.h).map(m=>m.p)[0]}
+function pdrag(X,Y){const k=drag.kind,pc=curPiece();if(!pc)return;
+  if(!drag.pre){drag.pre=true;snapshot();drag.w0={x:wx(drag.X),y:wy(drag.Y)};drag.pts=pcPtIds(pc).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}});
+    if(k==='pv'){const q=P(drag.tid);drag.off={x:q.x-drag.w0.x,y:q.y-drag.w0.y}}
+    if(k==='pe'){const l=LN(drag.tid),A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0};drag.mid={x:(A.x+B.x)/2,y:(A.y+B.y)/2};drag.off={x:drag.mid.x+h.x-drag.w0.x,y:drag.mid.y+h.y-drag.w0.y}}}
+  const x=wx(X),y=wy(Y),r1=v=>Math.round(v*10)/10;
+  if(k==='pm'){const dx=r1(x-drag.w0.x),dy=r1(y-drag.w0.y);drag.pts.forEach(o=>{const q=P(o.id);q.x=rd(o.x+dx);q.y=rd(o.y+dy)})}
+  else if(k==='pv'){const q=P(drag.tid);q.x=r1(x+drag.off.x);q.y=r1(y+drag.off.y)}
+  else if(k==='pe'){const l=LN(drag.tid),hx=x+drag.off.x-drag.mid.x,hy=y+drag.off.y-drag.mid.y;if(Math.hypot(hx,hy)*view.s<8)delete l.h;else l.h={x:rd(hx),y:rd(hy)}}
+  if(pcInfo){const q=loopSeq(pc.ls);if(q)pcInfo.set(pc.id,cornersOf(q))}}
+function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
+  const body=ps.map(p=>{const ox=x;x+=p.w+3;return p.segs.map(sg=>'<path d="M'+sg.map(q=>f(q.x+ox)+' '+f(H2-1-q.y)).join('L')+'"/>').join('')
+    +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
+function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
+function setMode(m){mode=m;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
+
+// ---- fixed panel ----
+function renderSheet(){
+  const sp=sel&&sel.t==='p'&&P(sel.id),sl=sel&&sel.t==='l'&&LN(sel.id);
+  const fl=(id,lb,v)=>`<label>${lb}<input id="${id}" inputmode="decimal" value="${v===undefined?'':v}" autocomplete="off"></label>`;
+  const btn=(a,t,c,v,x)=>`<button data-a="${a}" data-v="${v||''}" class="${c||''}" ${x||''}>${t}</button>`;
+  const org=btn('from','من البداية',from==='a'?'on':'','a')+btn('from','من النهاية',from==='b'?'on':'','b');
+  let h='';
+  if(mode==='draw'){
+    if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
+    else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
+      pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
+      h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
+      +pr('s','🟢 البداية',S,'ds')+pr('e','🔴 النهاية',E,'de')
+      +(S&&E?`<div class="r">${fl('dx','X (+ يمين / − يسار)',f(E.x-S.x))}${fl('dy','Y (+ أعلى / − أسفل)',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء (سم)',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على خط لوضع نقطة البداية':'اضغط مكان النهاية أو على خط آخر'}</div>`)
+      +`<div class="r">${btn('dgo',`ارسم${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`}}
+  else if(mode==='rect')h=`<div class="ttl">▭ مستطيل</div><div class="r">${fl('rw','X (+ يمين / − يسار)')}${fl('rh','Y (+ أعلى / − أسفل)')}</div>
+    <div class="r"><button data-a="rect" class="on">إنشاء المستطيل</button></div>
+    <div class="hint">${sp?'يبدأ من النقطة المحددة، والإشارة تحدد الاتجاه':'يبدأ من وسط الشاشة — أو اضغط نقطة لتبدأ منها'}</div>`;
+  else if(mode==='par')h=`<div class="ttl">∥ خط موازٍ</div>`+(sl?`<div class="r">${fl('of','البعد (سم)')}</div>
+    <div class="r"><button data-a="par" data-v="0,1" class="on">↑ أمام</button><button data-a="par" data-v="0,-1" class="on">↓ خلف</button></div>
+    <div class="r"><button data-a="par" data-v="-1,0" class="on">← شمال</button><button data-a="par" data-v="1,0" class="on">→ يمين</button></div>
+    <div class="hint">طول الخط ${f(llen(sl))} سم — اكتب البعد ثم اضغط اتجاه السهم</div>`:`<div class="hint">اضغط على خط لاختياره</div>`);
+  else if(mode==='trim')h=`<div class="ttl">✂️ قص</div>`+(pend?`<div class="hint">٢) اضغط على الخط الذي سيُقص عنده (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيتحرك</div><div class="r"><button data-a="tcancel">إلغاء</button></div>`:`<div class="hint">١) اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
+  else if(mode==='piece'){const ids=[...cutSel].filter(LN),R=cutRes,pcm=curPiece(),m=PC().length;
+    if(pcm){const C=pcInfo&&pcInfo.get(pcm.id),G=pcGeom(pcm);
+      h=`<div class="ttl">🧩 ${esc(pcm.name)}</div><div class="r">${fl('pn','اسم القطعة',pcm.name.replace(/"/g,'&quot;'))}</div>`
+        +(C?`<div class="hint">${f(G.w)} × ${f(G.h)} سم — المحيط ${f(C.len)} سم — المساحة ${f(C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(C).length}</b>${sharpOf(C).length?' — '+angTxt(C):''}</div>`:`<div class="hint">${f(G.w)} × ${f(G.h)} سم — ⚠ غير مغلقة</div>`)
+        +`<div class="r">${btn('ptool','✋ تحريك',pcTool==='move'?'on':'','move')}${btn('ptool','✎ تعديل النقاط',pcTool==='edit'?'on':'','edit')}</div>
+        <div class="hint">${pcTool==='move'?'اسحب القطعة بإصبعك لتحريكها':'اسحب الدوائر لتحريك الزوايا، والمربعات لتقويس الضلع'}</div>
+        <div class="r">${fl('pmx','نقل X (سم)','0')}${fl('pmy','نقل Y (سم)','0')}${btn('pmv','نقل','on')}</div>
+        <div class="r">${fl('pra','الزاوية (°)',f(pcAng))}${btn('prot','↺ تدوير','','l')}${btn('prot','↻ تدوير','','r')}</div>
+        <div class="r">${btn('pflip','⇋ قلب أفقي','','x')}${btn('pflip','⇅ قلب عمودي','','y')}${btn('pdup','⧉ نسخ')}</div>
+        <div class="r">${btn('pexp','⬇ تصدير SVG','on')}${btn('pdel','🗑 حذف')}${btn('pclear','إلغاء')}</div>`}
+    else h=`<div class="ttl">🧩 قص قطعة — اختر الخطوط بالتسلسل ↻ باتجاه عقارب الساعة</div>`+(ids.length?
+        (R&&R.seq?`<div class="hint">✓ ${ids.length} خط — شكل مغلق: المحيط ${f(R.C.len)} سم، المساحة ${f(R.C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(R.C).length}</b>${sharpOf(R.C).length?' — '+angTxt(R.C):''}</div>${R.C.sarea>0?'<div class="hint">ملاحظة: الاختيار كان عكس عقارب الساعة — النتيجة صحيحة</div>':''}`
+          :`<div class="hint">${ids.length<2?'اختر الخط التالي (الأرقام تُظهر الترتيب)':'⚠ '+esc(R?R.err:'')}</div>`)
+        +`<div class="r">${btn('pextract','✂ قص القطعة','on','',R&&R.seq?'':'disabled')}${btn('pextractdel','قص + حذف الأصل','','',R&&R.seq?'':'disabled')}</div>
+        <div class="r">${btn('pundo','↶ إزالة آخر خط')}${btn('pclear','إلغاء')}</div>`
+        :`<div class="hint">اضغط على خطوط حدود القطعة واحداً تلو الآخر باتجاه عقارب الساعة؛ الأرقام تُظهر الترتيب والخطوط يمكن أن تتقاطع وتتجاوز الزاوية. لتحريك قطعة مقصوصة اضغط داخلها.</div>`)
+      +(m?`<div class="r">${btn('pexpall','⬇ تصدير كل القطع ('+m+')')}</div>`:'')}
+  else h=`<div class="ttl">🗑 حذف</div>`+(sl?`<div class="r"><button data-a="dell" class="danger">حذف الخط</button><button data-a="delp" class="danger">حذف القطعة كاملة</button></div>
+    <div class="hint">القطعة = كل الخطوط المتصلة بالخط المحدد (تظهر بالبرتقالي الفاتح)</div>`:`<div class="hint">اضغط على خط لاختياره</div>`);
+  $('sheet').innerHTML=h;const pc=mode==='piece'&&curPiece();$('sheet').style.display=sheetOpen?'flex':'none';
+  $('grip').textContent=(sheetOpen?'▼ إخفاء القائمة':'▲ إظهار القائمة')+(pc?' — '+pc.name:'')}
+let sheetOpen=false;
+$('grip').onclick=()=>{sheetOpen=!sheetOpen;renderSheet()};
+function render(){if(mode==='piece'){{const ids=[...cutSel].filter(LN);cutRes=ids.length&&!curPiece()?chain(ids):null}pcInfo=new Map();PC().forEach(p=>{const q=loopSeq(p.ls);if(q)pcInfo.set(p.id,cornersOf(q))})}
+  document.querySelectorAll('#bar [data-m]').forEach(b=>b.classList.toggle('on',mode===b.dataset.m||(b.dataset.m==='piece'&&mode==='pcs')));
+  $('undo').disabled=!past.length;$('redo').disabled=!fut.length;renderSheet();draw()}
+document.querySelectorAll('#bar [data-m]').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+
+$('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,val=id=>num($(id).value);
+  const sp=sel&&sel.t==='p'&&P(sel.id),sl=sel&&sel.t==='l'&&LN(sel.id);
+  if(a==='rect'){const w=val('rw'),h=val('rh');if(!w||!h||isNaN(w)||isNaN(h))return toast('أدخل X و Y (بالموجب أو السالب)');
+    snapshot();const x0=sp?sp.x:Math.round(wx(W/2)-w/2),y0=sp?sp.y:Math.round(wy(H/2)-h/2);
+    const c=[[x0,y0],[x0+w,y0],[x0+w,y0+h],[x0,y0+h]].map(([x,y])=>ptAt(x,y));c.forEach((p,i)=>connect(p.id,c[(i+1)%4].id));
+    sel=null;save();if(w*view.s>W*.9||h*view.s>H*.8)fit()}
+  else if(a==='par'&&sl){const o=val('of');if(!(o>0))return toast('أدخل البعد (سم)');const R=offsetLine(sl,o,b.dataset.v.split(',').map(Number));if(R.err)return toast(R.err);snapshot();
+    for(const q of R.segs){const nl=connect(ptAt(q.a.x,q.a.y).id,ptAt(q.b.x,q.b.y).id);if(nl&&q.Q)setCtrl(nl,q.a,q.Q,q.b)}
+    save();toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
+  else if(a==='fromtog')from=from==='a'?'b':'a';
+  else if(a==='dtype'){if(D)D.type=b.dataset.v;else D={type:b.dataset.v,s:null,e:null,k:0,hu:0,act:'s'}}
+  else if(a==='dstop')D=null;
+  else if(a==='act'&&D)D.act=b.dataset.v;
+  else if(a==='dgo'&&D&&D.s&&D.e){if(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)<1e-3)return toast('نقطتا البداية والنهاية متطابقتان');
+    snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
+    D.s=null;D.e=null;D.k=0;D.hu=0;D.act='s';save();toast('تم الرسم — اختر نقطة بداية جديدة')}
+  else if(a==='tcancel'){pend=null;sel=null}
+  else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
+  else if(a==='pundo'){const q=[...cutSel];q.pop();cutSel=new Set(q)}
+  else if(a==='pclear')cutSel=new Set();
+  else if(a==='ptool')pcTool=b.dataset.v;
+  else if(a==='pmv'){const pc=curPiece(),dx=val('pmx'),dy=val('pmy');if(pc&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy))pcXform(pc,q=>({x:q.x+dx,y:q.y+dy}),h=>h);else toast('أدخل مسافة النقل X أو Y')}
+  else if(a==='prot'){const pc=curPiece(),ang=val('pra');if(pc&&!isNaN(ang)){pcAng=ang;const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2,t=ang*Math.PI/180*(b.dataset.v==='r'?-1:1),c=Math.cos(t),s2=Math.sin(t);
+    pcXform(pc,q=>({x:cx+(q.x-cx)*c-(q.y-cy)*s2,y:cy+(q.x-cx)*s2+(q.y-cy)*c}),h=>({x:h.x*c-h.y*s2,y:h.x*s2+h.y*c}))}}
+  else if(a==='pflip'){const pc=curPiece();if(pc){const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2;
+    if(b.dataset.v==='x')pcXform(pc,q=>({x:2*cx-q.x,y:q.y}),h=>({x:-h.x,y:h.y}));else pcXform(pc,q=>({x:q.x,y:2*cy-q.y}),h=>({x:h.x,y:-h.y}));pc.ls.forEach(i=>{const l=LN(i);if(l.v)l.v=l.v.map(([u,w])=>[u,-w])});save()}}
+  else if(a==='pdup'){const pc=curPiece();if(pc)dupPiece(pc)}
+  else if(a==='pexp'){const pc=curPiece();if(pc)dlSvg(svgOf([pcGeom(pc)]),pc.name)}
+  else if(a==='pexpall'){const ps=PC();if(ps.length)dlSvg(svgOf(ps.map(pcGeom)),'patron-pieces')}
+  else if(a==='pdel'){const pc=curPiece();if(pc){snapshot();const rm=new Set(pc.ls);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();cutSel=new Set();save()}}
+  else if(a==='dell'&&sl){snapshot();doc.lines=doc.lines.filter(l=>l.id!==sl.id);clean();sel=null;save()}
+  else if(a==='delp'&&sl){snapshot();const ids=piece(sl);doc.lines=doc.lines.filter(l=>!ids.has(l.id));clean();sel=null;save();toast('تم حذف القطعة')}
+  render()};
+
+$('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece(),t=e.target.value.trim();if(pc&&t){pc.name=t;save();draw()}return}if(mode!=='draw'||!D)return;const id=e.target.id,v=num(e.target.value);if(isNaN(v))return;let re=false;
+  const on=pt=>{const l=LN(pt.line),L=llen(l);if(v<0||v>L)return toast('المدى من 0 إلى '+f(L));const sa=rd(from==='a'?v:L-v),q=along(pts(l),sa);pt.x=rd(q.x);pt.y=rd(q.y);pt.sa=sa};
+  if(id==='ds'&&D.s&&D.s.line)on(D.s);
+  else if(id==='de'&&D.e&&D.e.line)on(D.e);
+  else if((id==='dx'||id==='dy')&&D.s){re=!!(D.e&&D.e.line);const e0=D.e||D.s;D.e={x:e0.x,y:e0.y};D.e[id==='dx'?'x':'y']=rd((id==='dx'?D.s.x:D.s.y)+v)}
+  else if(id==='db')D.k=v;
+  draw();if(re)render();else sync()};
+const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;save();render()};
+$('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
+$('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
+$('exp').onclick=()=>{if(!doc.lines.length)return toast('لا يوجد رسم للتصدير');
+  const all=doc.lines.flatMap(l=>pts(l)),x0=Math.min(...all.map(p=>p.x))-1,y1=Math.max(...all.map(p=>p.y))+1,w=Math.max(...all.map(p=>p.x))+1-x0,h=y1-(Math.min(...all.map(p=>p.y))-1);
+  const d=doc.lines.map(l=>'<path d="M'+pts(l).map(p=>f(p.x-x0)+' '+f(y1-p.y)).join('L')+'"/>').join('');
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${f(w)}cm" height="${f(h)}cm" viewBox="0 0 ${f(w)} ${f(h)}" fill="none" stroke="#000" stroke-width=".05">${d}</svg>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download='patron.svg';a.click();toast('تم تصدير الملف بمقاس 1:1 سم')};
+
+// ---- touch / mouse (pan, pinch zoom, tap to select) ----
+const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
+  if(ptrs.size===2){if(drag&&drag.pre){doc=JSON.parse(past.pop())}drag=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,s:view.s,w:{x:wx((a[0]+b[0])/2),y:wy((a[1]+b[1])/2)}};return}
+  if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
+    if((r.k==='pan'||r.k==='pm')&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
+cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
+  if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()];view.s=Math.min(120,Math.max(.5,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));
+    view.ox=(a[0]+b[0])/2-pinch.w.x*view.s;view.oy=(a[1]+b[1])/2+pinch.w.y*view.s;draw();return}
+  if(!drag)return;if(!drag.moved&&Math.hypot(X-drag.X,Y-drag.Y)<8)return;
+  drag.moved=true;if(drag.kind!=='pan'){dragMove(X,Y);draw();sync()}else{view.ox=drag.ox+X-drag.X;view.oy=drag.oy+Y-drag.Y;draw()}};
+cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.size)pinch=null;return}
+  if(!drag)return;const d=drag;drag=null;
+  if(!d.moved){if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
+    const l=hitLn(X,Y),x=wx(X),y=wy(Y),inBox=PC().find(p=>{const b=pcBox(p);return b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1}),owner=l&&PC().find(p=>p.ls.includes(l.id));
+    if(owner&&(!cutSel.size||curPiece()))cutSel=new Set(owner.ls);
+    else if(l){if(cutSel.has(l.id))cutSel.delete(l.id);else{if(curPiece())cutSel=new Set();cutSel.add(l.id)}}
+    else if(inBox)cutSel=new Set(inBox.ls);
+    else if(curPiece())cutSel=new Set();
+    render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p')save();render()}};
+cv.onpointercancel=e=>{ptrs.delete(e.pointerId);drag=null;if(!ptrs.size)pinch=null};
+cv.onwheel=e=>{e.preventDefault();const[X,Y]=xy(e),w={x:wx(X),y:wy(Y)};view.s=Math.min(120,Math.max(.5,view.s*(e.deltaY<0?1.1:.9)));view.ox=X-w.x*view.s;view.oy=Y+w.y*view.s;draw()};
+
+// ---- Gerber AccuMark ZIP import (reads the base-size outline of each piece record) ----
+async function unzip(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('ليس ملف ZIP');
+  const out=[];let p=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i>0;i--){const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),lo=v.getUint32(p+42,true),
+    s=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),raw=u.slice(s,s+cs);p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
+    out.push(m===0?raw:new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))}
+  return out}
+function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))!=='XGGT'||d[122]!==20||d[123]!==0)return null;
+  const v=new DataView(d.buffer,d.byteOffset,d.byteLength),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true),hs=[];
+  for(let i=124;i+14<d.length;i++)if(d[i]===11&&d[i+1]===4&&d[i+6]===12&&d[i+7]===4&&d[i+12]===13)hs.push(i);
+  const groups=[[]];
+  hs.forEach((h,k)=>{const id=u32(h+2),L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
+    if(!mark(i))for(let j=i;j+18<=end;j++)if(mark(j)){const s=Math.abs(v.getInt32(j+2,true))+Math.abs(v.getInt32(j+6,true));if(s>100&&s<3e6&&(u16(j+10)===65535||(u16(j+10)>0&&u16(j+10)<4))){i=j;break}}
+    let count=0;while(i+18<=end&&count<L/4+1&&mark(i)){const x=v.getInt32(i+2,true),y=v.getInt32(i+6,true),n=u16(i+10);count++;
+      if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e6&&Math.abs(y)<3e6)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n});
+      i+=18;while(i<end&&!mark(i)&&!(d[i]===10&&d[i+1]===0))i++}
+    let g=groups[groups.length-1];if(g.length&&id<=g[g.length-1].id)groups.push(g=[]);g.push({id,pt})});
+  const size=g=>g.reduce((s,x)=>s+x.pt.length,0),segs=groups.map(g=>g.filter(s=>s.pt.length>1)).sort((a,b)=>size(b)-size(a))[0];
+  if(!segs||!segs.length)return null;
+  const same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.02,isEnd=(q,self)=>segs.some(s=>s!==self&&(same(q,s.pt[0])||same(q,s.pt[s.pt.length-1])));
+  for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
+  const name=String.fromCharCode(...d.subarray(18,96)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
+  return{name,segs:segs.map(s=>({pt:s.pt,grain:s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
+async function importGerber(files){try{let recs=[];for(const file of files){const buf=await file.arrayBuffer();recs=recs.concat(/\.zip$/i.test(file.name)?await unzip(buf):[new Uint8Array(buf)])}
+  const found=recs.map(gerberPiece).filter(Boolean);if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
+  snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
+  for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
+    if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
+    const at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
+    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.grain)l.g=1;
+      const A=P(a),B=P(b),dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
+      if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
+      doc.lines.push(l);ls.push(l.id)}
+    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls});x+=w+8;rowH=Math.max(rowH,h)}
+  mode='piece';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
+$('opn').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
+
+new ResizeObserver(resize).observe(cv);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+resize();fit();render();
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
