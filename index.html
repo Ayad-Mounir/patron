@@ -195,18 +195,15 @@ function draw(){
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
   for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(p.name,sx((b.x0+b.x1)/2),sy((b.y0+b.y1)/2))}
-  if(mode==='piece'){const mk=C=>{for(const w of C.verts)if(w.sharp){const X=sx(w.x),Y=sy(w.y);g.fillStyle='#dc2626';g.fillRect(X-5,Y-5,10,10);g.strokeStyle='#fff';g.lineWidth=1.5;g.strokeRect(X-5,Y-5,10,10);
-      const t=f(w.interior)+'°';g.font='700 11px system-ui';const tw=g.measureText(t).width+8,tx=X+w.ox*24,ty=Y-w.oy*24;g.fillStyle='rgba(220,38,38,.92)';g.fillRect(tx-tw/2,ty-8,tw,16);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,tx,ty)}};
-    if(cutRes&&cutRes.C)mk(cutRes.C);if(pcInfo){const c0=curPiece(),C=c0&&pcInfo.get(c0.id);if(C)mk(C)}
+  if(mode==='piece'){
     const cp=curPiece();
     if(!cp)[...cutSel].filter(LN).forEach((id,i)=>{const c=pts(LN(id)),m=along(c,plen(c)*.3),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),X,Y)});
     if(cutRes&&cutRes.seq)for(const e of cutRes.seq){const m=bz(e.a,e.Q,e.b,.5),dx=e.b.x-e.a.x,dy=-(e.b.y-e.a.y),L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,X=sx(m.x),Y=sy(m.y);
       g.fillStyle=v('sel');g.beginPath();g.moveTo(X+ux*9,Y+uy*9);g.lineTo(X-ux*6-uy*7,Y-uy*6+ux*7);g.lineTo(X-ux*6+uy*7,Y-uy*6-ux*7);g.fill()}
     if(cp){if(pcTool==='edit'){
-        for(const i of cp.ls){const l=LN(i);if(l.v)continue;const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0},X=sx((A.x+B.x)/2+h.x),Y=sy((A.y+B.y)/2+h.y);g.fillStyle=v('sel');g.strokeStyle='#fff';g.lineWidth=2;g.fillRect(X-7,Y-7,14,14);g.strokeRect(X-7,Y-7,14,14)}
+        for(const i of cp.ls){const l=LN(i);if(l.v)continue;const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0},X=sx((A.x+B.x)/2+h.x),Y=sy((A.y+B.y)/2+h.y);g.fillStyle=v('sel');g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(X,Y,7,0,7);g.fill();g.stroke()}
         for(const id of pcPtIds(cp)){const q=P(id);g.fillStyle='#fff';g.strokeStyle=v('acc');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),10,0,7);g.fill();g.stroke()}}
-      else{const b=pcBox(cp);g.save();g.setLineDash([6,4]);g.strokeStyle=v('sel');g.lineWidth=1.5;g.strokeRect(sx(b.x0)-8,sy(b.y1)-8,(b.x1-b.x0)*view.s+16,(b.y1-b.y0)*view.s+16);g.restore();
-        g.fillStyle=v('sel');g.font='700 18px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('✥',sx((b.x0+b.x1)/2),sy(b.y1)-20)}}}
+    }}
   const sl=sel&&sel.t==='l'&&LN(sel.id);
   if(sl){const a=P(sl.a),b=P(sl.b),an=Math.atan2(sy(b.y)-sy(a.y),sx(b.x)-sx(a.x)),X=sx(b.x),Y=sy(b.y);
     g.fillStyle=g.strokeStyle=v('sel');g.beginPath();g.moveTo(X,Y);g.lineTo(X-14*Math.cos(an-.4),Y-14*Math.sin(an-.4));g.lineTo(X-14*Math.cos(an+.4),Y-14*Math.sin(an+.4));g.fill();
@@ -415,7 +412,7 @@ function renderSheet(){
       h=`<div class="ttl">🧩 ${esc(pcm.name)}</div><div class="r">${fl('pn','اسم القطعة',pcm.name.replace(/"/g,'&quot;'))}</div>`
         +(C?`<div class="hint">${f(G.w)} × ${f(G.h)} سم — المحيط ${f(C.len)} سم — المساحة ${f(C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(C).length}</b>${sharpOf(C).length?' — '+angTxt(C):''}</div>`:`<div class="hint">${f(G.w)} × ${f(G.h)} سم — ⚠ غير مغلقة</div>`)
         +`<div class="r">${btn('ptool','✋ تحريك',pcTool==='move'?'on':'','move')}${btn('ptool','✎ تعديل النقاط',pcTool==='edit'?'on':'','edit')}</div>
-        <div class="hint">${pcTool==='move'?'اسحب القطعة بإصبعك لتحريكها':'اسحب الدوائر لتحريك الزوايا، والمربعات لتقويس الضلع'}</div>
+        <div class="hint">${pcTool==='move'?'اسحب القطعة بإصبعك لتحريكها':'اسحب الدوائر لتحريك الزوايا، والنقط البرتقالية لتقويس الضلع'}</div>
         <div class="r">${fl('pmx','نقل X (سم)','0')}${fl('pmy','نقل Y (سم)','0')}${btn('pmv','نقل','on')}</div>
         <div class="r">${fl('pra','الزاوية (°)',f(pcAng))}${btn('prot','↺ تدوير','','l')}${btn('prot','↻ تدوير','','r')}</div>
         <div class="r">${btn('pflip','⇋ قلب أفقي','','x')}${btn('pflip','⇅ قلب عمودي','','y')}${btn('pdup','⧉ نسخ')}</div>
