@@ -52,8 +52,8 @@ header button{min-width:0;width:100%;min-height:36px;flex:1 0 36px}
 #grip{justify-self:start;padding:0 12px}
 #full{display:flex;justify-self:end;width:40px;padding:0;font-size:18px}
 body.full{grid-template-columns:0 0 minmax(0,1fr) 0}
-body.full header,body.full #bar,body.full #sheet,body.full #grip{visibility:hidden;overflow:hidden;padding:0;border:0;width:0}
 }
+body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full{display:none!important}
 </style>
 </head>
 <body>
@@ -161,7 +161,7 @@ function dhit(X,Y){const c=[];
   if(D.e)c.push(['de',Math.hypot(sx(D.e.x)-X,sy(D.e.y)-Y),28]);
   if(D.s)c.push(['ds',Math.hypot(sx(D.s.x)-X,sy(D.s.y)-Y),28]);
   let best='pan',bd=1e9;for(const[k,d,r]of c)if(d<r&&d<bd){bd=d;best=k}return best}
-function dragMove(X,Y){const k=drag.kind;if(k[0]==='p')return pdrag(X,Y);
+function dragMove(X,Y){const k=drag.kind;if(k==='fm')return freeMove(X,Y);if(k[0]==='p')return pdrag(X,Y);
   if(k==='ds')D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);
   else if(k==='de')D.e=dsnap(X,Y);
   else if(k==='dh'){const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,Lc=Math.hypot(dx,dy)||1,mx=(D.s.x+D.e.x)/2,my=(D.s.y+D.e.y)/2;
@@ -187,7 +187,7 @@ function draw(){
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
   for(const l of doc.lines){const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);if(l.g)g.setLineDash([10,4,2,4]);c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.setLineDash([10,4,2,4]);if(it){g.strokeStyle=it===2?'#dc2626':'#2563eb';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
   for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(p.name,sx((b.x0+b.x1)/2),sy((b.y0+b.y1)/2))}
@@ -248,7 +248,7 @@ function cornersOf(seq){const poly=[];let len=0;seq.forEach(e=>{const c=e.c||qsa
   return{sarea:ar,area:Math.abs(ar),len,poly,verts}}
 const sharpOf=C=>C.verts.filter(v=>v.sharp),angTxt=C=>sharpOf(C).map(v=>f(v.interior)+'°').join('  ');
 // ordered closed loop made of existing lines (pieces already on the page)
-function loopSeq(ids){const ls=[...ids].map(LN).filter(l=>l&&!l.g);if(ls.length<2)return null;const deg=new Map();
+function loopSeq(ids){const ls=[...ids].map(LN).filter(l=>l&&!l.g&&!l.i);if(ls.length<2)return null;const deg=new Map();
   ls.forEach(l=>{deg.set(l.a,(deg.get(l.a)||0)+1);deg.set(l.b,(deg.get(l.b)||0)+1)});if(![...deg.values()].every(d=>d===2))return null;
   const mk=(l,rev)=>{const g=lineG(l),e=rev?{a:g.B,b:g.A,Q:g.Q}:{a:g.A,b:g.B,Q:g.Q};if(l.v){e.c=pts(l).slice();if(rev)e.c.reverse()}return e},rest=new Set(ls);let best=null;
   while(rest.size){const first=rest.values().next().value,seq=[mk(first,false)],head=first.a;let at=first.b;rest.delete(first);
@@ -286,14 +286,15 @@ function extract(remove){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v
   const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[];
   for(const e of R.seq){const a=np(e.a),b=np(e.b);if(a===b)continue;const nl={id:doc.n++,a,b};doc.lines.push(nl);
     const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id)}
+  for(const[i,type]of inner){const l=LN(i);if(!l)continue;const A=P(l.a),B=P(l.b),nl={id:doc.n++,a:ptAt(A.x+dx,A.y).id,b:ptAt(B.x+dx,B.y).id,i:type};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);ls.push(nl.id)}
   doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:'قطعة '+doc.pn,ls});
-  if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
+  inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
   cutSel=new Set(ls);pcTool='move';save();fit();toast('تم قص القطعة — اسحبها لتحريكها أو عدّل نقاطها')}
 function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
 function pcXform(pc,fn,fh){snapshot();pcPtIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
   pc.ls.forEach(i=>{const l=LN(i);if(l.h){const h=fh(l.h);l.h={x:rd(h.x),y:rd(h.y)}}});save()}
 function dupPiece(pc){snapshot();const b=pcBox(pc),dx=rightEdge()-b.x0,map=new Map(),np=id=>{if(!map.has(id)){const q=P(id);map.set(id,ptAt(q.x+dx,q.y).id)}return map.get(id)},ls=[];
-  for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;doc.lines.push(nl);ls.push(nl.id)}
+  for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;if(l.i)nl.i=l.i;doc.lines.push(nl);ls.push(nl.id)}
   doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name+' نسخة',ls});cutSel=new Set(ls);save();fit()}
 // touch hit-test for the selected piece: vertices / edge handles (edit) or the whole piece (move)
 function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
@@ -305,6 +306,18 @@ function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
   const b=pcBox(pc),x=wx(X),y=wy(Y);return b&&x>=b.x0-.5&&x<=b.x1+.5&&y>=b.y0-.5&&y<=b.y1+.5?{k:'pm'}:{k:'pan'}}
 function pickPiece(X,Y){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(own)return own;const x=wx(X),y=wy(Y);
   return PC().map(p=>({p,b:pcBox(p)})).filter(({b})=>b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1).sort((m,n)=>m.b.w*m.b.h-n.b.w*n.b.h).map(m=>m.p)[0]}
+let lastTap=null,innerMode=0;const inner=new Map();   // inner: line id -> 1 marking, 2 cut-out (for the piece being cut)
+const setFull=on=>{document.body.classList.toggle('full',on);if(on)toast('تحريك حر — اضغط مرتين للرجوع')};
+function freeStart(X,Y){const l=hitLn(X,Y),pc=pickPiece(X,Y),ids=pc?pc.ls:l?[...piece(l)]:null;if(!ids)return null;
+  return[...new Set(ids.flatMap(i=>[LN(i).a,LN(i).b]))]}
+function freeMove(X,Y){if(!drag.pre){drag.pre=true;snapshot();drag.pts=drag.ids.map(id=>{const q=P(id);return{id,x:q.x,y:q.y}})}
+  const dx=Math.round((X-drag.X)/view.s*10)/10,dy=Math.round((drag.Y-Y)/view.s*10)/10;drag.pts.forEach(o=>{const q=P(o.id);q.x=rd(o.x+dx);q.y=rd(o.y+dy)})}
+// add / remove an inner shape: a separate closed shape is taken whole, a line touching the outline alone
+function innerTap(X,Y){const l=hitLn(X,Y);if(!l)return;const pc=curPiece(),outline=new Set(pc?pc.ls.filter(i=>!LN(i).i):cutSel);
+  if(outline.has(l.id))return toast('هذا خط من محيط القطعة');if(PC().some(p=>p!==pc&&p.ls.includes(l.id)))return toast('هذا الخط تابع لقطعة أخرى');
+  const comp=[...piece(l)],ids=comp.some(i=>outline.has(i))?[l.id]:comp;
+  if(pc){snapshot();const off=pc.ls.includes(l.id);ids.forEach(i=>{if(off){delete LN(i).i;pc.ls=pc.ls.filter(k=>k!==i)}else{LN(i).i=innerMode;if(!pc.ls.includes(i))pc.ls.push(i)}});cutSel=new Set(pc.ls);save()}
+  else{const off=inner.has(l.id);ids.forEach(i=>off?inner.delete(i):inner.set(i,innerMode))}}
 function pdrag(X,Y){const k=drag.kind,pc=curPiece();if(!pc)return;
   if(!drag.pre){drag.pre=true;snapshot();drag.w0={x:wx(drag.X),y:wy(drag.Y)};drag.pts=pcPtIds(pc).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}});
     if(k==='pv'){const q=P(drag.tid);drag.off={x:q.x-drag.w0.x,y:q.y-drag.w0.y}}
@@ -319,7 +332,7 @@ function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
+function setMode(m){mode=m;inner.clear();innerMode=0;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -353,11 +366,13 @@ function renderSheet(){
         <div class="r">${fl('pmx','نقل X (سم)','0')}${fl('pmy','نقل Y (سم)','0')}${btn('pmv','نقل','on')}</div>
         <div class="r">${fl('pra','الزاوية (°)',f(pcAng))}${btn('prot','↺ تدوير','','l')}${btn('prot','↻ تدوير','','r')}</div>
         <div class="r">${btn('pflip','⇋ قلب أفقي','','x')}${btn('pflip','⇅ قلب عمودي','','y')}${btn('pdup','⧉ نسخ')}</div>
+        <div class="r">${btn('inmode','┄ شكل داخلي',innerMode===1?'on':'','1')}${btn('inmode','✂ تفريغ داخلي',innerMode===2?'on':'','2')}</div>${innerMode?'<div class="hint">اضغط على الشكل داخل القطعة لإضافته أو إزالته، ثم أطفئ الزر</div>':''}
         <div class="r">${btn('pdxf','⬇ DXF','on')}${btn('pexp','⬇ SVG')}${btn('pdel','🗑 حذف')}${btn('pclear','إلغاء')}</div>`}
     else h=`<div class="ttl">🧩 قص قطعة — اختر الخطوط بالتسلسل ↻ باتجاه عقارب الساعة</div>`+(ids.length?
         (R&&R.seq?`<div class="hint">✓ ${ids.length} خط — شكل مغلق: المحيط ${f(R.C.len)} سم، المساحة ${f(R.C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(R.C).length}</b>${sharpOf(R.C).length?' — '+angTxt(R.C):''}</div>${R.C.sarea>0?'<div class="hint">ملاحظة: الاختيار كان عكس عقارب الساعة — النتيجة صحيحة</div>':''}`
           :`<div class="hint">${ids.length<2?'اختر الخط التالي (الأرقام تُظهر الترتيب)':'⚠ '+esc(R?R.err:'')}</div>`)
-        +`<div class="r">${btn('pextract','✂ قص القطعة','on','',R&&R.seq?'':'disabled')}${btn('pextractdel','قص + حذف الأصل','','',R&&R.seq?'':'disabled')}</div>
+        +`${R&&R.seq?`<div class="r">${btn('inmode','┄ شكل داخلي (علامة)',innerMode===1?'on':'','1')}${btn('inmode','✂ تفريغ داخلي',innerMode===2?'on':'','2')}</div>${innerMode?`<div class="hint">اضغط على الشكل داخل القطعة (${inner.size} خط مضاف) ثم «قص القطعة»</div>`:''}`:''}
+        <div class="r">${btn('pextract','✂ قص القطعة','on','',R&&R.seq?'':'disabled')}${btn('pextractdel','قص + حذف الأصل','','',R&&R.seq?'':'disabled')}</div>
         <div class="r">${btn('pundo','↶ إزالة آخر خط')}${btn('pclear','إلغاء')}</div>`
         :`<div class="hint">اضغط على خطوط حدود القطعة واحداً تلو الآخر باتجاه عقارب الساعة؛ الأرقام تُظهر الترتيب والخطوط يمكن أن تتقاطع وتتجاوز الزاوية. لتحريك قطعة مقصوصة اضغط داخلها.</div>`)
       +(m?`<div class="r">${btn('pexpall','⬇ تصدير SVG لكل القطع ('+m+')')}</div>`:'')}
@@ -391,8 +406,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='tcancel'){pend=null;sel=null}
   else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
   else if(a==='pundo'){const q=[...cutSel];q.pop();cutSel=new Set(q)}
-  else if(a==='pclear')cutSel=new Set();
+  else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
+  else if(a==='inmode')innerMode=innerMode===+b.dataset.v?0:+b.dataset.v;
   else if(a==='pmv'){const pc=curPiece(),dx=val('pmx'),dy=val('pmy');if(pc&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy))pcXform(pc,q=>({x:q.x+dx,y:q.y+dy}),h=>h);else toast('أدخل مسافة النقل X أو Y')}
   else if(a==='prot'){const pc=curPiece(),ang=val('pra');if(pc&&!isNaN(ang)){pcAng=ang;const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2,t=ang*Math.PI/180*(b.dataset.v==='r'?-1:1),c=Math.cos(t),s2=Math.sin(t);
     pcXform(pc,q=>({x:cx+(q.x-cx)*c-(q.y-cy)*s2,y:cy+(q.x-cx)*s2+(q.y-cy)*c}),h=>({x:h.x*c-h.y*s2,y:h.x*s2+h.y*c}))}}
@@ -422,7 +438,8 @@ $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))retur
 const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(ptrs.size===2){if(drag&&drag.pre){doc=JSON.parse(past.pop())}drag=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,s:view.s,w:{x:wx((a[0]+b[0])/2),y:wy((a[1]+b[1])/2)}};return}
-  if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
+  if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};
+  if(document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()];view.s=Math.min(120,Math.max(.5,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));
@@ -431,13 +448,19 @@ cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(
   drag.moved=true;if(drag.kind!=='pan'){dragMove(X,Y);draw();sync()}else{view.ox=drag.ox+X-drag.X;view.oy=drag.oy+Y-drag.Y;draw()}};
 cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.size)pinch=null;return}
   if(!drag)return;const d=drag;drag=null;
-  if(!d.moved){if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
+  if(!d.moved){const now=Date.now();
+    if(lastTap&&now-lastTap.t<350&&Math.hypot(X-lastTap.X,Y-lastTap.Y)<35){const on=!document.body.classList.contains('full');
+      if(on){cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
+    lastTap={t:now,X,Y,cut:[...cutSel],sel,pend:pend&&{...pend},D:D&&JSON.stringify(D)};
+    if(document.body.classList.contains('full'))return;
+    if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
+    if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
     const l=hitLn(X,Y),x=wx(X),y=wy(Y),inBox=PC().find(p=>{const b=pcBox(p);return b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1}),owner=l&&PC().find(p=>p.ls.includes(l.id));
     if(owner&&(!cutSel.size||curPiece()))cutSel=new Set(owner.ls);
     else if(l){if(cutSel.has(l.id))cutSel.delete(l.id);else{if(curPiece())cutSel=new Set();cutSel.add(l.id)}}
     else if(inBox)cutSel=new Set(inBox.ls);
     else if(curPiece())cutSel=new Set();
-    render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p')save();render()}};
+    render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p'||d.kind==='fm')save();render()}};
 cv.onpointercancel=e=>{ptrs.delete(e.pointerId);drag=null;if(!ptrs.size)pinch=null};
 cv.onwheel=e=>{e.preventDefault();const[X,Y]=xy(e),w={x:wx(X),y:wy(Y)};view.s=Math.min(120,Math.max(.5,view.s*(e.deltaY<0?1.1:.9)));view.ox=X-w.x*view.s;view.oy=Y+w.y*view.s;draw()};
 
@@ -478,7 +501,7 @@ $('opn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
 
 // ---- DXF export (AAMA layers, millimetres, one block per piece, base pattern only) ----
-function loopsOf(ls){const rest=new Set(ls.filter(l=>!l.g)),loops=[],open=[];
+function loopsOf(ls){const rest=new Set(ls.filter(l=>!l.g&&!l.i)),loops=[],open=[];
   while(rest.size){const first=rest.values().next().value;rest.delete(first);const used=[first],poly=[...pts(first)],turns=[first.a];let at=first.b;
     while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)break;rest.delete(nx);used.push(nx);const c=pts(nx).slice();if(nx.b===at)c.reverse();turns.push(at);at=nx.a===at?nx.b:nx.a;poly.push(...c.slice(1))}
     if(at===first.a&&poly.length>3){poly.pop();let a=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];a+=p.x*q.y-q.x*p.y});loops.push({poly,turns:turns.map(P),area:Math.abs(a/2)})}else open.push(...used)}
@@ -494,6 +517,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
     R.loops.forEach((L,k)=>{const layer=k?'14':'1';poly(L.poly,layer,true);L.turns.forEach(p=>point(p,'2'));
       L.poly.filter(q=>!L.turns.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3)).forEach(q=>point(q,'3'))});
     R.open.forEach(l=>poly(pts(l),'8',false));
+    for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
     ls.filter(l=>l.g).forEach(l=>{const c=pts(l);w(0,'LINE',8,'7',...xy(c[0]),11,mm(c[c.length-1].x),21,mm(c[c.length-1].y))});
     if(!R.loops.length||R.open.length)open.push(name);w(0,'ENDBLK',8,'1')});
   w(0,'ENDSEC',0,'SECTION',2,'ENTITIES');text({x:0,y:0},'ANSI/AAMA');text({x:0,y:-1.5},'Style Name: PATRON');text({x:0,y:-3},'Units: METRIC');
@@ -543,6 +567,7 @@ async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)r
   const dir=zipDir(src.buf),changed=new Map(),bad=[],done=[];
   for(const pc of mine.filter(p=>p.gb.z===k)){const R=pieceEdits(pc);if(R.err){bad.push(pc.name+' ('+R.err+')');continue}if(!R.edits.size)continue;
     const x=dir.es.find(e=>e.name===pc.gb.rec),P2=patch(await readEntry(x),R.edits);changed.set(x.name,P2.out);done.push(pc.name)}
+  if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).i)))bad.push('الأشكال الداخلية الجديدة (استعمل DXF)');
   if(bad.length&&!confirm('هذه القطع لن يتم تعديلها في الملف:\n'+bad.join('\n')+'\nمتابعة؟'))return;
   const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
   toast(done.length?'ZIP — القطع المعدلة: '+done.join(', '):'ZIP — بدون أي تعديل (نسخة من الأصل)')}catch(e){toast('تعذر التصدير: '+e.message)}}
