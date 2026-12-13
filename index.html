@@ -19,8 +19,9 @@ button{background:var(--bar);border:1px solid var(--edge);border-radius:10px;min
 button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 button:disabled{opacity:.35}
 input{background:var(--bg);border:1px solid var(--edge);border-radius:10px;min-height:44px;width:100%;padding:0 6px;font-size:16px;direction:ltr;text-align:center}
-header{display:flex;gap:6px;padding:5px 8px;background:var(--bar);border-bottom:1px solid var(--edge)}
-header b{flex:1;align-self:center}
+header{display:flex;gap:4px;padding:5px 8px;background:var(--bar);border-bottom:1px solid var(--edge)}
+header b{flex:1;align-self:center;min-width:0;overflow:hidden;white-space:nowrap}
+header button{font-size:12px}
 header button{min-width:40px;min-height:38px;padding:0}
 #cw{flex:1;position:relative;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direction:ltr}
@@ -42,7 +43,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direct
   <b>باترون</b>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="exp">⬇</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="clr">🗑</button>
 </header>
 <div id="cw"><canvas id="c"></canvas></div>
 <button id="grip"></button>
@@ -422,11 +423,6 @@ cv.onpointercancel=e=>{ptrs.delete(e.pointerId);drag=null;if(!ptrs.size)pinch=nu
 cv.onwheel=e=>{e.preventDefault();const[X,Y]=xy(e),w={x:wx(X),y:wy(Y)};view.s=Math.min(120,Math.max(.5,view.s*(e.deltaY<0?1.1:.9)));view.ox=X-w.x*view.s;view.oy=Y+w.y*view.s;draw()};
 
 // ---- Gerber AccuMark ZIP import (reads the base-size outline of each piece record) ----
-async function unzip(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('ليس ملف ZIP');
-  const out=[];let p=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i>0;i--){const m=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),lo=v.getUint32(p+42,true),
-    s=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),raw=u.slice(s,s+cs);p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true);
-    out.push(m===0?raw:new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()))}
-  return out}
 function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))!=='XGGT'||d[122]!==20||d[123]!==0)return null;
   const v=new DataView(d.buffer,d.byteOffset,d.byteLength),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true),hs=[];
   for(let i=124;i+14<d.length;i++)if(d[i]===11&&d[i+1]===4&&d[i+6]===12&&d[i+7]===4&&d[i+12]===13)hs.push(i);
@@ -434,7 +430,7 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   hs.forEach((h,k)=>{const id=u32(h+2),L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
     if(!mark(i))for(let j=i;j+18<=end;j++)if(mark(j)){const s=Math.abs(v.getInt32(j+2,true))+Math.abs(v.getInt32(j+6,true));if(s>100&&s<3e6&&(u16(j+10)===65535||(u16(j+10)>0&&u16(j+10)<4))){i=j;break}}
     let count=0;while(i+18<=end&&count<L/4+1&&mark(i)){const x=v.getInt32(i+2,true),y=v.getInt32(i+6,true),n=u16(i+10);count++;
-      if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e6&&Math.abs(y)<3e6)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n});
+      if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e6&&Math.abs(y)<3e6)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n,X:x,Y:y});
       i+=18;while(i<end&&!mark(i)&&!(d[i]===10&&d[i+1]===0))i++}
     let g=groups[groups.length-1];if(g.length&&id<=g[g.length-1].id)groups.push(g=[]);g.push({id,pt})});
   const size=g=>g.reduce((s,x)=>s+x.pt.length,0),segs=groups.map(g=>g.filter(s=>s.pt.length>1)).sort((a,b)=>size(b)-size(a))[0];
@@ -443,17 +439,21 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
   const name=String.fromCharCode(...d.subarray(18,96)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
   return{name,segs:segs.map(s=>({pt:s.pt,grain:s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
-async function importGerber(files){try{let recs=[];for(const file of files){const buf=await file.arrayBuffer();recs=recs.concat(/\.zip$/i.test(file.name)?await unzip(buf):[new Uint8Array(buf)])}
-  const found=recs.map(gerberPiece).filter(Boolean);if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
+async function importGerber(files){try{const found=[];for(const file of files){const buf=await file.arrayBuffer();
+    if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
+      for(const x of zipDir(buf).es){const g=gerberPiece(new Uint8Array(await readEntry(x)));if(g){g.z=z;g.rec=x.name;found.push(g)}}}
+    else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
+  if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
   snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
-    const at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
+    const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
     for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.grain)l.g=1;
       const A=P(a),B=P(b),dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
-      doc.lines.push(l);ls.push(l.id)}
-    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls});x+=w+8;rowH=Math.max(rowH,h)}
+      doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
+    for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
+    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined});x+=w+8;rowH=Math.max(rowH,h)}
   mode='piece';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
 $('opn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
@@ -484,6 +484,50 @@ function exportDxf(pieces){if(!pieces.length)return toast('لا توجد قطع 
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([R.text],{type:'application/dxf'}));a.download=(pieces.length===1?pieces[0].name.replace(/[^\w؀-ۿ-]+/g,'_'):'patron')+'.dxf';a.click();
   toast(R.open.length?'تم التصدير — تنبيه: '+R.open.length+' قطع غير مغلقة: '+R.open.join(', '):'تم تصدير '+pieces.length+' قطعة DXF')}
 $('exp').onclick=()=>exportDxf(PC());
+
+// ---- native Gerber ZIP export: the original archive is kept and only the edited coordinates are rewritten ----
+const idb=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('patron-src',1);r.onupgradeneeded=()=>r.result.createObjectStore('z');r.onerror=()=>no(r.error);
+  r.onsuccess=()=>{const t=r.result.transaction('z',mode),q=fn(t.objectStore('z'));t.oncomplete=()=>{ok(q.result);r.result.close()};t.onerror=()=>no(t.error)}});
+const memZ=new Map();
+const keepZip=async(k,v)=>{memZ.set(k,v);try{await idb('readwrite',s=>s.put(v,k))}catch(e){}};
+const loadZip=async k=>{if(memZ.has(k))return memZ.get(k);try{return await idb('readonly',s=>s.get(k))}catch(e){return null}};
+const CRC=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+const crc32=u=>{let c=~0;for(const b of u)c=CRC[(c^b)&255]^(c>>>8);return~c>>>0};
+const pipe=async(u,T)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T('deflate-raw'))).arrayBuffer());
+function zipDir(buf){const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('ليس ملف ZIP');
+  const es=[];let p=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i>0;i--){const nl=v.getUint16(p+28,true),len=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true),lo=v.getUint32(p+42,true),cs=v.getUint32(p+20,true),
+    hl=30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true);
+    es.push({name:new TextDecoder().decode(u.subarray(p+46,p+46+nl)),method:v.getUint16(p+10,true),cen:u.slice(p,p+len),head:u.slice(lo,lo+hl),data:u.slice(lo+hl,lo+hl+cs)});p+=len}
+  return{es,end:u.slice(e)}}
+const readEntry=async x=>x.method===0?x.data:pipe(x.data,DecompressionStream);
+async function zipBuild(dir,changed){const parts=[],cens=[];let off=0;
+  for(const x of dir.es){const head=x.head.slice(),cen=x.cen.slice(),hv=new DataView(head.buffer),cv2=new DataView(cen.buffer);let data=x.data;
+    if(changed.has(x.name)){const d=changed.get(x.name),crc=crc32(d);data=x.method===0?d:await pipe(d,CompressionStream);
+      for(const[w,o]of[[hv,14],[cv2,16]]){w.setUint32(o,crc,true);w.setUint32(o+4,data.length,true);w.setUint32(o+8,d.length,true)}}
+    cv2.setUint32(42,off,true);parts.push(head,data);off+=head.length+data.length;cens.push(cen)}
+  const end=dir.end.slice(),ev=new DataView(end.buffer);ev.setUint32(12,cens.reduce((s,c)=>s+c.length,0),true);ev.setUint32(16,off,true);
+  return new Blob([...parts,...cens,end],{type:'application/zip'})}
+// every point of an imported piece remembers its place in the record
+const RAW=v=>Math.round(v*1e4/2.54);
+function livePoint(r){if(r.p)return P(r.p);const l=LN(r.l);return l?pts(l)[r.i+1]:null}
+function pieceEdits(pc){const now=pc.gb.map.map(r=>({r,q:livePoint(r)}));if(now.some(n=>!n.q))return{err:'تغير عدد النقط'};
+  // the piece's placement on screen is the displacement shared by most points
+  const votes=new Map();for(const{r,q}of now){const k=Math.round((q.x-r.x)*100)+','+Math.round((q.y-r.y)*100);const v=votes.get(k)||{n:0,dx:q.x-r.x,dy:q.y-r.y};v.n++;votes.set(k,v)}
+  const T=[...votes.values()].sort((a,b)=>b.n-a.n)[0];if(!T||(T.n<2&&now.length>2))return{err:'القطعة مدورة أو مقلوبة'};
+  const edits=new Map();for(const{r,q}of now){const dx=q.x-r.x-T.dx,dy=q.y-r.y-T.dy;if(Math.hypot(dx,dy)>.006)edits.set(r.X+','+r.Y,[r.X+RAW(dx),r.Y+RAW(dy)])}
+  return{edits}}
+function patch(d,edits){const out=d.slice(),v=new DataView(out.buffer),src=new DataView(d.buffer,d.byteOffset,d.byteLength);let n=0;
+  for(let i=124;i+8<=d.length;i++){const e=edits.get(src.getInt32(i,true)+','+src.getInt32(i+4,true));if(e){v.setInt32(i,e[0],true);v.setInt32(i+4,e[1],true);n++;i+=7}}
+  return{out,n}}
+async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)return toast('افتح ملف جربر الأصلي أولاً (📂). إذا كان مفتوحاً من قبل، افتحه من جديد');
+  const keys=[...new Set(mine.map(p=>p.gb.z))],k=keys[keys.length-1],src=await loadZip(k);if(!src)return toast('الملف الأصلي غير محفوظ — افتحه من جديد');
+  const dir=zipDir(src.buf),changed=new Map(),bad=[],done=[];
+  for(const pc of mine.filter(p=>p.gb.z===k)){const R=pieceEdits(pc);if(R.err){bad.push(pc.name+' ('+R.err+')');continue}if(!R.edits.size)continue;
+    const x=dir.es.find(e=>e.name===pc.gb.rec),P2=patch(await readEntry(x),R.edits);changed.set(x.name,P2.out);done.push(pc.name)}
+  if(bad.length&&!confirm('هذه القطع لن يتم تعديلها في الملف:\n'+bad.join('\n')+'\nمتابعة؟'))return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
+  toast(done.length?'ZIP — القطع المعدلة: '+done.join(', '):'ZIP — بدون أي تعديل (نسخة من الأصل)')}catch(e){toast('تعذر التصدير: '+e.message)}}
+$('zipx').onclick=exportZip;
 
 new ResizeObserver(resize).observe(cv);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
