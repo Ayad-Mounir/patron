@@ -81,6 +81,7 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 <div id="sheet"></div>
 <div id="menu"></div>
 <div id="bar">
+  <button id="mvb"><span>✋</span>Move</button>
   <button data-g="Point"><span>⊙</span>Point</button>
   <button data-g="Notch"><span>⊥</span>Notch</button>
   <button data-g="Line"><span>╱</span>Line</button>
@@ -97,7 +98,7 @@ const mkey=id=>'patron-m-'+id;let meta=null;try{meta=JSON.parse(localStorage.get
 if(!meta||!meta.list||!meta.list.length){meta={cur:'m1',list:[{id:'m1',name:'موديل 1'}]};try{const old=localStorage.getItem('patron-step1');if(old)localStorage.setItem(mkey('m1'),old);localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
 let KEY=mkey(meta.cur);
 let doc={pts:[],lines:[],n:1},past=[],fut=[],view={ox:30,oy:300,s:14},W=0,H=0;
-let mode='piece',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,RH=30,OF=1;
+let mode='mv',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,RH=30,OF=1;
 const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',pcAng=90;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pts&&d.lines)doc=d}catch(e){}
 doc.pieces=(doc.pieces||[]).filter(p=>p.ls);
@@ -468,10 +469,10 @@ function saveName(){const t=$('nm').value.trim();if(!t)return toast('اكتب ا
 const readModel=id=>{try{const d=JSON.parse(localStorage.getItem(mkey(id)));if(d&&d.pts&&d.lines)return d}catch(e){}return{pts:[],lines:[],n:1,pieces:[],pn:0}};
 const curModel=()=>meta.list.find(m=>m.id===meta.cur);
 const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){toast('الذاكرة ممتلئة')}$('mname').textContent=curModel().name};
-function openModel(id){if(id!==meta.cur){save();meta.cur=id;KEY=mkey(id);doc=readModel(id);doc.pieces=doc.pieces||[];past=[];fut=[]}saveMeta();setMode('piece');cutSel=new Set();render();fit()}
+function openModel(id){if(id!==meta.cur){save();meta.cur=id;KEY=mkey(id);doc=readModel(id);doc.pieces=doc.pieces||[];past=[];fut=[]}saveMeta();setMode('mv');cutSel=new Set();render();fit()}
 function newModel(name){const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);meta.list.push({id,name});openModel(id);save()}
 function dropModel(id){try{localStorage.removeItem(mkey(id))}catch(e){}meta.list=meta.list.filter(m=>m.id!==id);if(!meta.list.length)meta.list.push({id:'m'+Date.now().toString(36),name:'موديل 1'});
-  if(!meta.list.some(m=>m.id===meta.cur)){meta.cur=meta.list[0].id;KEY=mkey(meta.cur);doc=readModel(meta.cur);past=[];fut=[];setMode('piece');cutSel=new Set();render();fit()}saveMeta()}
+  if(!meta.list.some(m=>m.id===meta.cur)){meta.cur=meta.list[0].id;KEY=mkey(meta.cur);doc=readModel(meta.cur);past=[];fut=[];setMode('mv');cutSel=new Set();render();fit()}saveMeta()}
 function showModels(on){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;const q=t=>String(esc(t)).replace(/"/g,'&quot;');
   el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الموديلات</h3><button data-x="close">✕ إغلاق</button></div>
   <div class="row"><input id="newm" placeholder="اسم الموديل الجديد" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
@@ -483,7 +484,7 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
   else if(x==='open'){openModel(id);showModels(false)}
   else if(x==='ren'){const n=(prompt('اسم الموديل',m.name)||'').trim();if(n){m.name=n;saveMeta();showModels(true)}}
   else if(x==='del'){if(confirm('حذف الموديل «'+m.name+'» وكل قطعه؟')){dropModel(id);showModels(true)}}
-  else{const pc=PC()[+b.dataset.i];showModels(false);setMode('piece');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+  else{const pc=PC()[+b.dataset.i];showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),cur=curPiece();if(cur&&h&&cur.ls.includes(h.id)&&!h.i&&!h.g){mirrorPiece(cur,h);return}const pc=pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
   if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,cur=curPiece();if(cur&&l&&cur.ls.includes(l.id)){sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
@@ -508,7 +509,7 @@ function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece';pend=null;D=null;sel=null;if(m!=='piece')cutSel=new Set();render()}
+function setMode(m){mode=m;lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -564,6 +565,7 @@ function renderSheet(){
         <div class="r">${btn('pundo','↶ إزالة آخر خط')}${btn('pclear','إلغاء')}</div>`
         :`<div class="hint">اضغط على خطوط حدود القطعة واحداً تلو الآخر باتجاه عقارب الساعة؛ الأرقام تُظهر الترتيب والخطوط يمكن أن تتقاطع وتتجاوز الزاوية. لتحريك قطعة مقصوصة اضغط داخلها.</div>`)
       +(m?`<div class="r">${btn('pexpall','⬇ تصدير SVG لكل القطع ('+m+')')}</div>`:'')}
+  else if(mode==='mv'){h='';sheetOpen=false}
   else h=`<div class="ttl">🗑 حذف</div>`+(sl?`<div class="r"><button data-a="dell" class="danger">حذف الخط</button><button data-a="delp" class="danger">حذف القطعة كاملة</button></div>
     <div class="hint">القطعة = كل الخطوط المتصلة بالخط المحدد (تظهر بالبرتقالي الفاتح)</div>`:`<div class="hint">اضغط على خط لاختياره</div>`);
   $('sheet').innerHTML=h;const pc=mode==='piece'&&curPiece();$('sheet').style.display=sheetOpen?'flex':'none';
@@ -571,7 +573,7 @@ function renderSheet(){
 let sheetOpen=false;
 $('grip').onclick=()=>{sheetOpen=!sheetOpen;renderSheet()};
 function render(){if(mode==='piece'){{const ids=[...cutSel].filter(LN);cutRes=ids.length&&!curPiece()?chain(ids):null}pcInfo=new Map();PC().forEach(p=>{const q=loopSeq(p.ls);if(q)pcInfo.set(p.id,cornersOf(q))})}
-  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',group===b.dataset.g));
+  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',mode!=='mv'&&group===b.dataset.g));$('mvb').classList.toggle('on',mode==='mv');$('grip').style.display=mode==='mv'?'none':'';
   $('undo').disabled=!past.length;$('redo').disabled=!fut.length;renderSheet();draw()}
 
 
@@ -638,7 +640,7 @@ const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.client
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(ptrs.size===2){if(drag&&drag.pre){doc=JSON.parse(past.pop())}drag=null;const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,s:view.s,w:{x:wx((a[0]+b[0])/2),y:wy((a[1]+b[1])/2)}};return}
   if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};
-  if(document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
+  if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
@@ -653,6 +655,7 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
       if(on){if(past.length>lastTap.n){doc=JSON.parse(past.pop());save()}cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
     lastTap={t:now,X,Y,n:past.length,cut:[...cutSel],sel,pend:pend&&{...pend},D:D&&JSON.stringify(D)};
     if(document.body.classList.contains('full'))return;
+    if(mode==='mv'){const pc=pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);render();return}
     if(mode==='len'||mode==='seam'||mode==='meas'||mode==='mirror'||mode==='name'){toolTap(X,Y);render();return}
     if(mode==='point'||mode==='notch'){ptTap(X,Y);render();return}
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
@@ -700,7 +703,7 @@ async function importGerber(files){try{const found=[];for(const file of files){c
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
     for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
     doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined});x+=w+8;rowH=Math.max(rowH,h)}
-  mode='piece';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
+  mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
 $('opn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
 
@@ -785,6 +788,7 @@ $('zipx').onclick=exportZip;
 $('full').onclick=()=>document.body.classList.toggle('full');
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{document.body.classList.remove('full');setTimeout(fit,150)});
 document.querySelectorAll('#bar [data-g]').forEach(b=>b.onclick=()=>showMenu(b.dataset.g));
+$('mvb').onclick=()=>{if(openG)showMenu(openG);setMode('mv')};
 cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
 new ResizeObserver(resize).observe(cv);
