@@ -371,13 +371,13 @@ function drawPds(v){
 const MENUS={Point:[['Add Point','إضافة نقطة','point','add'],['Move Point','تحريك نقطة','point','move'],['Delete Point','حذف نقطة','point','del']],
   Notch:[['Add Notch','إضافة كرانة','notch','add'],['Delete Notch','حذف كرانة','notch','del']],
   Line:[['2 Point / Curve','رسم خط أو منحنى','draw'],['Offset Even','خط موازٍ','par'],['Modify Length','تغيير الطول','len'],['Clip','قص عند التقاطع','trim'],['Delete Line','حذف خط','del']],
-  Piece:[['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Seam','زيادة الخياطة','seam'],['Delete Piece','حذف قطعة','del']],
+  Piece:[['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 let group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'flex':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}"><b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);group=g2;
-  if(m==='point')psub=sub;if(m==='notch')nsub=sub;if(m==='meas')msub=sub;const keep=m==='seam'||m==='piece'?[...cutSel]:[];
+  if(m==='point')psub=sub;if(m==='notch')nsub=sub;if(m==='meas')msub=sub;const keep=m==='seam'||m==='piece'||m==='mirror'?[...cutSel]:[];
   setMode(m);if(keep.length){cutSel=new Set(keep)}sheetOpen=true;render()};
 const groupOf=m=>Object.keys(MENUS).find(k=>MENUS[k].some(f2=>f2[2]===m));
 // ---- modify length: the end nearest to the tap moves along the chord ----
@@ -412,7 +412,26 @@ function applySeam(){const pc=curPiece(),d=num(sv);if(!pc)return toast('اضغط
     if(s.l.nt&&s.l.nt.length){const L=llen(s.l),nc=pts(nl),NL=plen(nc),sew=pts(s.l);nl.nt=s.l.nt.map(t=>{const q=along(sew,t*L);let best=1e9,at=0,run=0;
       for(let i=1;i<nc.length;i++){const p=nc[i-1],dx=nc[i].x-p.x,dy=nc[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return at/NL});s.l.nt=[]}});
   cutSel=new Set(pc.ls);save();setTimeout(()=>fitPc(pc),80);toast('تمت زيادة الخياطة')}
-function toolTap(X,Y){if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
+// ---- mirror piece: unfold a half piece around a straight outside edge ----
+function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.some(l=>l.s))return toast('احذف الخياطة أولاً ثم طبّق المرآة');
+  const out=all.filter(l=>!l.g&&!l.i),o=outlineOf(pc);if(!o)return toast('محيط القطعة غير مغلق');if(o.extra)return toast('هذه القطعة فيها خطّان (قص وخياطة): المرآة غير متاحة لها');
+  if(!out.includes(axis))return toast('اختر ضلعاً من محيط القطعة');
+  const A=P(axis.a),B=P(axis.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(!(L>.1))return;const u={x:(B.x-A.x)/L,y:(B.y-A.y)/L},n={x:-u.y,y:u.x},dist=q=>(q.x-A.x)*n.x+(q.y-A.y)*n.y,along2=q=>(q.x-A.x)*u.x+(q.y-A.y)*u.y;
+  const onAxis=l=>pts(l).every(q=>Math.abs(dist(q))<.05);if(!onAxis(axis))return toast('خط الطي يجب أن يكون مستقيماً');
+  const d=out.flatMap(l=>pts(l).map(dist));if(Math.min(...d)<-.05&&Math.max(...d)>.05)return toast('اختر ضلعاً على طرف القطعة');
+  const ax=new Set([axis]),ends=new Set([axis.a,axis.b]);for(let more=true;more;){more=false;for(const l of out)if(!ax.has(l)&&(ends.has(l.a)||ends.has(l.b))&&onAxis(l)){ax.add(l);ends.add(l.a);ends.add(l.b);more=true}}
+  snapshot();const refl=q=>{const k=2*dist(q);return{x:q.x-k*n.x,y:q.y-k*n.y}},map=new Map(),mp=id=>{const q=P(id);if(Math.abs(dist(q))<.05)return id;if(!map.has(id)){const r=refl(q);map.set(id,addPt(r.x,r.y).id)}return map.get(id)};
+  const made=[];for(const l of all){if(l.g||ax.has(l)||onAxis(l))continue;const nl={...l,id:doc.n++,a:mp(l.a),b:mp(l.b)};
+    if(l.h){const k=2*(l.h.x*n.x+l.h.y*n.y);nl.h={x:rd(l.h.x-k*n.x),y:rd(l.h.y-k*n.y)}}if(l.v)nl.v=l.v.map(([a,w])=>[a,-w]);if(l.nt)nl.nt=[...l.nt];doc.lines.push(nl);made.push([l,nl])}
+  // a straight edge that meets the fold at a right angle becomes one line again
+  const gone=new Set([...ax].map(l=>l.id));
+  for(const[l,nl]of made){if(l.i||l.h||l.v)continue;const j=Math.abs(dist(P(l.a)))<.05?l.a:Math.abs(dist(P(l.b)))<.05?l.b:null;if(j===null)continue;const e=l.a===j?l.b:l.a,q=P(e),J=P(j),w=Math.hypot(q.x-J.x,q.y-J.y);
+    if(!w||Math.abs(along2(q)-along2(J))/w>.002)continue;const far=nl.a===j?nl.b:nl.a,L1=llen(l),T=L1*2,nt=[...(l.nt||[]).map(t=>(l.a===e?t*L1:(1-t)*L1)/T),...(nl.nt||[]).map(t=>1-(nl.a===far?t*L1:(1-t)*L1)/T)];
+    l.a=e;l.b=far;if(nt.length)l.nt=nt;else delete l.nt;gone.add(nl.id)}
+  const ids=[...ends].sort((a,b)=>along2(P(a))-along2(P(b))),fold={id:doc.n++,a:ids[0],b:ids[ids.length-1],i:1};doc.lines.push(fold);
+  doc.lines=doc.lines.filter(l=>!gone.has(l.id));pc.ls=[...pc.ls.filter(i=>!gone.has(i)),...made.map(m=>m[1].id).filter(i=>!gone.has(i)),fold.id];if(pc.gb)pc.gb.dirty=1;
+  clean();cutSel=new Set(pc.ls);save();setTimeout(()=>fitPc(pc),80);toast('تم فتح القطعة بالمرآة')}
+function toolTap(X,Y){if(mode==='mirror'){const h=hitLn(X,Y),cur=curPiece();if(cur&&h&&cur.ls.includes(h.id)&&!h.i&&!h.g){mirrorPiece(cur,h);return}const pc=pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
   if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,cur=curPiece();if(cur&&l&&cur.ls.includes(l.id)){sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
   if(msub==='line'){const l=hitLn(X,Y);mpts=[];cutSel=new Set();sel=l?{t:'l',id:l.id}:null;mres=l?'الطول '+f(llen(l))+' سم':''}
   else if(msub==='piece'){const pc=pickPiece(X,Y),q=pc&&loopSeq(pc.ls);mres='';cutSel=new Set(pc?pc.ls:[]);if(q){const C=cornersOf(q),b=pcBox(pc);mres=pc.name+' — المحيط '+f(C.len)+' سم — المساحة '+f(C.area)+' سم² — '+f(b.w)+' × '+f(b.h)}else if(pc)mres='القطعة غير مغلقة'}
@@ -453,6 +472,7 @@ function renderSheet(){
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
   else if(mode==='seam'){const pc=curPiece(),sl2=sside&&LN(sside);h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}${btn('seam','تطبيق','on')}</div>`
       +(sl2?`<div class="r">${fl('ss','هذا الضلع فقط (سم)',sl2.sa===undefined?'':sl2.sa)}${btn('sideok','حفظ','on')}</div>`:'<div class="hint">لقياس مختلف: اضغط على ضلع</div>')+`<div class="r">${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط على قطعة</div>')}
+  else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror Piece — المرآة${pc?' — '+esc(pc.name):''}</div><div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على قطعة'}</div>`}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
   else if(mode==='draw'){
     if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
@@ -575,7 +595,7 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
       if(on){if(past.length>lastTap.n){doc=JSON.parse(past.pop());save()}cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
     lastTap={t:now,X,Y,n:past.length,cut:[...cutSel],sel,pend:pend&&{...pend},D:D&&JSON.stringify(D)};
     if(document.body.classList.contains('full'))return;
-    if(mode==='len'||mode==='seam'||mode==='meas'){toolTap(X,Y);render();return}
+    if(mode==='len'||mode==='seam'||mode==='meas'||mode==='mirror'){toolTap(X,Y);render();return}
     if(mode==='point'||mode==='notch'){ptTap(X,Y);render();return}
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
     if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
