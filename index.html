@@ -343,7 +343,12 @@ function pickPiece(X,Y){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.i
   return PC().map(p=>({p,b:pcBox(p)})).filter(({b})=>b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1).sort((m,n)=>m.b.w*m.b.h-n.b.w*n.b.h).map(m=>m.p)[0]}
 let lastTap=null,innerMode=0;const inner=new Map();   // inner: line id -> 1 marking, 2 cut-out (for the piece being cut)
 const setFull=on=>{document.body.classList.toggle('full',on);if(on)toast('تحريك حر — اضغط مرتين للرجوع')};
-function freeStart(X,Y){const l=hitLn(X,Y),pc=pickPiece(X,Y),ids=pc?pc.ls:l?[...piece(l)]:null;if(!ids)return null;
+// lines that touch or cross, so a base and everything drawn on it move as one
+const nearPt=(q,c)=>c.some((b,i)=>{if(!i)return false;const a=c[i-1],dx=b.x-a.x,dy=b.y-a.y,u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)<.05});
+function touches(m,n){const a=pts(m),b=pts(n);if(nearPt(a[0],b)||nearPt(a[a.length-1],b)||nearPt(b[0],a)||nearPt(b[b.length-1],a))return true;
+  for(let i=1;i<a.length;i++)for(let j=1;j<b.length;j++){const x=isect(a[i-1],a[i],b[j-1],b[j]);if(x&&x.t>=0&&x.t<=1&&x.u>=0&&x.u<=1)return true}return false}
+function withDrawn(ids){const set=new Set(ids),owned=new Set(PC().flatMap(p=>p.ls));for(let more=true;more;){more=false;for(const l of doc.lines)if(!set.has(l.id)&&!owned.has(l.id)&&[...set].some(i=>touches(LN(i),l))){set.add(l.id);more=true}}return[...set]}
+function freeStart(X,Y){const l=hitLn(X,Y),pc=pickPiece(X,Y),ids=pc?withDrawn(pc.ls):l?withDrawn([...piece(l)]):null;if(!ids)return null;
   return[...new Set(ids.flatMap(i=>[LN(i).a,LN(i).b]))]}
 function freeMove(X,Y){if(!drag.pre){drag.pre=true;snapshot();drag.pts=drag.ids.map(id=>{const q=P(id);return{id,x:q.x,y:q.y}})}
   const dx=Math.round((X-drag.X)/view.s*10)/10,dy=Math.round((drag.Y-Y)/view.s*10)/10;drag.pts.forEach(o=>{const q=P(o.id);q.x=rd(o.x+dx);q.y=rd(o.y+dy)})}
@@ -437,14 +442,14 @@ const ICON={
 const MENUS={Point:[['Add Point','إضافة نقطة','point','add'],['Move Point','تحريك نقطة','point','move'],['Delete Point','حذف نقطة','point','del']],
   Notch:[['Add Notch','إضافة كرانة','notch','add'],['Delete Notch','حذف كرانة','notch','del']],
   Line:[['2 Point / Curve','رسم خط أو منحنى','draw'],['Offset Even','خط موازٍ','par'],['Modify Length','تغيير الطول','len'],['Clip','قص عند التقاطع','trim'],['Delete Line','حذف خط','del']],
-  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
+  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
-let group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
+let exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'grid':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}">${ICON[MICON[f2[0]]]}<b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
-  if(m==='point')psub=sub;if(m==='notch')nsub=sub;if(m==='meas')msub=sub;const keep=m==='seam'||m==='piece'||m==='mirror'||m==='name'?[...cutSel]:[];
+  exm=sub==='ex';if(m==='point')psub=sub;if(m==='notch')nsub=sub;if(m==='meas')msub=sub;const keep=m==='seam'||m==='piece'||m==='mirror'||m==='name'?[...cutSel]:[];
   setMode(m);if(keep.length){cutSel=new Set(keep)}sheetOpen=true;render()};
 const groupOf=m=>Object.keys(MENUS).find(k=>MENUS[k].some(f2=>f2[2]===m));
 // ---- modify length: the end nearest to the tap moves along the chord ----
@@ -597,7 +602,7 @@ function renderSheet(){
         (R&&R.seq?`<div class="hint">✓ ${ids.length} خط — شكل مغلق: المحيط ${f(R.C.len)} سم، المساحة ${f(R.C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(R.C).length}</b>${sharpOf(R.C).length?' — '+angTxt(R.C):''}</div>${R.C.sarea>0?'<div class="hint">ملاحظة: الاختيار كان عكس عقارب الساعة — النتيجة صحيحة</div>':''}`
           :`<div class="hint">${ids.length<2?'اختر الخط التالي (الأرقام تُظهر الترتيب)':'⚠ '+esc(R?R.err:'')}</div>`)
         +`${R&&R.seq?`<div class="r">${btn('inmode','┄ شكل داخلي (علامة)',innerMode===1?'on':'','1')}${btn('inmode','✂ تفريغ داخلي',innerMode===2?'on':'','2')}</div>${innerMode?`<div class="hint">اضغط على الشكل داخل القطعة (${inner.size} خط مضاف) ثم «قص القطعة»</div>`:''}`:''}
-        <div class="r">${btn('pextract','✂ قص القطعة','on','',R&&R.seq?'':'disabled')}${btn('pextractdel','قص + حذف الأصل','','',R&&R.seq?'':'disabled')}</div>
+        <div class="r">${btn('pextract','✂ قص القطعة','on','',R&&R.seq?'':'disabled')}</div>
         <div class="r">${btn('pundo','↶ إزالة آخر خط')}${btn('pclear','إلغاء')}</div>`
         :`<div class="hint">اضغط على خطوط حدود القطعة واحداً تلو الآخر باتجاه عقارب الساعة؛ الأرقام تُظهر الترتيب والخطوط يمكن أن تتقاطع وتتجاوز الزاوية. لتحريك قطعة مقصوصة اضغط داخلها.</div>`)
       +(m?`<div class="r">${btn('pexpall','⬇ تصدير SVG لكل القطع ('+m+')')}</div>`:'')}
@@ -678,7 +683,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
   if(ptrs.size>2)return;drag={X,Y,moved:false,ox:view.ox,oy:view.oy,kind:mode==='draw'&&D?dhit(X,Y):'pan'};
   if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
-    if((r.k==='pan'||r.k==='pm')&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
+    if((r.k==='pan'||r.k==='pm')&&!exm&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()];view.s=Math.min(120,Math.max(.5,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));
     view.ox=(a[0]+b[0])/2-pinch.w.x*view.s;view.oy=(a[1]+b[1])/2+pinch.w.y*view.s;draw();return}
@@ -697,9 +702,9 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
     if(mode==='trim'){trimTap(X,Y);render();return}if(mode==='piece'){if(d.kind!=='pan'){render();return}
     const l=hitLn(X,Y),x=wx(X),y=wy(Y),inBox=PC().find(p=>{const b=pcBox(p);return b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1}),owner=l&&PC().find(p=>p.ls.includes(l.id));
-    if(owner&&(!cutSel.size||curPiece()))cutSel=new Set(owner.ls);
+    if(owner&&!exm&&(!cutSel.size||curPiece()))cutSel=new Set(owner.ls);
     else if(l){if(cutSel.has(l.id))cutSel.delete(l.id);else{if(curPiece())cutSel=new Set();cutSel.add(l.id)}}
-    else if(inBox)cutSel=new Set(inBox.ls);
+    else if(inBox&&!exm)cutSel=new Set(inBox.ls);
     else if(curPiece())cutSel=new Set();
     render();return}if(mode==='draw'){if(D&&d.kind!=='pan'){if(d.kind==='ds')D.act='s';else if(d.kind==='de')D.act='e'}else dTap(X,Y);render();return}const p=mode==='rect'?hitPt(X,Y):null,l=!p&&mode!=='rect'&&hitLn(X,Y);sel=p?{t:'p',id:p.id}:l?{t:'l',id:l.id}:null;render()}else if(d.kind!=='pan'){if(d.kind[0]==='p'||d.kind==='fm'||d.kind==='mv')save();render()}};
 cv.onpointercancel=e=>{ptrs.delete(e.pointerId);drag=null;if(!ptrs.size)pinch=null};
