@@ -199,6 +199,7 @@ function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))c
 
 // ---- drawing ----
 function draw(){
+  if(hideSeam)origCut=findOrigCut();
   const S=getComputedStyle(document.documentElement),v=n=>S.getPropertyValue('--'+n).trim();
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
@@ -237,7 +238,7 @@ function draw(){
   if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke()}
   drawPds(v);drawTools(v);
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
-  const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(l.s){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!l.s){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
+  const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
   for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);draw()}
@@ -341,8 +342,18 @@ function innerTap(X,Y){const l=hitLn(X,Y);if(!l)return;const pc=curPiece(),outli
 // ---- PDS menus: Point (add / move / delete) and Notch ----
 let psub='move',nsub='add',psel=null,pdist='',punit='cm';
 let hideSeam=false;try{hideSeam=localStorage.getItem('patron-hs')==='1'}catch(e){}
-const hidden=l=>hideSeam&&!!l.s;
-function setHide(v){hideSeam=v;try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
+// original Gerber pieces carry two outlines; the outer one is treated as the cut line
+let origCut=new Set();
+function findOrigCut(){const out=new Set();for(const pc of PC()){const rest=new Set(pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s)),loops=[];
+    while(rest.size){const comp=[rest.values().next().value],ps=new Set([comp[0].a,comp[0].b]);rest.delete(comp[0]);
+      for(let more=true;more;){more=false;for(const l of rest)if(ps.has(l.a)||ps.has(l.b)){rest.delete(l);comp.push(l);ps.add(l.a);ps.add(l.b);more=true}}
+      const deg=new Map();comp.forEach(l=>[l.a,l.b].forEach(i=>deg.set(i,(deg.get(i)||0)+1)));if([...deg.values()].some(n=>n!==2))continue;
+      const all=comp.flatMap(l=>pts(l)),xs=all.map(q=>q.x),ys=all.map(q=>q.y),b={x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};loops.push({comp,b,a:(b.x1-b.x0)*(b.y1-b.y0)})}
+    loops.sort((m,n)=>n.a-m.a);const[o,i]=loops;
+    if(i&&i.a>.6*o.a&&i.b.x0>=o.b.x0-.05&&i.b.x1<=o.b.x1+.05&&i.b.y0>=o.b.y0-.05&&i.b.y1<=o.b.y1+.05)o.comp.forEach(l=>out.add(l.id))}
+  return out}
+const hidden=l=>hideSeam&&(!!l.s||origCut.has(l.id));
+function setHide(v){origCut=findOrigCut();if(v&&!origCut.size&&!doc.lines.some(l=>l.s))return toast('لا يوجد خط خياطة لإخفائه');hideSeam=v;try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
 function nearT(c,q){let best=1e9,at=0,run=0;for(let i=1;i<c.length;i++){const p=c[i-1],dx=c[i].x-p.x,dy=c[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return run?at/run:0}
 const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A.y;return[(x*dx+y*dy)/L2,(y*dx-x*dy)/L2]};
 const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
@@ -380,7 +391,7 @@ function ptTap(X,Y){if(mode==='notch'){
 function drawPds(v){
   // notches point to the inside of their piece
   const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
-  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>!hideSeam||!(LN(i)&&LN(i).s))),poly=seq&&cornersOf(seq).poly;
+  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i)))),poly=seq&&cornersOf(seq).poly;
     for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
   if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
@@ -764,9 +775,11 @@ async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)r
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).i)))bad.push('الأشكال الداخلية الجديدة (استعمل DXF)');
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).nt&&LN(i).nt.length)))bad.push('الكرانات الجديدة (استعمل DXF)');
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).s)))bad.push('الخياطة الجديدة');
+  const fresh=PC().filter(p=>!p.gb).map(p=>p.name);if(fresh.length)bad.push('القطع الجديدة: '+fresh.join(', '));
+  if(!done.length)return alert('لم يتم إنشاء الملف: لا يوجد أي تعديل يمكن كتابته داخل ملف جربر.'+(bad.length?'\n\nغير مدعوم حالياً:\n'+bad.join('\n'):''));
   if(bad.length&&!confirm('هذه القطع لن يتم تعديلها في الملف:\n'+bad.join('\n')+'\nمتابعة؟'))return;
   const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
-  toast(done.length?'ZIP — القطع المعدلة: '+done.join(', '):'ZIP — بدون أي تعديل (نسخة من الأصل)')}catch(e){toast('تعذر التصدير: '+e.message)}}
+  toast('ZIP — القطع المعدلة: '+done.join(', '))}catch(e){toast('تعذر التصدير: '+e.message)}}
 $('zipx').onclick=exportZip;
 
 $('full').onclick=()=>document.body.classList.toggle('full');
