@@ -182,7 +182,7 @@ function sync(){if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if
   if(D.s&&D.s.line)set('ds',f(dpos(D.s)));
   if(D.s&&D.e){set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
 function hitPt(X,Y){let best=null,bd=22;for(const p of doc.pts){const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd){bd=d;best=p}}return best}
-function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){const c=pts(l);for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
+function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))continue;const c=pts(l);for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
   t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy);if(d<bd){bd=d;best=l}}}return best}
 
 // ---- drawing ----
@@ -193,7 +193,7 @@ function draw(){
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
-  for(const l of doc.lines){const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
+  for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
     g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(it){g.strokeStyle=it===2?'#dc2626':'#2563eb';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);g.beginPath();g.moveTo(X-9*Math.cos(an-.45),Y-9*Math.sin(an-.45));g.lineTo(X,Y);g.lineTo(X-9*Math.cos(an+.45),Y-9*Math.sin(an+.45));g.stroke()}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
@@ -225,7 +225,8 @@ function draw(){
   if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke()}
   drawPds(v);drawTools(v);
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
-  for(const p of doc.pts){if(mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
+  const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(l.s){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!l.s){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
+  for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);draw()}
 function fit(){if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
@@ -326,19 +327,23 @@ function innerTap(X,Y){const l=hitLn(X,Y);if(!l)return;const pc=curPiece(),outli
   if(pc){snapshot();const off=pc.ls.includes(l.id);ids.forEach(i=>{if(off){delete LN(i).i;pc.ls=pc.ls.filter(k=>k!==i)}else{LN(i).i=innerMode;if(!pc.ls.includes(i))pc.ls.push(i)}});cutSel=new Set(pc.ls);save()}
   else{const off=inner.has(l.id);ids.forEach(i=>off?inner.delete(i):inner.set(i,innerMode))}}
 // ---- PDS menus: Point (add / move / delete) and Notch ----
-let psub='move',nsub='add',psel=null,pdist='';
+let psub='move',nsub='add',psel=null,pdist='',punit='cm';
+let hideSeam=false;try{hideSeam=localStorage.getItem('patron-hs')==='1'}catch(e){}
+const hidden=l=>hideSeam&&!!l.s;
+function setHide(v){hideSeam=v;try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
+function nearT(c,q){let best=1e9,at=0,run=0;for(let i=1;i<c.length;i++){const p=c[i-1],dx=c[i].x-p.x,dy=c[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return run?at/run:0}
 const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A.y;return[(x*dx+y*dy)/L2,(y*dx-x*dy)/L2]};
 const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
 const dirty=ids=>PC().forEach(p=>{if(p.gb&&p.ls.some(i=>ids.includes(i)))p.gb.dirty=1});
 const ptPos=r=>r&&(r.p?P(r.p):LN(r.l)&&LN(r.l).v?pts(LN(r.l))[r.i+1]:null);
 function hitAny(X,Y){let best=null,bd=24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
-  doc.lines.forEach(l=>{t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
+  doc.lines.forEach(l=>{if(hidden(l))return;t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
 function movePoint(r,x,y){if(r.p){const q=P(r.p);q.x=rd(x);q.y=rd(y);return}const l=LN(r.l),mid=pts(l).slice(1,-1);mid[r.i]={x,y};setV(l,mid)}
 // length along the line of the spot under the finger
 function alongAt(l,X,Y){const c=pts(l);let run=0,best=1e9,at=0;for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
   t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy),n=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(d<best){best=d;at=run+t*n}run+=n}return at}
 // a typed distance is measured from the end nearest to the tap
-function wanted(l,X,Y){const L=llen(l);let d=alongAt(l,X,Y);const v=num(pdist);if(!isNaN(v)){if(v<=0||v>=L){toast('المسافة بين 0 و '+f(L));return null}d=d<L/2?v:L-v}else d=Math.round(d*10)/10;return d}
+function wanted(l,X,Y){const L=llen(l);let d=alongAt(l,X,Y);let v=num(pdist);if(!isNaN(v)){if(punit==='%'){if(v<=0||v>=100){toast('النسبة بين 0 و 100');return null}v=L*v/100}if(v<=0||v>=L){toast('المسافة بين 0 و '+f(L));return null}d=d<L/2?v:L-v}else d=Math.round(d*10)/10;return d}
 function splitLine(l,d){const c=pts(l),L=plen(c);if(d<.05||d>L-.05)return toast('النقطة قريبة جداً من الطرف');snapshot();
   const q=along(c,d),n=addPt(q.x,q.y),head=[],tail=[];let run=0;for(let i=1;i<c.length-1;i++){run+=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(run<d-.05)head.push(c[i]);else if(run>d+.05)tail.push(c[i])}
   const nl={id:doc.n++,a:n.id,b:l.b},curved=!!(l.h||l.v),notes=(l.nt||[]).map(t=>t*L);if(l.g)nl.g=1;if(l.i)nl.i=l.i;dirty([l.id]);l.b=n.id;doc.lines.push(nl);
@@ -352,31 +357,33 @@ function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1
   const curved=l.h||l.v||m.h||m.v,mid=curved?[...c1.slice(1,-1),c1[c1.length-1],...c2.slice(1,-1)].filter((q,i)=>i!==c1.length-2):[];
   dirty([l.id,m.id]);const a=end(l),b=end(m);l.a=a;l.b=b;doc.lines=doc.lines.filter(k=>k!==m);setV(l,mid);const T=plen(pts(l));l.nt=notes.map(x=>Math.min(1,x/(L1+L2)));
   PC().forEach(p=>p.ls=p.ls.filter(i=>i!==m.id));clean();psel=null;save()}
-const notchAt=l=>(l.nt||[]).map((t,i)=>{const c=pts(l),L=plen(c);return{i,p:along(c,t*L),q:along(c,Math.min(L,t*L+.05)),o:along(c,Math.max(0,t*L-.05))}});
+// a hidden cut line shows its notches on the sew line
+const notchAt=l=>{const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
 function ptTap(X,Y){if(mode==='notch'){
     if(nsub==='del'){let best=null,bd=24;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save()}return}
-    const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();(l.nt=l.nt||[]).push(d/llen(l));save();return}
+    const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();const L=llen(l),cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();
+    const e=Math.min(d,L-d);toast('كرانة على '+f(e)+' سم ('+f(e/L*100)+'%) من الطرف');return}
   if(psub==='add'){const l=hitLn(X,Y);if(!l)return;const d=wanted(l,X,Y);if(d!==null)splitLine(l,d);return}
   const r=hitAny(X,Y);if(psub==='del'){if(r)deletePoint(r);return}psel=r;sheetOpen=sheetOpen||!!r}
 function drawPds(v){
   // notches point to the inside of their piece
   const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
-  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls),poly=seq&&cornersOf(seq).poly;
+  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>!hideSeam||!(LN(i)&&LN(i).s))),poly=seq&&cornersOf(seq).poly;
     for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
-  if(mode!=='point')return;for(const l of doc.lines)if(l.v)for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
+  if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke()}}
 
 // ---- PDS style menus ----
 const MENUS={Point:[['Add Point','إضافة نقطة','point','add'],['Move Point','تحريك نقطة','point','move'],['Delete Point','حذف نقطة','point','del']],
   Notch:[['Add Notch','إضافة كرانة','notch','add'],['Delete Notch','حذف كرانة','notch','del']],
   Line:[['2 Point / Curve','رسم خط أو منحنى','draw'],['Offset Even','خط موازٍ','par'],['Modify Length','تغيير الطول','len'],['Clip','قص عند التقاطع','trim'],['Delete Line','حذف خط','del']],
-  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Delete Piece','حذف قطعة','del']],
+  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 let group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'flex':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}"><b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
-$('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);group=g2;
+$('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
   if(m==='point')psub=sub;if(m==='notch')nsub=sub;if(m==='meas')msub=sub;const keep=m==='seam'||m==='piece'||m==='mirror'||m==='name'?[...cutSel]:[];
   setMode(m);if(keep.length){cutSel=new Set(keep)}sheetOpen=true;render()};
 const groupOf=m=>Object.keys(MENUS).find(k=>MENUS[k].some(f2=>f2[2]===m));
@@ -411,7 +418,7 @@ function applySeam(){const pc=curPiece(),d=num(sv);if(!pc)return toast('اضغط
     const curved=s.l.h||s.l.v;setV(nl,curved?c.slice(1,-1):[]);
     if(s.l.nt&&s.l.nt.length){const L=llen(s.l),nc=pts(nl),NL=plen(nc),sew=pts(s.l);nl.nt=s.l.nt.map(t=>{const q=along(sew,t*L);let best=1e9,at=0,run=0;
       for(let i=1;i<nc.length;i++){const p=nc[i-1],dx=nc[i].x-p.x,dy=nc[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return at/NL});s.l.nt=[]}});
-  cutSel=new Set(pc.ls);save();setTimeout(()=>fitPc(pc),80);toast('تمت زيادة الخياطة')}
+  cutSel=new Set(pc.ls);if(hideSeam)setHide(false);save();setTimeout(()=>fitPc(pc),80);toast('تمت زيادة الخياطة')}
 // ---- mirror piece: unfold a half piece around a straight outside edge ----
 function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.some(l=>l.s))return toast('احذف الخياطة أولاً ثم طبّق المرآة');
   const out=all.filter(l=>!l.g&&!l.i),o=outlineOf(pc);if(!o)return toast('محيط القطعة غير مغلق');if(o.extra)return toast('هذه القطعة فيها خطّان (قص وخياطة): المرآة غير متاحة لها');
@@ -467,14 +474,14 @@ function renderSheet(){
   const org=btn('from','من البداية',from==='a'?'on':'','a')+btn('from','من النهاية',from==='b'?'on':'','b');
   let h='';
   if(mode==='point'){const q=ptPos(psel);h=`<div class="ttl">⊙ Point — النقطة</div><div class="r">${btn('psub','Add إضافة',psub==='add'?'on':'','add')}${btn('psub','Move تحريك',psub==='move'?'on':'','move')}${btn('psub','Delete حذف',psub==='del'?'on':'','del')}</div>`
-    +(psub==='add'?`<div class="r">${fl('pd','المسافة من أقرب طرف (اختياري)',pdist)}</div><div class="hint">اضغط على الخط</div>`
+    +(psub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على الخط</div>`
     :psub==='del'?`<div class="hint">اضغط على النقطة</div>`
     :q?`<div class="r">${fl('mx','X (+ يمين / − يسار)','0')}${fl('my','Y (+ أعلى / − أسفل)','0')}</div><div class="r">${btn('pmove','تحريك النقطة','on')}</div>`:`<div class="hint">اسحب النقطة، أو اضغط عليها لكتابة المسافة</div>`)}
   else if(mode==='notch')h=`<div class="ttl">⊥ Notch — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
-    +(nsub==='add'?`<div class="r">${fl('pd','المسافة من أقرب طرف (اختياري)',pdist)}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
+    +(nsub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
   else if(mode==='seam'){const pc=curPiece(),sl2=sside&&LN(sside);h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}${btn('seam','تطبيق','on')}</div>`
-      +(sl2?`<div class="r">${fl('ss','هذا الضلع فقط (سم)',sl2.sa===undefined?'':sl2.sa)}${btn('sideok','حفظ','on')}</div>`:'<div class="hint">لقياس مختلف: اضغط على ضلع</div>')+`<div class="r">${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط على قطعة</div>')}
+      +(sl2?`<div class="r">${fl('ss','هذا الضلع فقط (سم)',sl2.sa===undefined?'':sl2.sa)}${btn('sideok','حفظ','on')}</div>`:'<div class="hint">لقياس مختلف: اضغط على ضلع</div>')+`<div class="r">${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط على قطعة</div>')}
   else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror Piece — المرآة${pc?' — '+esc(pc.name):''}</div><div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على قطعة'}</div>`}
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
@@ -548,6 +555,8 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='setlen'){if(lsel)setLength(val('nl'))}
   else if(a==='seam')applySeam();
   else if(a==='nmsave')saveName();
+  else if(a==='hideseam')setHide(!hideSeam);
+  else if(a==='punit'){punit=b.dataset.v;pdist=''}
   else if(a==='sideok'){const l=LN(sside),v2=val('ss');if(l){snapshot();if(v2>=0)l.sa=v2;else delete l.sa;save();toast('تم — اضغط «تطبيق»')}}
   else if(a==='noseam'){const pc=curPiece();if(pc){snapshot();if(removeSeam(pc)){cutSel=new Set(pc.ls);save()}else toast('لا توجد خياطة مضافة')}}
   else if(a==='psub'){psub=b.dataset.v;psel=null}
