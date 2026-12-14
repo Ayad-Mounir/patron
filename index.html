@@ -37,6 +37,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direct
 #bar span{font-size:20px;line-height:1.15}
 #toast{max-width:92vw;position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px;z-index:9}
 #full{display:none}
+#models{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom));flex-direction:column;gap:8px}
+#models .row{display:flex;gap:6px;flex:none}
+#models .row>button:first-child,#models input{flex:1;min-width:0}
+#models button,#models input{min-height:46px;padding:0 12px}
+#models .row.cur>button:first-child{border:2px solid var(--acc);font-weight:700}
+#models h3{margin:6px 0 0;font-size:15px}
 #menu{display:none;position:fixed;bottom:calc(64px + env(safe-area-inset-bottom));left:8px;right:8px;z-index:8;flex-direction:column;gap:4px;padding:6px;background:var(--bar);border:2px solid var(--acc);border-radius:14px;max-height:60vh;overflow-y:auto}
 #menu button{justify-content:space-between;direction:ltr;flex:none}
 #menu span{font-size:12px;color:var(--mute);direction:rtl}
@@ -63,11 +69,13 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 </head>
 <body>
 <header>
-  <b>باترون</b>
+  <b id="mname" role="button">باترون</b>
+  <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="undo">↶</button><button id="redo">↷</button>
   <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="clr">🗑</button>
 </header>
+<div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
 <button id="grip"></button>
 <div id="sheet"></div>
@@ -83,7 +91,11 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 <div id="toast"></div>
 
 <script>
-const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),KEY='patron-step1';
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),META='patron-models';
+// every model is a folder with its own pieces, like a Gerber storage area + model
+const mkey=id=>'patron-m-'+id;let meta=null;try{meta=JSON.parse(localStorage.getItem(META))}catch(e){}
+if(!meta||!meta.list||!meta.list.length){meta={cur:'m1',list:[{id:'m1',name:'موديل 1'}]};try{const old=localStorage.getItem('patron-step1');if(old)localStorage.setItem(mkey('m1'),old);localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
+let KEY=mkey(meta.cur);
 let doc={pts:[],lines:[],n:1},past=[],fut=[],view={ox:30,oy:300,s:14},W=0,H=0;
 let mode='piece',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,RH=30,OF=1;
 const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',pcAng=90;
@@ -441,6 +453,27 @@ function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.som
 // ---- piece name: works on a piece, or on a closed drawn shape that becomes a piece when named ----
 function saveName(){const t=$('nm').value.trim();if(!t)return toast('اكتب اسم القطعة');let pc=curPiece();const ids=[...cutSel].filter(LN);if(!pc&&!ids.length)return toast('اضغط على قطعة');
   snapshot();if(pc)pc.name=t;else PC().push({id:doc.n++,name:t,ls:ids});save();toast('تم حفظ الاسم: '+t)}
+// ---- models ----
+const readModel=id=>{try{const d=JSON.parse(localStorage.getItem(mkey(id)));if(d&&d.pts&&d.lines)return d}catch(e){}return{pts:[],lines:[],n:1,pieces:[],pn:0}};
+const curModel=()=>meta.list.find(m=>m.id===meta.cur);
+const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){toast('الذاكرة ممتلئة')}$('mname').textContent=curModel().name};
+function openModel(id){if(id!==meta.cur){save();meta.cur=id;KEY=mkey(id);doc=readModel(id);doc.pieces=doc.pieces||[];past=[];fut=[]}saveMeta();setMode('piece');cutSel=new Set();render();fit()}
+function newModel(name){const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);meta.list.push({id,name});openModel(id);save()}
+function dropModel(id){try{localStorage.removeItem(mkey(id))}catch(e){}meta.list=meta.list.filter(m=>m.id!==id);if(!meta.list.length)meta.list.push({id:'m'+Date.now().toString(36),name:'موديل 1'});
+  if(!meta.list.some(m=>m.id===meta.cur)){meta.cur=meta.list[0].id;KEY=mkey(meta.cur);doc=readModel(meta.cur);past=[];fut=[];setMode('piece');cutSel=new Set();render();fit()}saveMeta()}
+function showModels(on){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;const q=t=>String(esc(t)).replace(/"/g,'&quot;');
+  el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الموديلات</h3><button data-x="close">✕ إغلاق</button></div>
+  <div class="row"><input id="newm" placeholder="اسم الموديل الجديد" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
+  +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
+  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')}
+$('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
+  if(x==='close')showModels(false);
+  else if(x==='new'){const n=$('newm').value.trim();if(!n)return toast('اكتب اسم الموديل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
+  else if(x==='open'){openModel(id);showModels(false)}
+  else if(x==='ren'){const n=(prompt('اسم الموديل',m.name)||'').trim();if(n){m.name=n;saveMeta();showModels(true)}}
+  else if(x==='del'){if(confirm('حذف الموديل «'+m.name+'» وكل قطعه؟')){dropModel(id);showModels(true)}}
+  else{const pc=PC()[+b.dataset.i];showModels(false);setMode('piece');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+$('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),cur=curPiece();if(cur&&h&&cur.ls.includes(h.id)&&!h.i&&!h.g){mirrorPiece(cur,h);return}const pc=pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
   if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,cur=curPiece();if(cur&&l&&cur.ls.includes(l.id)){sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
   if(msub==='line'){const l=hitLn(X,Y);mpts=[];cutSel=new Set();sel=l?{t:'l',id:l.id}:null;mres=l?'الطول '+f(llen(l))+' سم':''}
@@ -644,7 +677,9 @@ async function importGerber(files){try{const found=[];for(const file of files){c
       for(const x of zipDir(buf).es){const g=gerberPiece(new Uint8Array(await readEntry(x)));if(g){g.z=z;g.rec=x.name;found.push(g)}}}
     else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
   if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
-  snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
+  const title=files[0].name.replace(/\.(zip|tmp)$/i,'').replace(/^[0-9a-f]{8}-/,'');
+  if(doc.lines.length)newModel(title);else if(/^موديل \d+$/.test(curModel().name)){curModel().name=title;saveMeta()}
+  showModels(false);snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
     const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
@@ -741,7 +776,7 @@ cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
 new ResizeObserver(resize).observe(cv);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
-resize();fit();render();
+resize();fit();render();saveMeta();if(!doc.lines.length)showModels(true);
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
