@@ -563,11 +563,12 @@ function drawPo(v){const l=PO&&LN(PO.id);if(!l)return;g.strokeStyle=v('sel');g.l
   const R=offsetLine(l,PO.d,poDir(l));if(R.err||!R.segs)return;g.lineWidth=2.5;g.setLineDash([8,5]);g.beginPath();let mid=null;for(const q of R.segs){const c=q.Q?qsamp(q.a,q.Q,q.b,24):[q.a,q.b];c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));if(!mid)mid=c[c.length>>1]}g.stroke();g.setLineDash([]);
   const t=f(PO.d);g.font='700 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+14,cx=sx(mid.x),cy=sy(mid.y);g.fillStyle='#fff';g.globalAlpha=.92;g.fillRect(cx-w/2,cy-11,w,22);g.globalAlpha=1;g.strokeStyle=v('sel');g.lineWidth=1;g.strokeRect(cx-w/2,cy-11,w,22);g.fillStyle=v('sel');g.fillText(t,cx,cy)}
 const TGM=['dline','dpoint','dpiece','ext'];
-function tgTap(X,Y){const l=hitLn(X,Y);
+function tgTap(X,Y){let l=hitLn(X,Y);
   if(mode==='dline'){TG=l?{k:'l',ids:[l.id]}:null;return}
   if(mode==='dpoint'){const r=hitAny(X,Y);TG=r?{k:'p',r}:null;return}
+  if(mode==='ext'){if(!l)return;if(l.s&&l.of)l=LN(l.of)||l;if(!TG)TG={k:'x',ids:[]};const i=TG.ids.indexOf(l.id);if(i>=0)TG.ids.splice(i,1);else TG.ids.push(l.id);if(!TG.ids.length)TG=null;return}
   const own=l&&PC().find(p=>p.ls.includes(l.id)),pc=own||pickPiece(X,Y);let ids=pc?[...pc.ls]:l?[...piece(l)]:null;
-  if(!ids||!ids.length){TG=null;return}TG={k:mode==='ext'?'x':'c',ids}}
+  if(!ids||!ids.length){TG=null;return}TG={k:'c',ids}}
 function tgApply(){if(!TG)return toast('اضغط على العنصر أولاً');const n0=past.length;
   if(TG.k==='l'){snapshot();doc.lines=doc.lines.filter(l=>l.id!==TG.ids[0]);clean();save()}
   else if(TG.k==='c'){snapshot();const rm=new Set(TG.ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();cutSel=new Set();save()}
@@ -576,7 +577,8 @@ function tgApply(){if(!TG)return toast('اضغط على العنصر أولاً'
   const k=TG.k;setMode('mv');toast(k==='x'?'تم استخراج القطعة':'تم الحذف')}
 function drawTg(v){if(!TG)return;g.strokeStyle=TG.k==='x'?v('sel'):'#dc2626';g.lineWidth=4.5;g.setLineDash([]);
   if(TG.k==='p'){const r=TG.r,q=r.p?P(r.p):(LN(r.l)?pts(LN(r.l)).slice(1,-1)[r.i]:null);if(!q)return;g.beginPath();g.arc(sx(q.x),sy(q.y),14,0,7);g.stroke();g.beginPath();g.moveTo(sx(q.x)-8,sy(q.y)-8);g.lineTo(sx(q.x)+8,sy(q.y)+8);g.moveTo(sx(q.x)+8,sy(q.y)-8);g.lineTo(sx(q.x)-8,sy(q.y)+8);g.stroke();return}
-  for(const id of TG.ids){const l=LN(id);if(!l)continue;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}}
+  TG.ids.forEach((id,n)=>{const l=LN(id);if(!l)return;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
+    if(TG.k==='x'){const c=pts(l),m=along(c,plen(c)/2),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+1,X,Y)}})}
 function drawTools(v){if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
   if(mode==='len'&&lsel&&LN(lsel.id)){const l=LN(lsel.id),c=pts(l),p=P(l[lsel.end]);g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.beginPath();g.arc(sx(p.x),sy(p.y),12,0,7);g.stroke()}
   if(mode==='seam'&&sside&&LN(sside)){g.strokeStyle='#2563eb';g.lineWidth=5;g.beginPath();pts(LN(sside)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
@@ -633,8 +635,11 @@ function renderSheet(){
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
   else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${fl('of','البعد (سم)',f(PO.d))}${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pclear','إلغاء')}</div><div class="hint">اسحب على الشاشة لتحديد الجهة والبعد، أو المس خطاً آخر</div>`:`<div class="hint">المس الخط المراد عمل موازٍ له</div>`)
-  else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها'],ext:['✂ Extract — استخراج قطعة','اضغط على القطعة المراد استخراجها (الأصل يبقى مكانه)']}[mode];
-    h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق',mode==='ext'?'on':'danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">${mode==='ext'?'القطعة المحددة بالأزرق — اضغط تطبيق':'العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر'}</div>`:`<div class="hint">${T[1]}</div>`)}
+  else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq;
+    h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${!ids.length?'اضغط على الخطوط واحداً واحداً بدوران الساعة (اضغط خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم² — اضغط تطبيق':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
+      +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}${btn('tgall','تحديد الكل','','',ids.length?'':'disabled')}${btn('tgcancel','إلغاء')}</div><div class="hint">الأصل يبقى مكانه، والقطعة تنسخ بجانبه</div>`}
+  else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
+    h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
   else if(mode==='trim')h=`<div class="ttl">✂️ Clip — قص</div>`+(pend?`<div class="r">${btn('tapply','✔ تطبيق','on')}${btn('tcancel','إلغاء')}</div><div class="hint">${pend.cl?'اضغط تطبيق للقص عند الدائرة الخضراء، أو المس خطاً قاطعاً آخر':'اضغط على الخط القاطع (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيُقص'}</div>`:`<div class="hint">اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
   else if(mode==='piece'){const ids=[...cutSel].filter(LN),R=cutRes,pcm=curPiece(),m=PC().length;
     if(pcm){const C=pcInfo&&pcInfo.get(pcm.id),G=pcGeom(pcm);
@@ -694,6 +699,8 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='tapply')trimApply();
   else if(a==='tgok')tgApply();
   else if(a==='tgcancel'){TG=null;render()}
+  else if(a==='tgundo'&&TG){TG.ids.pop();if(!TG.ids.length)TG=null;render()}
+  else if(a==='tgall'&&TG){const l=LN(TG.ids[TG.ids.length-1]);if(l)TG.ids=[...piece(l)];render()}
   else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
   else if(a==='pundo'){const q=[...cutSel];q.pop();cutSel=new Set(q)}
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
