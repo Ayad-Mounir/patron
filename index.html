@@ -96,13 +96,13 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="ln_s" data-ic="bstr">Line</button>
   <button data-t="ln_c" data-ic="bcur">Curve</button>
   <button data-t="ln_p" data-ic="bprp">Perp</button>
-  <button data-g="Line" data-ic="bmenu">Lines</button>
-  <button data-t="del" data-ic="bdel">Delete</button>
-  <button data-t="corner" data-ic="bcor">Corner</button>
-  <button data-g="Point" data-ic="bpt">Point</button>
-  <button data-g="Notch" data-ic="bnt">Notch</button>
-  <button data-g="Piece" data-ic="bpc">Piece</button>
-  <button data-g="Measure" data-ic="bme">Measure</button>
+  <button style="display:none" data-g="Line" data-ic="bmenu">Lines</button>
+  <button style="display:none" data-t="del" data-ic="bdel">Delete</button>
+  <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
+  <button style="display:none" data-g="Point" data-ic="bpt">Point</button>
+  <button style="display:none" data-g="Notch" data-ic="bnt">Notch</button>
+  <button style="display:none" data-g="Piece" data-ic="bpc">Piece</button>
+  <button style="display:none" data-g="Measure" data-ic="bme">Measure</button>
 </div>
 <button id="full" aria-label="إخفاء وإظهار الأيقونات">⛶</button>
 <div id="toast"></div>
@@ -209,9 +209,11 @@ function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=fals
     let kk=px*(-dy/Lc)+py*(dx/Lc),uu=px*dx/Lc+py*dy/Lc;
     if(Math.hypot(kk,uu)*view.s<9){kk=0;uu=0}
     D.k=Math.round(kk*10)/10;D.hu=Math.round(uu*10)/10}}
-function perpN(){const S=D&&D.s;if(!S||!S.line)return null;const l=LN(S.line);if(!l)return null;const c=pts(l),L=plen(c),a=along(c,Math.max(0,S.sa-.05)),b=along(c,Math.min(L,S.sa+.05)),dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy);return m<1e-9?null:{x:-dy/m,y:dx/m}}
+function perpN(){const S=D&&D.s;if(!S||!S.line)return null;const l=LN(S.line);if(!l)return null;const c=pts(l),L=plen(c),a=along(c,Math.max(0,S.sa-.05)),b=along(c,Math.min(L,S.sa+.05)),dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy);if(m<1e-9)return null;const t=((D.ang||90)-90)*Math.PI/180,nx=-dy/m,ny=dx/m;return{x:nx*Math.cos(t)-ny*Math.sin(t),y:nx*Math.sin(t)+ny*Math.cos(t)}}
+function pRe(){const n=perpN();if(!n||!D.s)return;if(D.pl===undefined||D.pl===0)D.pl=5;D.typed=true;D.e={x:rd(D.s.x+n.x*D.pl),y:rd(D.s.y+n.y*D.pl)}}
+function pAt(sa){const l=D.s&&D.s.line&&LN(D.s.line);if(!l)return;const c=pts(l),L=plen(c);sa=Math.max(0,Math.min(L,sa));const q=along(c,sa);D.s={x:rd(q.x),y:rd(q.y),line:l.id,sa:Math.round(sa*10)/10};pRe()}
 function fixPerp(){if(!D||D.type!=='p'||!D.s||!D.e)return;const n=perpN();if(!n)return;let v=(D.e.x-D.s.x)*n.x+(D.e.y-D.s.y)*n.y;if(!D.typed)v=Math.round(v*2)/2;D.pl=v;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)}}
-function dTap(X,Y){if(!D)return;D.typed=false;if(D.type==='p'&&(D.act||'s')==='s'||D.type==='p'&&!D.s){const l=hitLn(X,Y);if(!l)return toast('اضغط على خط لوضع نقطة البداية');D.s=dproj(l,X,Y);D.act='e';fixPerp();return}
+function dTap(X,Y){if(!D)return;D.typed=false;if(D.type==='p'&&(D.act||'s')==='s'||D.type==='p'&&!D.s){const l=hitLn(X,Y);if(!l)return toast('اضغط على خط لوضع نقطة البداية');D.s=dproj(l,X,Y);D.act='e';pRe();return}
   if(D.type==='p'&&D.act==='e'){const p=dsnap(X,Y);D.e=p;fixPerp();return}
 let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
 function sync(){if(mode==='rect'&&RC){const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};set('rw',f(RC.w));set('rh',f(RC.h));return}if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
@@ -600,7 +602,11 @@ function renderSheet(){
     if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
     else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
-      if(D.type==='p')h=`<div class="ttl">⊥ Perpendicular — عمودي</div>`+pr('s','🟢 البداية',S,'ds')+(S&&S.line?`<div class="r">${fl('pl','الطول (سم) — سالب = الجهة الأخرى',D.pl===undefined?'':f(D.pl))}</div><div class="hint">اضغط أو اسحب لتحديد الجهة والطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`;
+      if(D.type==='p')h=`<div class="ttl">⊥ Perpendicular — عمودي</div>`+(S&&S.line?`<div class="r">${fl('ds','موضع البداية على الخط (سم)',f(dpos(S)))}${btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية')}</div>
+        <div class="r">${btn('pat','أول الخط','','0')}${btn('pat','المنتصف','','h')}${btn('pat','آخر الخط','','1')}</div>
+        <div class="r">${fl('pl','الطول (سم)',D.pl===undefined?'':f(D.pl))}${fl('pa','الزاوية (°)',f(D.ang||90))}</div>
+        <div class="r">${btn('pflip2','⇄ قلب الجهة')}${btn('pstep','−1','','-1')}${btn('pstep','+1','','1')}</div>
+        <div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`;
       else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
       +pr('s','🟢 البداية',S,'ds')+pr('e','🔴 النهاية',E,'de')
       +(S&&E?`<div class="r">${fl('dx','X (+ يمين / − يسار)',f(E.x-S.x))}${fl('dy','Y (+ أعلى / − أسفل)',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء (سم)',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على خط لوضع نقطة البداية':'اضغط مكان النهاية أو على خط آخر'}</div>`)
@@ -657,6 +663,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='fromtog')from=from==='a'?'b':'a';
   else if(a==='dtype'){if(D)D.type=b.dataset.v;else D={type:b.dataset.v,s:null,e:null,k:0,hu:0,act:'s'}}
   else if(a==='dstop')setMode('mv');
+  else if(a==='pat'&&D&&D.s&&D.s.line){const L=llen(LN(D.s.line)),v=b.dataset.v;pAt(v==='0'?0:v==='1'?L:L/2);render()}
+  else if(a==='pflip2'&&D&&D.s){D.pl=-(D.pl||5);pRe();render()}
+  else if(a==='pstep'&&D&&D.s){D.pl=Math.round(((D.pl||5)+Number(b.dataset.v))*100)/100;if(D.pl===0)D.pl=Number(b.dataset.v);pRe();render()}
   else if(a==='act'&&D)D.act=b.dataset.v;
   else if(a==='dgo'&&D&&D.s&&D.e){if(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)<1e-3)return toast('نقطتا البداية والنهاية متطابقتان');
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
@@ -701,6 +710,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   else if(id==='de'&&D.e&&D.e.line)on(D.e);
   else if((id==='dx'||id==='dy')&&D.s){re=!!(D.e&&D.e.line);const e0=D.e||D.s;D.e={x:e0.x,y:e0.y};D.e[id==='dx'?'x':'y']=rd((id==='dx'?D.s.x:D.s.y)+v)}
   else if(id==='db')D.k=v;
+  else if(id==='pa'&&D.type==='p'&&D.s){D.ang=Math.max(1,Math.min(179,v));pRe();re=true}
   else if(id==='pl'&&D.type==='p'&&D.s){const n=perpN();if(n){D.typed=true;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)};D.pl=v}}
   fixPerp();draw();if(re)render();else sync()};
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
