@@ -91,8 +91,9 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 <div id="menu"></div>
 <div id="bar">
   <button data-t="rect" data-ic="brect">Rect</button>
-  <button data-g="Line" data-ic="bline">Line</button>
   <button data-t="par" data-ic="boff">Offset</button>
+  <button data-t="trim" data-ic="bclip">Clip</button>
+  <button data-g="Line" data-ic="bline">Line</button>
   <button data-t="del" data-ic="bdel">Delete</button>
   <button data-t="corner" data-ic="bcor">Corner</button>
   <button data-g="Point" data-ic="bpt">Point</button>
@@ -151,17 +152,17 @@ function crossings(A,C){const ga=lineG(A),gc=lineG(C),o=[],cr=(a,b)=>a.x*b.y-a.y
 function trimTap(X,Y){const l=hitLn(X,Y),endOf=(k)=>{const a=P(k.a),b=P(k.b);return Math.hypot(sx(a.x)-X,sy(a.y)-Y)<=Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};
   if(!pend){if(!l)return;pend={id:l.id,end:endOf(l),x:wx(X),y:wy(Y)};sel={t:'l',id:l.id};return}
   if(!l){pend=null;sel=null;return}
-  if(l.id===pend.id){Object.assign(pend,{end:endOf(l),x:wx(X),y:wy(Y)});return}
-  const A=LN(pend.id);if(A.v||l.v){toast('قص منحنيات جربر غير متوفر بعد');pend=null;sel=null;return}
-  const g0=lineG(A),all=crossings(A,l).filter(c=>pend.end==='a'?c.t<1-1e-6:c.t>1e-6);
-  if(!all.length){toast(A.h||l.h?'الخطان لا يتقاطعان (المنحنى لا يمكن تمديده)':'الخطان متوازيان ولا يتقاطعان');return}
-  // several crossings: take the one nearest to where the line was tapped
-  all.sort((p,q)=>Math.hypot(p.x-pend.x,p.y-pend.y)-Math.hypot(q.x-pend.x,q.y-pend.y));
-  const c=all[0],curved=!!A.h;snapshot();const n=ptAt(c.x,c.y);
+  if(l.id===pend.id){Object.assign(pend,{end:endOf(l),x:wx(X),y:wy(Y)});pend.cx=trimCalc();return}
+  const A0=LN(pend.id);if(A0.v||l.v){toast('قص منحنيات جربر غير متوفر بعد');return}pend.cl=l.id;pend.cx=trimCalc()}
+function trimCalc(){if(!pend||!pend.cl)return null;const A=LN(pend.id),l=LN(pend.cl);if(!A||!l)return null;const all=crossings(A,l).filter(c=>pend.end==='a'?c.t<1-1e-6:c.t>1e-6);if(!all.length)return null;
+  all.sort((p,q)=>Math.hypot(p.x-pend.x,p.y-pend.y)-Math.hypot(q.x-pend.x,q.y-pend.y));return all[0]}
+function trimApply(){if(!pend||!pend.cl)return toast('اختر الخط القاطع أولاً');const A=LN(pend.id),l=LN(pend.cl);
+  const g0=lineG(A),c=trimCalc();if(!c){toast(A.h||l.h?'الخطان لا يتقاطعان (المنحنى لا يمكن تمديده)':'الخطان متوازيان ولا يتقاطعان');return}
+  const curved=!!A.h;snapshot();const n=ptAt(c.x,c.y);
   if(n.id===(pend.end==='a'?A.b:A.a)){past.pop();toast('لا يمكن القص هنا');return}
   A[pend.end]=n.id;
   if(curved){if(pend.end==='a')setCtrl(A,n,lerp(g0.Q,g0.B,c.t),g0.B);else setCtrl(A,g0.A,lerp(g0.A,g0.Q,c.t),n)}
-  clean();save();pend=null;sel=null;toast('تم القص عند التقاطع')}
+  clean();save();pend=null;sel=null;setMode('mv');toast('تم القص عند التقاطع')}
 
 // parallel: true perpendicular offset. A curve is split into as few pieces as needed to stay within 0.3 mm
 function offsetLine(l,dist,dir){if(l.v)return{err:'الموازي لمنحنيات جربر غير متوفر بعد'};const g0=lineG(l),unit=(x,y)=>{const L=Math.hypot(x,y);return L<1e-9?null:{x:x/L,y:y/L}};
@@ -251,7 +252,7 @@ function draw(){
     const tag=(p,col)=>{if(!p||!p.line||!LN(p.line))return;const t=f(dpos(p));g.font='700 12px system-ui';const w=g.measureText(t).width+10,x=sx(p.x),y=sy(p.y)-28;g.fillStyle=col;g.fillRect(x-w/2,y-9,w,18);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y)};
     host(D.s,'#16a34a');host(D.e,'#dc2626');
     if(D.s)ring(D.s,'#16a34a');if(D.e)ring(D.e,'#dc2626');tag(D.s,'#16a34a');tag(D.e,'#dc2626')}
-  if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke()}
+  if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke();if(pend.cl&&LN(pend.cl)){g.strokeStyle='#16a34a';g.lineWidth=4;g.beginPath();pts(LN(pend.cl)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();if(pend.cx){g.fillStyle='#16a34a';g.beginPath();g.arc(sx(pend.cx.x),sy(pend.cx.y),9,0,7);g.fill()}}}
   drawPds(v);drawTools(v);
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
   const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
@@ -439,6 +440,7 @@ const ICON={
   cbev:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'), cmir:ic(YP('M4 6H25L22 17L27 28H4Z')+'<path class="k d" d="M4 17H22"/>'),
   csq:ic(YP('M4 4H22V9H29V28H4Z')+'<path class="k d" d="M4 9H22V28"/>'),
   soon:ic(YP('M5 6H27V26H5Z')+'<path class="k" d="M11 16h.1M16 16h.1M21 16h.1"/>'),
+  bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
 const MENUS={Point:[['Add Point','إضافة نقطة','point','add'],['Move Point','تحريك نقطة','point','move'],['Delete Point','حذف نقطة','point','del']],
@@ -598,7 +600,7 @@ function renderSheet(){
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
   else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${fl('of','البعد (سم)',f(PO.d))}${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pclear','إلغاء')}</div><div class="hint">اسحب على الشاشة لتحديد الجهة والبعد، أو المس خطاً آخر</div>`:`<div class="hint">المس الخط المراد عمل موازٍ له</div>`)
-  else if(mode==='trim')h=`<div class="ttl">✂️ قص</div>`+(pend?`<div class="hint">٢) اضغط على الخط الذي سيُقص عنده (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيتحرك</div><div class="r"><button data-a="tcancel">إلغاء</button></div>`:`<div class="hint">١) اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
+  else if(mode==='trim')h=`<div class="ttl">✂️ Clip — قص</div>`+(pend?`<div class="r">${btn('tapply','✔ تطبيق','on')}${btn('tcancel','إلغاء')}</div><div class="hint">${pend.cl?'اضغط تطبيق للقص عند الدائرة الخضراء، أو المس خطاً قاطعاً آخر':'اضغط على الخط القاطع (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيُقص'}</div>`:`<div class="hint">اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
   else if(mode==='piece'){const ids=[...cutSel].filter(LN),R=cutRes,pcm=curPiece(),m=PC().length;
     if(pcm){const C=pcInfo&&pcInfo.get(pcm.id),G=pcGeom(pcm);
       h=`<div class="ttl">🧩 ${esc(pcm.name)}</div><div class="r">${fl('pn','اسم القطعة',pcm.name.replace(/"/g,'&quot;'))}</div>`
@@ -651,6 +653,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
     D.s=null;D.e=null;D.k=0;D.hu=0;D.act='s';save();toast('تم الرسم — اختر نقطة بداية جديدة')}
   else if(a==='tcancel'){pend=null;sel=null}
+  else if(a==='tapply')trimApply();
   else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
   else if(a==='pundo'){const q=[...cutSel];q.pop();cutSel=new Set(q)}
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
