@@ -100,6 +100,7 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="seam" data-ic="bsm">Seam</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
   <button data-t="mirror" data-ic="cmir">Mirror</button>
+  <button data-t="cran" data-ic="bcran">Cran</button>
   <button data-t="lmir" data-ic="bsym">Miroir</button>
   <button data-g="Delete" data-ic="bdel">Delete</button>
   <button style="display:none" data-g="Line" data-ic="bmenu">Lines</button>
@@ -203,6 +204,7 @@ function dhit(X,Y){const c=[];
   let best='pan',bd=1e9;for(const[k,d,r]of c)if(d<r&&d<bd){bd=d;best=k}return best}
 function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=false;
   if(k==='rs'){const p=dsnap(X,Y),w=Math.abs(p.x-rcAnchor.x),h=Math.abs(p.y-rcAnchor.y);RC={x:Math.min(p.x,rcAnchor.x),y:Math.min(p.y,rcAnchor.y),w,h};return}
+  if(k==='cn'){cnSet(X,Y);return}
   if(k==='gm'){GR.cx=Math.round((wx(X)+drag.off.x)*2)/2;GR.cy=Math.round((wy(Y)+drag.off.y)*2)/2;return}
   if(k==='gh'){const dx=wx(X)-GR.cx,dy=wy(Y)-GR.cy;let an=Math.atan2(dy,dx)*180/Math.PI;const sn=Math.round(an/45)*45;if(Math.abs(an-sn)<4)an=sn;GR.ang=Math.round(an*10)/10;GR.len=Math.max(1,Math.round(Math.hypot(dx,dy)*2*2)/2);return}
   if(k==='ofs'){poSet(X,Y);return}
@@ -224,7 +226,7 @@ function fixPerp(){if(!D||D.type!=='p'||!D.s||!D.e)return;const n=perpN();if(!n)
 function dTap(X,Y){if(!D)return;D.typed=false;if(D.type==='p'&&(D.act||'s')==='s'||D.type==='p'&&!D.s){const l=hitLn(X,Y);if(!l)return toast('اضغط على خط لوضع نقطة البداية');D.s=dproj(l,X,Y);D.act='e';pRe();return}
   if(D.type==='p'&&D.act==='e'){const p=dsnap(X,Y);D.e=p;fixPerp();return}
 let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
-function sync(){if(mode==='grain'&&GR){grSync();return}if(mode==='rect'&&RC){const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};set('rw',f(RC.w));set('rh',f(RC.h));return}if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
+function sync(){if(mode==='cran'&&CN){cnSync();return}if(mode==='grain'&&GR){grSync();return}if(mode==='rect'&&RC){const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};set('rw',f(RC.w));set('rh',f(RC.h));return}if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
   if(D.s&&D.s.line)set('ds',f(dpos(D.s)));if(D.type==='p'&&D.pl!==undefined)set('pl',f(D.pl));
   if(D.s&&D.e){set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
 function hitPt(X,Y){let best=null,bd=22;for(const p of doc.pts){const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd){bd=d;best=p}}return best}
@@ -466,6 +468,7 @@ const ICON={
   bsm:ic(YP('M9 9H23V23H9Z')+'<path class="k d" d="M4 4H28V28H4Z"/>'),
   bgr:ic(YP('M5 5H27V27H5Z')+K('M16 25V8M11 13L16 8L21 13')),
   bsym:ic(K('M16 3V29')+B('M5 8Q12 14 7 26')+R('M27 8Q20 14 25 26')),
+  bcran:ic(YP('M5 8H27V26H5Z')+R('M16 8V19M13 15L16 19L19 15')),
   bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
@@ -476,7 +479,7 @@ const MENUS={Delete:[['Delete Line','حذف خط','dline'],['Delete Point','حذ
   Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
-let LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
+let CN=null,LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'grid':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}">${ICON[MICON[f2[0]]]}<b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
@@ -630,7 +633,17 @@ function drawLm(v){if(!LM)return;g.lineWidth=4;g.setLineDash([]);g.strokeStyle=v
 function mirRefl(axId){const ax=LN(axId);if(!ax||ax.h||ax.v)return null;const A=P(ax.a),B=P(ax.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-6)return null;const n={x:-(B.y-A.y)/L,y:(B.x-A.x)/L};return q=>{const k=2*((q.x-A.x)*n.x+(q.y-A.y)*n.y);return{x:q.x-k*n.x,y:q.y-k*n.y}}}
 function drawMirOf(pc,axId,col,w){const R=mirRefl(axId);if(!R)return;g.strokeStyle=col;g.lineWidth=w;g.setLineDash([7,5]);for(const i of pc.ls){const l=LN(i);if(!l||l.g||l.i||l.id===axId)continue;g.beginPath();pts(l).forEach((q,k)=>{const r=R(q);g[k?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
 function drawMir(v){for(const p of PC())if(p.mir)drawMirOf(p,p.mir,v('ink'),1.6);if(mode==='mirror'&&sside){const pc=curPiece();if(pc&&!(pc.mir===sside))drawMirOf(pc,sside,v('sel'),2.4)}}
-function drawTools(v){if(mode==='lmir')drawLm(v);if(mode==='grain')drawGr(v);if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
+function cnSet(X,Y){const l=CN&&LN(CN.id);if(!l)return;const L=llen(l);CN.d=Math.max(.1,Math.min(L-.1,Math.round(alongAt(l,X,Y)*10)/10));cnSync()}
+function cnVals(){const l=LN(CN.id),L=llen(l),d=CN.rev?L-CN.d:CN.d;return{L,d,p:d/L*100}}
+function cnSync(){if(!CN||!LN(CN.id))return;const{d,p}=cnVals(),set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};set('cd',f(d));set('cp',f(p))}
+function cnApply(){const l=CN&&LN(CN.id);if(!l)return toast('اضغط على الخط أولاً');const L=llen(l),d=CN.d;if(!(d>0&&d<L))return toast('المسافة بين 0 و '+f(L));snapshot();
+  const cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();setMode('mv');toast('تمت إضافة الكرانة')}
+function cnDelAt(X,Y){let best=null,bd=26;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save();toast('تم حذف الكرانة')}}
+function drawCn(v){const l=CN&&LN(CN.id);if(!l)return;const c=pts(l);g.strokeStyle=v('sel');g.lineWidth=4;g.setLineDash([]);g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
+  const L=plen(c),p=along(c,CN.d),p2=along(c,Math.min(L,CN.d+.2)),p1=along(c,Math.max(0,CN.d-.2));let tx=sx(p2.x)-sx(p1.x),ty=sy(p2.y)-sy(p1.y);const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;const X=sx(p.x),Y=sy(p.y);
+  g.lineWidth=3.5;g.beginPath();g.moveTo(X-ty*18,Y+tx*18);g.lineTo(X+ty*18,Y-tx*18);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(X,Y,8,0,7);g.fill();g.stroke();
+  const{d,p:pc}=cnVals(),t=f(d)+' سم ('+f(pc)+'%)';g.font='700 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+14,cx=X,cy=Y-30;g.fillStyle='#fff';g.globalAlpha=.92;g.fillRect(cx-w/2,cy-11,w,22);g.globalAlpha=1;g.strokeStyle=v('sel');g.lineWidth=1;g.strokeRect(cx-w/2,cy-11,w,22);g.fillStyle=v('sel');g.fillText(t,cx,cy)}
+function drawTools(v){if(mode==='cran')drawCn(v);if(mode==='lmir')drawLm(v);if(mode==='grain')drawGr(v);if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
   if(mode==='len'&&lsel&&LN(lsel.id)){const l=LN(lsel.id),c=pts(l),p=P(l[lsel.end]);g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.beginPath();g.arc(sx(p.x),sy(p.y),12,0,7);g.stroke()}
   if((mode==='seam'||mode==='mirror')&&sside&&LN(sside)){g.strokeStyle='#2563eb';g.lineWidth=5;g.beginPath();pts(LN(sside)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
   if(mode==='meas'&&msub==='dist')mpts.forEach((p,i)=>{g.fillStyle=v('sel');g.beginPath();g.arc(sx(p.x),sy(p.y),6,0,7);g.fill();if(i){g.strokeStyle=v('sel');g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(sx(mpts[0].x),sy(mpts[0].y));g.lineTo(sx(p.x),sy(p.y));g.stroke();g.setLineDash([])}})}
@@ -650,7 +663,7 @@ function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;LM=null;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
+function setMode(m){mode=m;CN=null;LM=null;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -694,6 +707,8 @@ function renderSheet(){
   else if(mode==='lmir'){const n=LM?LM.ids.length:0,ph=LM?LM.ph:'l';h=`<div class="ttl">⇋ Miroir — تماثل خط</div>`
       +`<div class="hint">${ph==='l'?(n?'تم تحديد '+n+' خط — المس خطوطاً أخرى، أو اضغط «اختيار المحور»':'المس الخط أو الخطوط المراد عمل تماثل لها'):(LM&&LM.axis?'المحور محدد (متقطع أزرق) — اضغط تطبيق، أو المس محوراً آخر':'المس الخط المستقيم اللي غادي يكون محور التماثل')}</div>`
       +`<div class="r">${ph==='l'?btn('lmph','🎯 اختيار المحور','on','a',n?'':'disabled'):btn('lmph','↩ رجوع لاختيار الخطوط','','l')}${btn('lmok','✔ تطبيق','on','',LM&&LM.axis&&n?'':'disabled')}${btn('lmcancel','إلغاء')}</div>`}
+  else if(mode==='cran'){h=`<div class="ttl">⊥ Cran — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
+    +(nsub==='del'?`<div class="hint">اضغط على الكرانة لحذفها</div>`:(CN&&LN(CN.id)?(()=>{const{d,p}=cnVals();return `<div class="r">${fl('cd','المسافة (سم)',f(d))}${fl('cp','النسبة %',f(p))}</div><div class="r">${btn('cnrev',CN.rev?'↔ من النهاية':'↔ من البداية')}${btn('cnmid','المنتصف')}</div><div class="r">${btn('cnok','✔ تطبيق','on')}${btn('cncancel','إلغاء')}</div><div class="hint">اضغط أو اسحب على الخط لتحديد الموضع</div>`})():`<div class="hint">اضغط على الخط لوضع الكرانة</div>`))}
   else if(mode==='grain')h=`<div class="ttl">⇧ Droit fil — خط الاتجاه (دروا في)</div>`+(GR?`<div class="r">${fl('gl','الطول (سم)',f(GR.len))}${fl('ga','الزاوية (°)',f(GR.ang))}</div><div class="r">${btn('grot','↺ 90°','','90')}${btn('grot','⇄ عكس السهم','','180')}${btn('grc','المنتصف')}</div><div class="r">${btn('grok','✔ تطبيق','on')}${btn('grcancel','إلغاء')}</div><div class="hint">اسحب الدائرة الوسطى لتحريك الخط، والطرف لتغيير الطول والزاوية</div>`:`<div class="hint">اضغط على القطعة لوضع خط الدروا في</div>`);
   else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
     h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
@@ -759,6 +774,10 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='tapply')trimApply();
   else if(a==='tgok')tgApply();
   else if(a==='grok')grApply();
+  else if(a==='cnok')cnApply();
+  else if(a==='cncancel'){CN=null;setMode('mv')}
+  else if(a==='cnrev'&&CN){CN.rev=!CN.rev;render()}
+  else if(a==='cnmid'&&CN){CN.d=Math.round(llen(LN(CN.id))*5)/10;render()}
   else if(a==='lmph'&&LM){LM.ph=b.dataset.v;render()}
   else if(a==='lmok')lmApply();
   else if(a==='lmcancel')setMode('mv');
@@ -802,7 +821,8 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='delp'&&sl){snapshot();const ids=piece(sl);doc.lines=doc.lines.filter(l=>!ids.has(l.id));clean();sel=null;save();toast('تم حذف القطعة')}
   render()};
 
-$('sheet').oninput=e=>{if(mode==='grain'&&GR){const v=num(e.target.value);if(e.target.id==='gl'&&v>0)GR.len=v;else if(e.target.id==='ga'&&!isNaN(v))GR.ang=v;draw();return}
+$('sheet').oninput=e=>{if(mode==='cran'&&CN&&LN(CN.id)&&(e.target.id==='cd'||e.target.id==='cp')){const v=num(e.target.value),L=llen(LN(CN.id));if(v>0){const x=e.target.id==='cd'?v:L*v/100;if(x<L){CN.d=CN.rev?L-x:x;draw();const o=$(e.target.id==='cd'?'cp':'cd');if(o)o.value=f(e.target.id==='cd'?v/L*100:L*v/100)}}return}
+  if(mode==='grain'&&GR){const v=num(e.target.value);if(e.target.id==='gl'&&v>0)GR.len=v;else if(e.target.id==='ga'&&!isNaN(v))GR.ang=v;draw();return}
   if(mode==='par'&&PO&&e.target.id==='of'){const v=num(e.target.value);if(v>0){PO.d=v;draw()}return}
   if(mode==='rect'&&RC){const k=e.target.id,v=num(e.target.value);if(k==='rn')rcName=e.target.value;else if(k==='rw'&&v>0){RC.w=v;rcView()}else if(k==='rh'&&v>0){RC.h=v;rcView()}return}
   if(e.target.id==='sv')sv=e.target.value;if(e.target.id==='pd')pdist=e.target.value};
@@ -829,6 +849,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     else if(RC&&wx(X)>=RC.x&&wx(X)<=RC.x+RC.w&&wy(Y)>=RC.y&&wy(Y)<=RC.y+RC.h){drag.kind='rm';drag.off={x:RC.x-wx(X),y:RC.y-wy(Y)}}
     else{const p=dsnap(X,Y);rcAnchor={x:p.x,y:p.y};drag.kind='rs';drag.fresh=true}return}
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
+    if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
   if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
@@ -850,6 +871,7 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
     if(mode==='point'||mode==='notch'){ptTap(X,Y);render();return}
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
     if(mode==='grain'){if(drag&&drag.kind!=='pan'&&0){}grTap(X,Y);render();return}
+    if(mode==='cran'){if(nsub==='del')cnDelAt(X,Y);else if(CN&&!d.fresh)cnSet(X,Y);render();return}
     if(mode==='lmir'){lmTap(X,Y);render();return}
     if(TGM.includes(mode)){tgTap(X,Y);render();return}
     if(mode==='par'){if(PO&&!d.fresh)poSet(X,Y);render();return}
