@@ -98,7 +98,7 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="ln_p" data-ic="bprp">Perp</button>
   <button data-t="ext" data-ic="bext">Extract</button>
   <button data-t="seam" data-ic="bsm">Seam</button>
-  <button data-t="grain" data-ic="bgr">Droit fil</button>
+  <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
   <button data-t="mirror" data-ic="cmir">Mirror</button>
   <button data-t="lmir" data-ic="bsym">Miroir</button>
   <button data-g="Delete" data-ic="bdel">Delete</button>
@@ -123,7 +123,8 @@ let mode='mv',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,R
 const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',pcAng=90;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pts&&d.lines)doc=d}catch(e){}
 doc.pieces=(doc.pieces||[]).filter(p=>p.ls);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
+function ensureGrains(){let ch=false;try{for(const p of doc.pieces||[]){if(p.ls.some(i=>LN(i)&&LN(i).g))continue;if(p.ls.filter(i=>LN(i)&&!LN(i).g&&!LN(i).i&&!LN(i).s).length<3)continue;const n=p.ls.length;addGrain(p);if(p.ls.length>n)ch=true}}catch(e){}return ch}
+const save=()=>{ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
 const snapshot=()=>{past.push(JSON.stringify(doc));if(past.length>100)past.shift();fut=[]};
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)};
 const P=id=>doc.pts.find(p=>p.id===id),LN=id=>doc.lines.find(l=>l.id===id);
@@ -244,6 +245,7 @@ function draw(){
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
+  drawMir(v);
   for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';const gl=p.ls.map(LN).find(l=>l&&l.g),a=gl&&P(gl.a),z=gl&&P(gl.b);g.fillText(p.name,gl?sx((a.x+z.x)/2):sx((b.x0+b.x1)/2),gl?sy((a.y+z.y)/2)+12:sy((b.y0+b.y1)/2))}
   if(mode==='piece'){
     const cp=curPiece();
@@ -275,7 +277,7 @@ function draw(){
   for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,first=!(W>50&&H>50)&&r.width>50&&r.height>50;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);if(first&&typeof doc!=='undefined'&&doc.pts&&doc.pts.length)fit();else draw()}
-function fit(){if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
+function fit(){if(ensureGrains())save();if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
   const xs=doc.pts.map(p=>p.x),ys=doc.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   view.s=Math.max(.5,Math.min(40,Math.min((W-60)/Math.max(x1-x0,10),(H-80)/Math.max(y1-y0,10))));
   view.ox=W/2-(x0+x1)/2*view.s;view.oy=H/2+(y0+y1)/2*view.s;draw()}
@@ -625,6 +627,9 @@ function lmApply(){const R=lmRefl();if(!LM||!LM.ids.length||!R)return toast('ا�
 function drawLm(v){if(!LM)return;g.lineWidth=4;g.setLineDash([]);g.strokeStyle=v('sel');for(const id of LM.ids){const l=LN(id);if(!l)continue;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
   const ax=LM.axis&&LN(LM.axis);if(ax){g.strokeStyle='#0a3d91';g.lineWidth=4;g.setLineDash([14,4,3,4]);g.beginPath();pts(ax).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.setLineDash([])}
   const R=lmRefl();if(!R)return;g.strokeStyle=v('sel');g.lineWidth=2.5;g.setLineDash([8,5]);for(const id of LM.ids){const l=LN(id);if(!l||l.id===LM.axis)continue;g.beginPath();pts(l).forEach((q,i)=>{const r=R.pt(q);g[i?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
+function mirRefl(axId){const ax=LN(axId);if(!ax||ax.h||ax.v)return null;const A=P(ax.a),B=P(ax.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-6)return null;const n={x:-(B.y-A.y)/L,y:(B.x-A.x)/L};return q=>{const k=2*((q.x-A.x)*n.x+(q.y-A.y)*n.y);return{x:q.x-k*n.x,y:q.y-k*n.y}}}
+function drawMirOf(pc,axId,col,w){const R=mirRefl(axId);if(!R)return;g.strokeStyle=col;g.lineWidth=w;g.setLineDash([7,5]);for(const i of pc.ls){const l=LN(i);if(!l||l.g||l.i||l.id===axId)continue;g.beginPath();pts(l).forEach((q,k)=>{const r=R(q);g[k?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
+function drawMir(v){for(const p of PC())if(p.mir)drawMirOf(p,p.mir,v('ink'),1.6);if(mode==='mirror'&&sside){const pc=curPiece();if(pc&&!(pc.mir===sside))drawMirOf(pc,sside,v('sel'),2.4)}}
 function drawTools(v){if(mode==='lmir')drawLm(v);if(mode==='grain')drawGr(v);if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
   if(mode==='len'&&lsel&&LN(lsel.id)){const l=LN(lsel.id),c=pts(l),p=P(l[lsel.end]);g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.beginPath();g.arc(sx(p.x),sy(p.y),12,0,7);g.stroke()}
   if((mode==='seam'||mode==='mirror')&&sside&&LN(sside)){g.strokeStyle='#2563eb';g.lineWidth=5;g.beginPath();pts(LN(sside)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
@@ -663,7 +668,7 @@ function renderSheet(){
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
   else if(mode==='seam'){const pc=curPiece();h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}</div><div class="hint">${sside?'تم تحديد ضلع واحد (بالأزرق) — اضغط وسط القطعة لتحديدها كاملة':'القطعة كاملة — اضغط على ضلع لتحديد ضلع واحد فقط'}</div>
       <div class="r">${sside?btn('seamside','✔ تطبيق على هذا الضلع','on'):btn('seam','✔ تطبيق على كل القطعة','on')}</div><div class="r">${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط وسط القطعة للقطعة كاملة، أو على ضلع لضلع واحد</div>')}
-  else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror — التماثل${pc?' — '+esc(pc.name):''}</div>`+(pc&&sside?`<div class="r">${btn('mirrorgo','✔ تطبيق','on')}${btn('mirrorcancel','إلغاء')}</div><div class="hint">الضلع الأزرق هو خط الطي — القطعة كتتفتح بالتماثل حواليه</div>`:`<div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على القطعة، وبعدها على ضلع الطي'}</div>`)}
+  else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror — التماثل${pc?' — '+esc(pc.name):''}</div>`+(pc&&sside?`<div class="r">${btn('mirrorgo','✔ تطبيق (خط متقطع)','on')}${btn('mirroropen','فتح القطعة Déplier')}</div><div class="r">${pc.mir?btn('mirrorclear','حذف التماثل'):''}${btn('mirrorcancel','إلغاء')}</div><div class="hint">الضلع الأزرق هو خط الطي — التماثل كيبان بخط متقطع للمعرفة فقط، و«فتح القطعة» كتحولو لقطعة كاملة</div>`:`<div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على القطعة، وبعدها على ضلع الطي'}</div>${pc&&pc.mir?`<div class="r">${btn('mirrorclear','حذف التماثل')}</div>`:''}`)}
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
   else if(mode==='draw'){
@@ -768,7 +773,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
   else if(a==='setlen'){if(lsel)setLength(val('nl'))}
-  else if(a==='mirrorgo'&&sside&&curPiece()&&LN(sside)){const n0=past.length;mirrorPiece(curPiece(),LN(sside));if(past.length>n0)setMode('mv')}
+  else if(a==='mirrorgo'&&sside&&curPiece()&&LN(sside)){if(!mirRefl(sside))return toast('ضلع الطي لازم يكون مستقيماً');snapshot();curPiece().mir=sside;save();setMode('mv');toast('تم وضع التماثل بخط متقطع')}
+  else if(a==='mirroropen'&&sside&&curPiece()&&LN(sside)){const pc=curPiece(),n0=past.length;mirrorPiece(pc,LN(sside));if(past.length>n0){delete pc.mir;save();setMode('mv')}}
+  else if(a==='mirrorclear'&&curPiece()){snapshot();delete curPiece().mir;save();render()}
   else if(a==='mirrorcancel'){sside=null;render()}
   else if(a==='seamside'&&sside&&LN(sside)){const n0=past.length;applySeam(LN(sside));if(past.length>n0)setMode('mv')}
   else if(a==='seam'){const n0=past.length;applySeam();if(past.length>n0)setMode('mv')}
