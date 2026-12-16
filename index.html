@@ -496,15 +496,21 @@ function removeSeam(pc){const cut=pc.ls.map(LN).filter(l=>l&&l.s);if(!cut.length
 function fitPc(pc){const b=pc&&pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;view.s=Math.min(120,Math.max(.5,Math.min((W-70)/b.w,(H-70)/b.h)));view.ox=W/2-(b.x0+b.x1)/2*view.s;view.oy=H/2+(b.y0+b.y1)/2*view.s;draw()}
 function applySeam(only){const pc=curPiece(),d=num(sv);if(!pc)return toast('اضغط على القطعة أولاً');if(!(d>=0))return toast('أدخل قياس الخياطة');
   const had=pc.ls.some(i=>LN(i)&&LN(i).s),o=outlineOf(pc);if(!o)return toast('محيط القطعة غير مغلق');if(!had&&o.extra)return toast('هذه القطعة فيها خطّان (قص وخياطة) من قبل');
-  snapshot();if(only){const cut=pc.ls.map(LN).filter(l=>l&&l.s&&l.of===only.id);cut.forEach(c=>{if(c.nt&&c.nt.length)only.nt=[...c.nt].map(t=>c.flip?1-t:t)});const ids=new Set(cut.map(l=>l.id));doc.lines=doc.lines.filter(l=>!ids.has(l.id));pc.ls=pc.ls.filter(i=>!ids.has(i))}else removeSeam(pc);
-  const O=outlineOf(pc);if(!O)return;const sides=O.sides;if(only&&!sides.some(s=>s.l===only)){past.pop();return toast('اختر ضلعاً من محيط القطعة')}
-  const dists=only?sides.map(s=>s.l===only?d:0):sides.map(s=>s.l.sa!==undefined?s.l.sa:d),off=offsetSides(sides,dists);
+  const o0=outlineOf(pc);if(only&&!o0.sides.some(s=>s.l===only))return toast('اختر ضلعاً من محيط القطعة');
+  snapshot();removeSeam(pc);
+  const O=outlineOf(pc),sides=O.sides;
+  // every side keeps its own seam value (sd); a one-side apply changes only that side, so the cut line always closes
+  sides.forEach(s=>{if(!only)s.l.sd=d;else if(s.l===only)s.l.sd=d;else if(s.l.sd===undefined)s.l.sd=0});
+  const dists=sides.map(s=>s.l.sd||0),off=offsetSides(sides,dists);
   const corner=off.map(c=>ptAt(c[0].x,c[0].y).id);
-  off.forEach((c,k)=>{const s=sides[k],a=corner[k],b=corner[(k+1)%off.length];if(a===b)return;if(only&&s.l!==only)return;const nl={id:doc.n++,a,b,s:1,of:s.l.id};doc.lines.push(nl);pc.ls.push(nl.id);
+  off.forEach((c,k)=>{const s=sides[k],a=corner[k],b=corner[(k+1)%off.length];if(a===b)return;
+    const sa0=s.c[0],sb0=s.c[s.c.length-1],ca=P(a),cb=P(b);
+    if(!dists[k]&&Math.hypot(ca.x-sa0.x,ca.y-sa0.y)<1e-3&&Math.hypot(cb.x-sb0.x,cb.y-sb0.y)<1e-3)return;
+    const nl={id:doc.n++,a,b,s:1,of:s.l.id};doc.lines.push(nl);pc.ls.push(nl.id);
     const curved=s.l.h||s.l.v;setV(nl,curved?c.slice(1,-1):[]);
     if(s.l.nt&&s.l.nt.length){const L=llen(s.l),nc=pts(nl),NL=plen(nc),sew=pts(s.l);nl.nt=s.l.nt.map(t=>{const q=along(sew,t*L);let best=1e9,at=0,run=0;
       for(let i=1;i<nc.length;i++){const p=nc[i-1],dx=nc[i].x-p.x,dy=nc[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return at/NL});s.l.nt=[]}});
-  cutSel=new Set(pc.ls);if(hideSeam)setHide(false);save();setTimeout(()=>fitPc(pc),80);toast('تمت زيادة الخياطة')}
+  cutSel=new Set(pc.ls);if(hideSeam)setHide(false);save();setTimeout(()=>fitPc(pc),80);toast(only?'تمت زيادة الخياطة على الضلع':'تمت زيادة الخياطة')}
 // ---- mirror piece: unfold a half piece around a straight outside edge ----
 function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.some(l=>l.s))return toast('احذف الخياطة أولاً ثم طبّق المرآة');
   const out=all.filter(l=>!l.g&&!l.i),o=outlineOf(pc);if(!o)return toast('محيط القطعة غير مغلق');if(o.extra)return toast('هذه القطعة فيها خطّان (قص وخياطة): المرآة غير متاحة لها');
@@ -719,7 +725,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='hideseam')setHide(!hideSeam);
   else if(a==='punit'){punit=b.dataset.v;pdist=''}
   else if(a==='sideok'){const l=LN(sside),v2=val('ss');if(l){snapshot();if(v2>=0)l.sa=v2;else delete l.sa;save();toast('تم — اضغط «تطبيق»')}}
-  else if(a==='noseam'){const pc=curPiece();if(pc){snapshot();if(removeSeam(pc)){cutSel=new Set(pc.ls);save()}else toast('لا توجد خياطة مضافة')}}
+  else if(a==='noseam'){const pc=curPiece();if(pc){snapshot();if(removeSeam(pc)){pc.ls.forEach(i=>{const l=LN(i);if(l)delete l.sd});cutSel=new Set(pc.ls);save()}else toast('لا توجد خياطة مضافة')}}
   else if(a==='psub'){psub=b.dataset.v;psel=null}
   else if(a==='nsub')nsub=b.dataset.v;
   else if(a==='pmove'){const q=ptPos(psel),dx=val('mx'),dy=val('my');if(q&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy)){snapshot();movePoint(psel,q.x+dx,q.y+dy);save()}}
