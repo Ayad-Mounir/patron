@@ -93,7 +93,10 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="rect" data-ic="brect">Rect</button>
   <button data-t="par" data-ic="boff">Offset</button>
   <button data-t="trim" data-ic="bclip">Clip</button>
-  <button data-g="Line" data-ic="bline">Line</button>
+  <button data-t="ln_s" data-ic="bstr">Line</button>
+  <button data-t="ln_c" data-ic="bcur">Curve</button>
+  <button data-t="ln_p" data-ic="bprp">Perp</button>
+  <button data-g="Line" data-ic="bmenu">Lines</button>
   <button data-t="del" data-ic="bdel">Delete</button>
   <button data-t="corner" data-ic="bcor">Corner</button>
   <button data-g="Point" data-ic="bpt">Point</button>
@@ -192,23 +195,27 @@ function dhit(X,Y){const c=[];
   if(D.e)c.push(['de',Math.hypot(sx(D.e.x)-X,sy(D.e.y)-Y),28]);
   if(D.s)c.push(['ds',Math.hypot(sx(D.s.x)-X,sy(D.s.y)-Y),28]);
   let best='pan',bd=1e9;for(const[k,d,r]of c)if(d<r&&d<bd){bd=d;best=k}return best}
-function dragMove(X,Y){const k=drag.kind;
+function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=false;
   if(k==='rs'){const p=dsnap(X,Y),w=Math.abs(p.x-rcAnchor.x),h=Math.abs(p.y-rcAnchor.y);RC={x:Math.min(p.x,rcAnchor.x),y:Math.min(p.y,rcAnchor.y),w,h};return}
   if(k==='ofs'){poSet(X,Y);return}
   if(k==='rm'){RC.x=Math.round((wx(X)+drag.off.x)*2)/2;RC.y=Math.round((wy(Y)+drag.off.y)*2)/2;return}if(k==='fm')return freeMove(X,Y);
   if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);drag.off={x:q.x-wx(drag.X),y:q.y-wy(drag.Y)}}
     return movePoint(psel,Math.round((wx(X)+drag.off.x)*10)/10,Math.round((wy(Y)+drag.off.y)*10)/10)}if(k[0]==='p')return pdrag(X,Y);
-  if(k==='ds')D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);
-  else if(k==='de')D.e=dsnap(X,Y);
+  if(k==='ds'){D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);fixPerp()}
+  else if(k==='de'){D.e=dsnap(X,Y);fixPerp()}
   else if(k==='dh'){const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,Lc=Math.hypot(dx,dy)||1,mx=(D.s.x+D.e.x)/2,my=(D.s.y+D.e.y)/2;
     if(!drag.dh){const h=hOf();drag.dh={x:sx(mx+h.x)-drag.X,y:sy(my+h.y)-drag.Y}}
     const px=wx(X+drag.dh.x)-mx,py=wy(Y+drag.dh.y)-my;
     let kk=px*(-dy/Lc)+py*(dx/Lc),uu=px*dx/Lc+py*dy/Lc;
     if(Math.hypot(kk,uu)*view.s<9){kk=0;uu=0}
     D.k=Math.round(kk*10)/10;D.hu=Math.round(uu*10)/10}}
-function dTap(X,Y){if(!D)return;let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
+function perpN(){const S=D&&D.s;if(!S||!S.line)return null;const l=LN(S.line);if(!l)return null;const c=pts(l),L=plen(c),a=along(c,Math.max(0,S.sa-.05)),b=along(c,Math.min(L,S.sa+.05)),dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy);return m<1e-9?null:{x:-dy/m,y:dx/m}}
+function fixPerp(){if(!D||D.type!=='p'||!D.s||!D.e)return;const n=perpN();if(!n)return;let v=(D.e.x-D.s.x)*n.x+(D.e.y-D.s.y)*n.y;if(!D.typed)v=Math.round(v*2)/2;D.pl=v;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)}}
+function dTap(X,Y){if(!D)return;D.typed=false;if(D.type==='p'&&(D.act||'s')==='s'||D.type==='p'&&!D.s){const l=hitLn(X,Y);if(!l)return toast('اضغط على خط لوضع نقطة البداية');D.s=dproj(l,X,Y);D.act='e';fixPerp();return}
+  if(D.type==='p'&&D.act==='e'){const p=dsnap(X,Y);D.e=p;fixPerp();return}
+let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
 function sync(){if(mode==='rect'&&RC){const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};set('rw',f(RC.w));set('rh',f(RC.h));return}if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
-  if(D.s&&D.s.line)set('ds',f(dpos(D.s)));
+  if(D.s&&D.s.line)set('ds',f(dpos(D.s)));if(D.type==='p'&&D.pl!==undefined)set('pl',f(D.pl));
   if(D.s&&D.e){set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
 function hitPt(X,Y){let best=null,bd=22;for(const p of doc.pts){const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd){bd=d;best=p}}return best}
 function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))continue;const c=pts(l);for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
@@ -440,6 +447,7 @@ const ICON={
   cbev:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'), cmir:ic(YP('M4 6H25L22 17L27 28H4Z')+'<path class="k d" d="M4 17H22"/>'),
   csq:ic(YP('M4 4H22V9H29V28H4Z')+'<path class="k d" d="M4 9H22V28"/>'),
   soon:ic(YP('M5 6H27V26H5Z')+'<path class="k" d="M11 16h.1M16 16h.1M21 16h.1"/>'),
+  bstr:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), bcur:ic(K('M5 26Q8 6 27 8')+PT(5,26)+PT(27,8)), bprp:ic(K('M4 22H28')+R('M16 22V5')+PT(16,22)), bmenu:ic(K('M5 9H27M5 16H27M5 23H20')),
   bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
@@ -592,10 +600,11 @@ function renderSheet(){
     if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
     else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
-      h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
+      if(D.type==='p')h=`<div class="ttl">⊥ Perpendicular — عمودي</div>`+pr('s','🟢 البداية',S,'ds')+(S&&S.line?`<div class="r">${fl('pl','الطول (سم) — سالب = الجهة الأخرى',D.pl===undefined?'':f(D.pl))}</div><div class="hint">اضغط أو اسحب لتحديد الجهة والطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`;
+      else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
       +pr('s','🟢 البداية',S,'ds')+pr('e','🔴 النهاية',E,'de')
       +(S&&E?`<div class="r">${fl('dx','X (+ يمين / − يسار)',f(E.x-S.x))}${fl('dy','Y (+ أعلى / − أسفل)',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء (سم)',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على خط لوضع نقطة البداية':'اضغط مكان النهاية أو على خط آخر'}</div>`)
-      +`<div class="r">${btn('dgo',`ارسم${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`}}
+      +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`}}
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r">${fl('rw','العرض (سم)',f(RC.w))}${fl('rh','الطول (سم)',f(RC.h))}</div><div class="r">${fl('rn','اسم القطعة (اختياري)',rcName.replace(/"/g,'&quot;'))}</div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
@@ -628,7 +637,7 @@ function renderSheet(){
 let sheetOpen=false;
 $('grip').onclick=()=>{sheetOpen=!sheetOpen;renderSheet()};
 function render(){if(mode==='piece'){{const ids=[...cutSel].filter(LN);cutRes=ids.length&&!curPiece()?chain(ids):null}pcInfo=new Map();PC().forEach(p=>{const q=loopSeq(p.ls);if(q)pcInfo.set(p.id,cornersOf(q))})}
-  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',!['mv','rect','par','del'].includes(mode)&&group===b.dataset.g));document.querySelectorAll('#bar [data-t]').forEach(b=>b.classList.toggle('on',mode===b.dataset.t));$('grip').style.display=mode==='mv'?'none':'';
+  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',!['mv','rect','par','del','trim'].includes(mode)&&!(mode==='draw'&&D)&&group===b.dataset.g));document.querySelectorAll('#bar [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t.startsWith('ln_')?mode==='draw'&&!!D&&D.type===b.dataset.t[3]:mode===b.dataset.t));$('grip').style.display=mode==='mv'?'none':'';
   $('undo').disabled=!past.length;$('redo').disabled=!fut.length;renderSheet();draw()}
 
 
@@ -647,11 +656,11 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     poD=o;save();setMode('mv');toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
   else if(a==='fromtog')from=from==='a'?'b':'a';
   else if(a==='dtype'){if(D)D.type=b.dataset.v;else D={type:b.dataset.v,s:null,e:null,k:0,hu:0,act:'s'}}
-  else if(a==='dstop')D=null;
+  else if(a==='dstop')setMode('mv');
   else if(a==='act'&&D)D.act=b.dataset.v;
   else if(a==='dgo'&&D&&D.s&&D.e){if(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)<1e-3)return toast('نقطتا البداية والنهاية متطابقتان');
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
-    D.s=null;D.e=null;D.k=0;D.hu=0;D.act='s';save();toast('تم الرسم — اختر نقطة بداية جديدة')}
+    save();setMode('mv');toast('تم الرسم')}
   else if(a==='tcancel'){pend=null;sel=null}
   else if(a==='tapply')trimApply();
   else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
@@ -692,7 +701,8 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   else if(id==='de'&&D.e&&D.e.line)on(D.e);
   else if((id==='dx'||id==='dy')&&D.s){re=!!(D.e&&D.e.line);const e0=D.e||D.s;D.e={x:e0.x,y:e0.y};D.e[id==='dx'?'x':'y']=rd((id==='dx'?D.s.x:D.s.y)+v)}
   else if(id==='db')D.k=v;
-  draw();if(re)render();else sync()};
+  else if(id==='pl'&&D.type==='p'&&D.s){const n=perpN();if(n){D.typed=true;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)};D.pl=v}}
+  fixPerp();draw();if(re)render();else sync()};
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
 $('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
 $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
@@ -858,7 +868,7 @@ $('full').onclick=()=>document.body.classList.toggle('full');
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{document.body.classList.remove('full');setTimeout(fit,150)});
 document.querySelectorAll('#bar [data-g]').forEach(b=>b.onclick=()=>showMenu(b.dataset.g));
 document.querySelectorAll('#bar [data-ic]').forEach(b=>b.insertAdjacentHTML('afterbegin',ICON[b.dataset.ic]));
-document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(mode===m){setMode('mv');return}setMode(m);sheetOpen=true;render()});
+document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m.startsWith('ln_')){const t=m[3];if(mode==='draw'&&D&&D.type===t){setMode('mv');return}setMode('draw');D={type:t,s:null,e:null,k:0,hu:0,act:'s'};sheetOpen=true;render();return}if(mode===m){setMode('mv');return}setMode(m);sheetOpen=true;render()});
 cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
 new ResizeObserver(resize).observe(cv);
