@@ -269,8 +269,8 @@ function draw(){
   const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
   for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
-function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);draw()}
-function fit(){if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
+function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,first=!(W>50&&H>50)&&r.width>50&&r.height>50;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);if(first&&typeof doc!=='undefined'&&doc.pts&&doc.pts.length)fit();else draw()}
+function fit(){if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
   const xs=doc.pts.map(p=>p.x),ys=doc.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   view.s=Math.max(.5,Math.min(40,Math.min((W-60)/Math.max(x1-x0,10),(H-80)/Math.max(y1-y0,10))));
   view.ox=W/2-(x0+x1)/2*view.s;view.oy=H/2+(y0+y1)/2*view.s;draw()}
