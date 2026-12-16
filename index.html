@@ -494,11 +494,13 @@ function removeSeam(pc){const cut=pc.ls.map(LN).filter(l=>l&&l.s);if(!cut.length
   cut.forEach(c=>{const o=LN(c.of);if(o&&c.nt&&c.nt.length)o.nt=[...c.nt].map(t=>c.flip?1-t:t)});
   const ids=new Set(cut.map(l=>l.id));doc.lines=doc.lines.filter(l=>!ids.has(l.id));pc.ls=pc.ls.filter(i=>!ids.has(i));clean();return true}
 function fitPc(pc){const b=pc&&pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;view.s=Math.min(120,Math.max(.5,Math.min((W-70)/b.w,(H-70)/b.h)));view.ox=W/2-(b.x0+b.x1)/2*view.s;view.oy=H/2+(b.y0+b.y1)/2*view.s;draw()}
-function applySeam(){const pc=curPiece(),d=num(sv);if(!pc)return toast('اضغط على القطعة أولاً');if(!(d>=0))return toast('أدخل قياس الخياطة');
+function applySeam(only){const pc=curPiece(),d=num(sv);if(!pc)return toast('اضغط على القطعة أولاً');if(!(d>=0))return toast('أدخل قياس الخياطة');
   const had=pc.ls.some(i=>LN(i)&&LN(i).s),o=outlineOf(pc);if(!o)return toast('محيط القطعة غير مغلق');if(!had&&o.extra)return toast('هذه القطعة فيها خطّان (قص وخياطة) من قبل');
-  snapshot();removeSeam(pc);const O=outlineOf(pc),sides=O.sides,dists=sides.map(s=>s.l.sa!==undefined?s.l.sa:d),off=offsetSides(sides,dists);
+  snapshot();if(only){const cut=pc.ls.map(LN).filter(l=>l&&l.s&&l.of===only.id);cut.forEach(c=>{if(c.nt&&c.nt.length)only.nt=[...c.nt].map(t=>c.flip?1-t:t)});const ids=new Set(cut.map(l=>l.id));doc.lines=doc.lines.filter(l=>!ids.has(l.id));pc.ls=pc.ls.filter(i=>!ids.has(i))}else removeSeam(pc);
+  const O=outlineOf(pc);if(!O)return;const sides=O.sides;if(only&&!sides.some(s=>s.l===only)){past.pop();return toast('اختر ضلعاً من محيط القطعة')}
+  const dists=only?sides.map(s=>s.l===only?d:0):sides.map(s=>s.l.sa!==undefined?s.l.sa:d),off=offsetSides(sides,dists);
   const corner=off.map(c=>ptAt(c[0].x,c[0].y).id);
-  off.forEach((c,k)=>{const s=sides[k],a=corner[k],b=corner[(k+1)%off.length];if(a===b)return;const nl={id:doc.n++,a,b,s:1,of:s.l.id};doc.lines.push(nl);pc.ls.push(nl.id);
+  off.forEach((c,k)=>{const s=sides[k],a=corner[k],b=corner[(k+1)%off.length];if(a===b)return;if(only&&s.l!==only)return;const nl={id:doc.n++,a,b,s:1,of:s.l.id};doc.lines.push(nl);pc.ls.push(nl.id);
     const curved=s.l.h||s.l.v;setV(nl,curved?c.slice(1,-1):[]);
     if(s.l.nt&&s.l.nt.length){const L=llen(s.l),nc=pts(nl),NL=plen(nc),sew=pts(s.l);nl.nt=s.l.nt.map(t=>{const q=along(sew,t*L);let best=1e9,at=0,run=0;
       for(let i=1;i<nc.length;i++){const p=nc[i-1],dx=nc[i].x-p.x,dy=nc[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return at/NL});s.l.nt=[]}});
@@ -547,7 +549,7 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
   else{const pc=PC()[+b.dataset.i];showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),cur=curPiece();if(cur&&h&&cur.ls.includes(h.id)&&!h.i&&!h.g){mirrorPiece(cur,h);return}const pc=pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
-  if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,cur=curPiece();if(cur&&l&&cur.ls.includes(l.id)){sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
+  if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,own=l&&PC().find(p=>p.ls.includes(l.id));if(own&&!l.i&&!l.g){cutSel=new Set(own.ls);sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
   if(msub==='line'){const l=hitLn(X,Y);mpts=[];cutSel=new Set();sel=l?{t:'l',id:l.id}:null;mres=l?'الطول '+f(llen(l))+' سم':''}
   else if(msub==='piece'){const pc=pickPiece(X,Y),q=pc&&loopSeq(pc.ls);mres='';cutSel=new Set(pc?pc.ls:[]);if(q){const C=cornersOf(q),b=pcBox(pc);mres=pc.name+' — المحيط '+f(C.len)+' سم — المساحة '+f(C.area)+' سم² — '+f(b.w)+' × '+f(b.h)}else if(pc)mres='القطعة غير مغلقة'}
   else{const p=dsnap(X,Y);if(mpts.length!==1)mpts=[p];else mpts.push(p);mres='';if(mpts.length===2){const[a,b]=mpts;mres='المسافة '+f(Math.hypot(b.x-a.x,b.y-a.y))+' سم — X '+f(b.x-a.x)+' — Y '+f(b.y-a.y)}}}
@@ -615,8 +617,8 @@ function renderSheet(){
   else if(mode==='notch')h=`<div class="ttl">⊥ Notch — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
     +(nsub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
-  else if(mode==='seam'){const pc=curPiece(),sl2=sside&&LN(sside);h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}${btn('seam','تطبيق','on')}</div>`
-      +(sl2?`<div class="r">${fl('ss','هذا الضلع فقط (سم)',sl2.sa===undefined?'':sl2.sa)}${btn('sideok','حفظ','on')}</div>`:'<div class="hint">لقياس مختلف: اضغط على ضلع</div>')+`<div class="r">${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط على قطعة</div>')}
+  else if(mode==='seam'){const pc=curPiece();h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}</div><div class="hint">${sside?'تم تحديد ضلع واحد (بالأزرق) — اضغط وسط القطعة لتحديدها كاملة':'القطعة كاملة — اضغط على ضلع لتحديد ضلع واحد فقط'}</div>
+      <div class="r">${sside?btn('seamside','✔ تطبيق على هذا الضلع','on'):btn('seam','✔ تطبيق على كل القطعة','on')}</div><div class="r">${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط وسط القطعة للقطعة كاملة، أو على ضلع لضلع واحد</div>')}
   else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror Piece — المرآة${pc?' — '+esc(pc.name):''}</div><div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على قطعة'}</div>`}
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
@@ -711,6 +713,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
   else if(a==='setlen'){if(lsel)setLength(val('nl'))}
+  else if(a==='seamside'&&sside&&LN(sside)){const n0=past.length;applySeam(LN(sside));if(past.length>n0)setMode('mv')}
   else if(a==='seam'){const n0=past.length;applySeam();if(past.length>n0)setMode('mv')}
   else if(a==='nmsave')saveName();
   else if(a==='hideseam')setHide(!hideSeam);
