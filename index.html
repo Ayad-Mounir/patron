@@ -97,6 +97,7 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="ln_c" data-ic="bcur">Curve</button>
   <button data-t="ln_p" data-ic="bprp">Perp</button>
   <button data-t="ext" data-ic="bext">Extract</button>
+  <button data-t="seam" data-ic="bsm">Seam</button>
   <button data-g="Delete" data-ic="bdel">Delete</button>
   <button style="display:none" data-g="Line" data-ic="bmenu">Lines</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
@@ -227,14 +228,14 @@ function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))c
 // ---- drawing ----
 function draw(){
   if(hideSeam)origCut=findOrigCut();
-  const S=getComputedStyle(document.documentElement),v=n=>S.getPropertyValue('--'+n).trim();
+  const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(it){g.strokeStyle=it===2?'#dc2626':'#2563eb';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(l.s&&!it)g.setLineDash([8,5]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);g.beginPath();g.moveTo(X-9*Math.cos(an-.45),Y-9*Math.sin(an-.45));g.lineTo(X,Y);g.lineTo(X-9*Math.cos(an+.45),Y-9*Math.sin(an+.45));g.stroke()}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
@@ -452,6 +453,7 @@ const ICON={
   soon:ic(YP('M5 6H27V26H5Z')+'<path class="k" d="M11 16h.1M16 16h.1M21 16h.1"/>'),
   bstr:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), bcur:ic(K('M5 26Q8 6 27 8')+PT(5,26)+PT(27,8)), bprp:ic(K('M4 22H28')+R('M16 22V5')+PT(16,22)), bmenu:ic(K('M5 9H27M5 16H27M5 23H20')),
   bext:ic(YP('M4 4H17V17H4Z')+R('M14 24H28M23 19L28 24L23 29')),
+  bsm:ic(YP('M9 9H23V23H9Z')+'<path class="k d" d="M4 4H28V28H4Z"/>'),
   bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
@@ -462,7 +464,7 @@ const MENUS={Delete:[['Delete Line','حذف خط','dline'],['Delete Point','حذ
   Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
-let TG=null,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
+let TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'grid':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}">${ICON[MICON[f2[0]]]}<b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
@@ -634,7 +636,7 @@ function renderSheet(){
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r">${fl('rw','العرض (سم)',f(RC.w))}${fl('rh','الطول (سم)',f(RC.h))}</div><div class="r">${fl('rn','اسم القطعة (اختياري)',rcName.replace(/"/g,'&quot;'))}</div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
-  else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${fl('of','البعد (سم)',f(PO.d))}${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pclear','إلغاء')}</div><div class="hint">اسحب على الشاشة لتحديد الجهة والبعد، أو المس خطاً آخر</div>`:`<div class="hint">المس الخط المراد عمل موازٍ له</div>`)
+  else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${btn('pmode','نسخ Copier',!poMove?'on':'','c')}${btn('pmode','نقل Déplacer',poMove?'on':'','m')}</div><div class="r">${fl('of','البعد (سم)',f(PO.d))}${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pclear','إلغاء')}</div><div class="hint">اسحب على الشاشة لتحديد الجهة والبعد، أو المس خطاً آخر</div>`:`<div class="hint">المس الخط المراد عمل موازٍ له</div>`)
   else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq;
     h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${!ids.length?'اضغط على الخطوط واحداً واحداً بدوران الساعة (اضغط خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم² — اضغط تطبيق':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
       +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}${btn('tgall','تحديد الكل','','',ids.length?'':'disabled')}${btn('tgcancel','إلغاء')}</div><div class="hint">الأصل يبقى مكانه، والقطعة تنسخ بجانبه</div>`}
@@ -682,7 +684,10 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='rclear'){RC=null;rcName=''}
   else if(a==='pflip'&&PO){PO.sg=-PO.sg;render()}
   else if(a==='pclear'){PO=null;render()}
-  else if(a==='par'&&PO){const l=LN(PO.id);if(!l)return;const o=PO.d;if(!(o>0))return toast('أدخل البعد (سم)');const R=offsetLine(l,o,poDir(l));if(R.err)return toast(R.err);snapshot();
+  else if(a==='pmode'){poMove=b.dataset.v==='m';render()}
+  else if(a==='par'&&PO){const l=LN(PO.id);if(!l)return;const o=PO.d;if(!(o>0))return toast('أدخل البعد (سم)');if(poMove){const dv=poDir(l),A=P(l.a),B=P(l.b);if(doc.lines.some(k=>k.v&&(k.a===l.a||k.b===l.a||k.a===l.b||k.b===l.b)))return toast('الخط متصل بمنحنى جربر — النقل غير متاح');snapshot();
+      A.x=rd(A.x+dv[0]*o);A.y=rd(A.y+dv[1]*o);B.x=rd(B.x+dv[0]*o);B.y=rd(B.y+dv[1]*o);poD=o;save();setMode('mv');toast('تم نقل الخط');return}
+    const R=offsetLine(l,o,poDir(l));if(R.err)return toast(R.err);snapshot();
     for(const q of R.segs){const nl=connect(ptAt(q.a.x,q.a.y).id,ptAt(q.b.x,q.b.y).id);if(nl&&q.Q)setCtrl(nl,q.a,q.Q,q.b)}
     poD=o;save();setMode('mv');toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
   else if(a==='fromtog')from=from==='a'?'b':'a';
@@ -706,7 +711,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
   else if(a==='setlen'){if(lsel)setLength(val('nl'))}
-  else if(a==='seam')applySeam();
+  else if(a==='seam'){const n0=past.length;applySeam();if(past.length>n0)setMode('mv')}
   else if(a==='nmsave')saveName();
   else if(a==='hideseam')setHide(!hideSeam);
   else if(a==='punit'){punit=b.dataset.v;pdist=''}
@@ -908,7 +913,7 @@ $('full').onclick=()=>document.body.classList.toggle('full');
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{document.body.classList.remove('full');setTimeout(fit,150)});
 document.querySelectorAll('#bar [data-g]').forEach(b=>b.onclick=()=>showMenu(b.dataset.g));
 document.querySelectorAll('#bar [data-ic]').forEach(b=>b.insertAdjacentHTML('afterbegin',ICON[b.dataset.ic]));
-document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m.startsWith('ln_')){const t=m[3];if(mode==='draw'&&D&&D.type===t){setMode('mv');return}setMode('draw');D={type:t,s:null,e:null,k:0,hu:0,act:'s'};sheetOpen=true;render();return}if(mode===m){setMode('mv');return}setMode(m);sheetOpen=true;render()});
+document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m.startsWith('ln_')){const t=m[3];if(mode==='draw'&&D&&D.type===t){setMode('mv');return}setMode('draw');D={type:t,s:null,e:null,k:0,hu:0,act:'s'};sheetOpen=true;render();return}if(mode===m){setMode('mv');return}const keep=m==='seam'?[...cutSel]:[];setMode(m);if(keep.length)cutSel=new Set(keep);sheetOpen=true;render()});
 cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
 new ResizeObserver(resize).observe(cv);
