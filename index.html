@@ -100,6 +100,7 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
   <button data-t="seam" data-ic="bsm">Seam</button>
   <button data-t="grain" data-ic="bgr">Droit fil</button>
   <button data-t="mirror" data-ic="cmir">Mirror</button>
+  <button data-t="lmir" data-ic="bsym">Miroir</button>
   <button data-g="Delete" data-ic="bdel">Delete</button>
   <button style="display:none" data-g="Line" data-ic="bmenu">Lines</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
@@ -240,7 +241,7 @@ function draw(){
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
     g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(l.s&&!it)g.setLineDash([8,5]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
-    if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);g.beginPath();g.moveTo(X-9*Math.cos(an-.45),Y-9*Math.sin(an-.45));g.lineTo(X,Y);g.lineTo(X-9*Math.cos(an+.45),Y-9*Math.sin(an+.45));g.stroke()}
+    if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
   for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';const gl=p.ls.map(LN).find(l=>l&&l.g),a=gl&&P(gl.a),z=gl&&P(gl.b);g.fillText(p.name,gl?sx((a.x+z.x)/2):sx((b.x0+b.x1)/2),gl?sy((a.y+z.y)/2)+12:sy((b.y0+b.y1)/2))}
@@ -333,14 +334,17 @@ function chain(ids){const gs=ids.map(LN).filter(Boolean).map(lineG),n=gs.length;
   return best?{seq:best.seq,C:best.C}:{err:'لا يمكن تكوين شكل مغلق بهذا الترتيب — اختر الخطوط واحداً تلو الآخر حول القطعة'}}
 function pcBox(p){const all=p.ls.filter(LN).flatMap(i=>pts(LN(i)));if(!all.length)return null;
   const x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y));return{x0,y0,x1,y1,w:x1-x0,h:y1-y0}}
-function pcGeom(p){const b=pcBox(p),segs=p.ls.filter(LN).map(i=>pts(LN(i)).map(q=>({x:q.x-b.x0,y:q.y-b.y0})));return{name:p.name,w:b.w,h:b.h,segs}}
+function pcGeom(p){const b=pcBox(p),ls=p.ls.map(LN).filter(Boolean),m=q=>({x:q.x-b.x0,y:q.y-b.y0}),segs=ls.filter(l=>!l.g).map(l=>pts(l).map(m)),grains=ls.filter(l=>l.g).map(l=>{const c=pts(l);return[m(c[0]),m(c[c.length-1])]});return{name:p.name,w:b.w,h:b.h,segs,grains}}
+// default grain line (droit fil) for a piece that has none
+function addGrain(pc){if(!pc||pc.ls.some(i=>LN(i)&&LN(i).g))return;const b=pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;const len=Math.max(5,Math.round(Math.min(Math.max(b.w,b.h)*.5,40)*2)/2),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,v=b.h>=b.w,
+  a=ptAt(rd(v?cx:cx-len/2),rd(v?cy-len/2:cy)),c=ptAt(rd(v?cx:cx+len/2),rd(v?cy+len/2:cy)),nl={id:doc.n++,a:a.id,b:c.id,g:1};doc.lines.push(nl);pc.ls.push(nl.id)}
 const rightEdge=()=>{let r=-Infinity;doc.lines.forEach(l=>pts(l).forEach(q=>{if(q.x>r)r=q.x}));return r+4};
 function extract(remove){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
   const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[];
   for(const e of R.seq){const a=np(e.a),b=np(e.b);if(a===b)continue;const nl={id:doc.n++,a,b};doc.lines.push(nl);
     const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id)}
   for(const[i,type]of inner){const l=LN(i);if(!l)continue;const A=P(l.a),B=P(l.b),nl={id:doc.n++,a:ptAt(A.x+dx,A.y).id,b:ptAt(B.x+dx,B.y).id,i:type};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);ls.push(nl.id)}
-  doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:'قطعة '+doc.pn,ls});
+  doc.pn=(doc.pn||0)+1;{const np={id:doc.n++,name:'قطعة '+doc.pn,ls};PC().push(np);addGrain(np)}
   inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
   cutSel=new Set(ls);pcTool='move';mode='name';group='Piece';sheetOpen=true;save();fit();setTimeout(()=>fitPc(curPiece()),80);toast('تم قص القطعة — اكتب اسمها')}
 function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
@@ -459,6 +463,7 @@ const ICON={
   bext:ic(YP('M4 4H17V17H4Z')+R('M14 24H28M23 19L28 24L23 29')),
   bsm:ic(YP('M9 9H23V23H9Z')+'<path class="k d" d="M4 4H28V28H4Z"/>'),
   bgr:ic(YP('M5 5H27V27H5Z')+K('M16 25V8M11 13L16 8L21 13')),
+  bsym:ic(K('M16 3V29')+B('M5 8Q12 14 7 26')+R('M27 8Q20 14 25 26')),
   bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
@@ -469,7 +474,7 @@ const MENUS={Delete:[['Delete Line','حذف خط','dline'],['Delete Point','حذ
   Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
-let GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
+let LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'grid':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}">${ICON[MICON[f2[0]]]}<b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
@@ -534,6 +539,7 @@ function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.som
     l.a=e;l.b=far;if(nt.length)l.nt=nt;else delete l.nt;gone.add(nl.id)}
   const ids=[...ends].sort((a,b)=>along2(P(a))-along2(P(b))),fold={id:doc.n++,a:ids[0],b:ids[ids.length-1],i:1};doc.lines.push(fold);
   doc.lines=doc.lines.filter(l=>!gone.has(l.id));pc.ls=[...pc.ls.filter(i=>!gone.has(i)),...made.map(m=>m[1].id).filter(i=>!gone.has(i)),fold.id];if(pc.gb)pc.gb.dirty=1;
+  {const gl=pc.ls.map(LN).find(l=>l&&l.g),bb=pcBox(pc);if(gl&&bb){const A=P(gl.a),B=P(gl.b),dx=(bb.x0+bb.x1)/2-(A.x+B.x)/2,dy=(bb.y0+bb.y1)/2-(A.y+B.y)/2;if(!doc.lines.some(l=>!l.g&&(l.a===gl.a||l.b===gl.a||l.a===gl.b||l.b===gl.b))){A.x=rd(A.x+dx);A.y=rd(A.y+dy);B.x=rd(B.x+dx);B.y=rd(B.y+dy)}}else addGrain(pc)}
   clean();cutSel=new Set(pc.ls);save();setTimeout(()=>fitPc(pc),80);toast('تم فتح القطعة بالمرآة')}
 // ---- piece name: works on a piece, or on a closed drawn shape that becomes a piece when named ----
 function saveName(){const t=$('nm').value.trim();if(!t)return toast('اكتب اسم القطعة');let pc=curPiece();const ids=[...cutSel].filter(LN);if(!pc&&!ids.length)return toast('اضغط على قطعة');
@@ -607,7 +613,19 @@ function drawGr(v){if(!GR)return;const{S,E}=grEnds(),x0=sx(S.x),y0=sy(S.y),x1=sx
   const an=Math.atan2(y1-y0,x1-x0);g.beginPath();g.moveTo(x1-14*Math.cos(an-.4),y1-14*Math.sin(an-.4));g.lineTo(x1,y1);g.lineTo(x1-14*Math.cos(an+.4),y1-14*Math.sin(an+.4));g.stroke();
   g.fillStyle='#fff';g.lineWidth=2.5;for(const[X,Y]of[[sx(GR.cx),sy(GR.cy)],[x1,y1]]){g.beginPath();g.arc(X,Y,9,0,7);g.fill();g.stroke()}
   const t=f(GR.len)+' / '+f(GR.ang)+'°';g.font='700 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+14,cx=sx(GR.cx),cy=sy(GR.cy)-22;g.fillStyle='#fff';g.globalAlpha=.92;g.fillRect(cx-w/2,cy-11,w,22);g.globalAlpha=1;g.strokeStyle=v('sel');g.lineWidth=1;g.strokeRect(cx-w/2,cy-11,w,22);g.fillStyle=v('sel');g.fillText(t,cx,cy)}
-function drawTools(v){if(mode==='grain')drawGr(v);if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
+function lmRefl(){const ax=LM&&LM.axis&&LN(LM.axis);if(!ax||ax.h||ax.v)return null;const A=P(ax.a),B=P(ax.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-6)return null;const n={x:-(B.y-A.y)/L,y:(B.x-A.x)/L};
+  return{n,pt:q=>{const k=2*((q.x-A.x)*n.x+(q.y-A.y)*n.y);return{x:q.x-k*n.x,y:q.y-k*n.y}}}}
+function lmTap(X,Y){const l=hitLn(X,Y);if(!l)return;if(!LM)LM={ids:[],axis:null,ph:'l'};
+  if(LM.ph==='l'){if(l.g||l.s)return;const i=LM.ids.indexOf(l.id);if(i>=0)LM.ids.splice(i,1);else LM.ids.push(l.id);if(!LM.ids.length&&!LM.axis)LM=null}
+  else{if(l.h||l.v)return toast('المحور لازم يكون خطاً مستقيماً');LM.axis=l.id}}
+function lmApply(){const R=lmRefl();if(!LM||!LM.ids.length||!R)return toast('اختر الخطوط ثم المحور');snapshot();let n=0;
+  for(const id of LM.ids){const l=LN(id);if(!l||l.id===LM.axis)continue;const A=R.pt(P(l.a)),B=R.pt(P(l.b)),a=ptAt(rd(A.x),rd(A.y)),b=ptAt(rd(B.x),rd(B.y));if(a.id===b.id)continue;
+    const nl={id:doc.n++,a:a.id,b:b.id};if(l.h){const k=2*(l.h.x*R.n.x+l.h.y*R.n.y);nl.h={x:rd(l.h.x-k*R.n.x),y:rd(l.h.y-k*R.n.y)}}if(l.v)nl.v=l.v.map(([p,w])=>[p,-w]);if(l.nt)nl.nt=[...l.nt];doc.lines.push(nl);n++}
+  if(!n){past.pop();return toast('لا يوجد شيء للنسخ')}save();setMode('mv');toast('تم عمل التماثل ('+n+' خط)')}
+function drawLm(v){if(!LM)return;g.lineWidth=4;g.setLineDash([]);g.strokeStyle=v('sel');for(const id of LM.ids){const l=LN(id);if(!l)continue;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
+  const ax=LM.axis&&LN(LM.axis);if(ax){g.strokeStyle='#0a3d91';g.lineWidth=4;g.setLineDash([14,4,3,4]);g.beginPath();pts(ax).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.setLineDash([])}
+  const R=lmRefl();if(!R)return;g.strokeStyle=v('sel');g.lineWidth=2.5;g.setLineDash([8,5]);for(const id of LM.ids){const l=LN(id);if(!l||l.id===LM.axis)continue;g.beginPath();pts(l).forEach((q,i)=>{const r=R.pt(q);g[i?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
+function drawTools(v){if(mode==='lmir')drawLm(v);if(mode==='grain')drawGr(v);if(mode==='rect')drawRc(v);if(TGM.includes(mode))drawTg(v);if(mode==='par')drawPo(v);
   if(mode==='len'&&lsel&&LN(lsel.id)){const l=LN(lsel.id),c=pts(l),p=P(l[lsel.end]);g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();g.beginPath();g.arc(sx(p.x),sy(p.y),12,0,7);g.stroke()}
   if((mode==='seam'||mode==='mirror')&&sside&&LN(sside)){g.strokeStyle='#2563eb';g.lineWidth=5;g.beginPath();pts(LN(sside)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
   if(mode==='meas'&&msub==='dist')mpts.forEach((p,i)=>{g.fillStyle=v('sel');g.beginPath();g.arc(sx(p.x),sy(p.y),6,0,7);g.fill();if(i){g.strokeStyle=v('sel');g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(sx(mpts[0].x),sy(mpts[0].y));g.lineTo(sx(p.x),sy(p.y));g.stroke();g.setLineDash([])}})}
@@ -621,11 +639,13 @@ function pdrag(X,Y){const k=drag.kind,pc=curPiece();if(!pc)return;
   else if(k==='pe'){const l=LN(drag.tid),hx=x+drag.off.x-drag.mid.x,hy=y+drag.off.y-drag.mid.y;if(Math.hypot(hx,hy)*view.s<8)delete l.h;else l.h={x:rd(hx),y:rd(hy)}}
   if(pcInfo){const q=loopSeq(pc.ls);if(q)pcInfo.set(pc.id,cornersOf(q))}}
 function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
-  const body=ps.map(p=>{const ox=x;x+=p.w+3;return p.segs.map(sg=>'<path d="M'+sg.map(q=>f(q.x+ox)+' '+f(H2-1-q.y)).join('L')+'"/>').join('')
+  const arrow=(p,q,ox)=>{const an=Math.atan2(-(q.y-p.y),q.x-p.x),X=q.x+ox,Y=H2-1-q.y,k=.7,t=(x2,y2,a2)=>'M'+f(x2-k*Math.cos(a2-.4))+' '+f(y2-k*Math.sin(a2-.4))+'L'+f(x2)+' '+f(y2)+'L'+f(x2-k*Math.cos(a2+.4))+' '+f(y2-k*Math.sin(a2+.4))+'Z';
+    return '<path d="M'+f(p.x+ox)+' '+f(H2-1-p.y)+'L'+f(X)+' '+f(Y)+t(X,Y,an)+t(p.x+ox,H2-1-p.y,an+Math.PI)+'"/>'};
+  const body=ps.map(p=>{const ox=x;x+=p.w+3;return p.segs.map(sg=>'<path d="M'+sg.map(q=>f(q.x+ox)+' '+f(H2-1-q.y)).join('L')+'"/>').join('')+(p.grains||[]).map(([a,b])=>arrow(a,b,ox)).join('')
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
+function setMode(m){mode=m;LM=null;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -666,6 +686,9 @@ function renderSheet(){
   else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq;
     h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${!ids.length?'اضغط على الخطوط واحداً واحداً بدوران الساعة (اضغط خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم² — اضغط تطبيق':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
       +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}${btn('tgall','تحديد الكل','','',ids.length?'':'disabled')}${btn('tgcancel','إلغاء')}</div><div class="hint">الأصل يبقى مكانه، والقطعة تنسخ بجانبه</div>`}
+  else if(mode==='lmir'){const n=LM?LM.ids.length:0,ph=LM?LM.ph:'l';h=`<div class="ttl">⇋ Miroir — تماثل خط</div>`
+      +`<div class="hint">${ph==='l'?(n?'تم تحديد '+n+' خط — المس خطوطاً أخرى، أو اضغط «اختيار المحور»':'المس الخط أو الخطوط المراد عمل تماثل لها'):(LM&&LM.axis?'المحور محدد (متقطع أزرق) — اضغط تطبيق، أو المس محوراً آخر':'المس الخط المستقيم اللي غادي يكون محور التماثل')}</div>`
+      +`<div class="r">${ph==='l'?btn('lmph','🎯 اختيار المحور','on','a',n?'':'disabled'):btn('lmph','↩ رجوع لاختيار الخطوط','','l')}${btn('lmok','✔ تطبيق','on','',LM&&LM.axis&&n?'':'disabled')}${btn('lmcancel','إلغاء')}</div>`}
   else if(mode==='grain')h=`<div class="ttl">⇧ Droit fil — خط الاتجاه (دروا في)</div>`+(GR?`<div class="r">${fl('gl','الطول (سم)',f(GR.len))}${fl('ga','الزاوية (°)',f(GR.ang))}</div><div class="r">${btn('grot','↺ 90°','','90')}${btn('grot','⇄ عكس السهم','','180')}${btn('grc','المنتصف')}</div><div class="r">${btn('grok','✔ تطبيق','on')}${btn('grcancel','إلغاء')}</div><div class="hint">اسحب الدائرة الوسطى لتحريك الخط، والطرف لتغيير الطول والزاوية</div>`:`<div class="hint">اضغط على القطعة لوضع خط الدروا في</div>`);
   else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
     h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
@@ -706,7 +729,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   if(a==='rect'){if(!RC||!(RC.w>.05)||!(RC.h>.05))return toast('أدخل العرض والطول');snapshot();const{x,y,w,h}=RC;
     const c=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([px,py])=>ptAt(px,py));c.forEach((p,i)=>connect(p.id,c[(i+1)%4].id));
     const ls=c.map((p,i)=>{const q=c[(i+1)%4].id,l=doc.lines.find(l=>l.a===p.id&&l.b===q||l.a===q&&l.b===p.id);return l&&l.id}).filter(Boolean);
-    doc.pn=(doc.pn||0)+1;const name=rcName.trim()||'قطعة '+doc.pn;PC().push({id:doc.n++,name,ls});RC=null;rcName='';sel=null;save();
+    doc.pn=(doc.pn||0)+1;const name=rcName.trim()||'قطعة '+doc.pn;{const np={id:doc.n++,name,ls};PC().push(np);addGrain(np)}RC=null;rcName='';sel=null;save();
     const vis=[[x,y],[x+w,y+h]].every(([px,py])=>sx(px)>0&&sx(px)<W&&sy(py)>0&&sy(py)<H);if(!vis)fit();toast('تم تسجيل «'+name+'» — '+f(w)+' × '+f(h)+' سم');setMode('mv')}
   else if(a==='rclear'){RC=null;rcName=''}
   else if(a==='pflip'&&PO){PO.sg=-PO.sg;render()}
@@ -731,6 +754,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='tapply')trimApply();
   else if(a==='tgok')tgApply();
   else if(a==='grok')grApply();
+  else if(a==='lmph'&&LM){LM.ph=b.dataset.v;render()}
+  else if(a==='lmok')lmApply();
+  else if(a==='lmcancel')setMode('mv');
   else if(a==='grcancel'){GR=null;setMode('mv')}
   else if(a==='grot'&&GR){GR.ang=((GR.ang+Number(b.dataset.v))%360+360)%360;if(GR.ang>180)GR.ang-=360;render()}
   else if(a==='grc'&&GR){const pc=PC().find(p=>p.id===GR.pc),bx=pc&&pcBox(pc);if(bx){GR.cx=rd((bx.x0+bx.x1)/2);GR.cy=rd((bx.y0+bx.y1)/2)}render()}
@@ -817,6 +843,7 @@ cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.
     if(mode==='point'||mode==='notch'){ptTap(X,Y);render();return}
     if(mode==='piece'&&innerMode){innerTap(X,Y);render();return}
     if(mode==='grain'){if(drag&&drag.kind!=='pan'&&0){}grTap(X,Y);render();return}
+    if(mode==='lmir'){lmTap(X,Y);render();return}
     if(TGM.includes(mode)){tgTap(X,Y);render();return}
     if(mode==='par'){if(PO&&!d.fresh)poSet(X,Y);render();return}
     if(mode==='rect'){if(!RC){const p=dsnap(X,Y);RC={x:p.x,y:p.y,w:10,h:10}}else if(!(wx(X)>=RC.x&&wx(X)<=RC.x+RC.w&&wy(Y)>=RC.y&&wy(Y)<=RC.y+RC.h)){const p=dsnap(X,Y);RC.x=p.x;RC.y=p.y}render();return}
