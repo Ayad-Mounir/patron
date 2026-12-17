@@ -179,7 +179,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <div id="mkh"><button id="mkx" aria-label="إغلاق">✕</button><b>🧩 ماركر</b>
     <label>عرض القماش <input id="mkfw" type="number" inputmode="decimal" step="any" value="150"> سم</label>
     <span id="mkw"><button data-w="140">140</button><button data-w="150">150</button><button data-w="160">160</button></span>
-    <button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
+    <button id="mkopen">📂 PLT</button><input type="file" id="mkplt" accept=".plt,.hpgl,.hgl,.txt,.prn" hidden><button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
   <div id="mkinfo"></div>
   <canvas id="mkc"></canvas>
   <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
@@ -1304,15 +1304,25 @@ const mkCan=$('mkc'),mkg=mkCan.getContext('2d');
 function mkCut(pc){ // خطوط القص: حدود القص (خياطة إن وُجدت) + الأضلاع التي بلا خياطة
   const ls=pc.ls.map(LN).filter(Boolean),ofs=new Set(ls.filter(l=>l.s).map(l=>l.of));
   return{main:ls.filter(l=>!l.g&&!l.i&&(l.s||!ofs.has(l.id))),other:ls.filter(l=>l.i&&!l.g),grains:ls.filter(l=>l.g)}}
-function mkLoop(ls,open){let best=null,bestO=null;for(const first of ls){const rest=new Set(ls);rest.delete(first);const sides=[{l:first,c:pts(first).slice(),rev:false}];let at=first.b,ok=true;
+function mkOpenChain(ls){const open=true;let best=null,bestO=null;for(const first of ls){const rest=new Set(ls);rest.delete(first);const sides=[{l:first,c:pts(first).slice(),rev:false}];let at=first.b,ok=true;
     while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx){ok=false;break}rest.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();sides.push({l:nx,c,rev});at=rev?nx.a:nx.b}
     if(ok&&sides.length>1){if(!best||sides.length>best.length)best=sides}else if(!ok&&(!bestO||sides.length>bestO.length))bestO=sides}
   if(best)return best;if(open&&bestO&&bestO.length>=2){bestO.open=true;return bestO}return null}
+function mkLoops(ls){const out=[],rest=new Set(ls);for(;;){let best=null;for(const first of rest){const r2=new Set(rest);r2.delete(first);const sides=[{l:first,c:pts(first).slice(),rev:false}];let at=first.b,ok=true;
+      while(at!==first.a){const nx=[...r2].find(l=>l.a===at||l.b===at);if(!nx){ok=false;break}r2.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();sides.push({l:nx,c,rev});at=rev?nx.a:nx.b}
+      if(ok&&sides.length>1&&(!best||sides.length>best.length))best=sides}
+    if(!best)break;best.forEach(x=>rest.delete(x.l));out.push(best)}return{loops:out,rest:[...rest]}}
+const mkArea=p=>{let a=0;p.forEach((q,i)=>{const r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y});return Math.abs(a)/2};
+const mkLpPoly=lp=>lp.flatMap(s=>s.c.slice(0,-1));
+// أكبر حلقة مغلقة = حد القص؛ الحلقات الداخلية (خط الخياطة) تُهمل؛ غير ذلك يُرسم كخطوط داخلية
+function mkLoop(ls,open){const{loops,rest}=mkLoops(ls);if(!loops.length)return open?mkOpenChain(ls):null;
+  loops.forEach(l=>l.ar=mkArea(mkLpPoly(l)));loops.sort((a,b)=>b.ar-a.ar);const best=loops[0],bp=mkLpPoly(best);
+  best.extra=[];loops.slice(1).forEach(l=>{if(!mkInside(mkLpPoly(l)[0],bp))l.forEach(s=>best.extra.push(s.c))});rest.forEach(l=>{best.extra.push(pts(l))});return best}
 function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x),h=[];
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
-  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs=main.map(l=>pts(l)).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs.push([poly[poly.length-1],poly[0]]);
+  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
   const all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
@@ -1321,9 +1331,9 @@ function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
-function mkWorld(it){const pc=mkPc(it);if(!pc)return null;const g=mkGeomT(pc,it.t);if(!g)return null;const T=mkTf(it,g);
-  const poly=g.poly.map(T),xs=poly.map(q=>q.x),ys=poly.map(q=>q.y);
-  return{g,poly,segs:g.segs.map(s=>s.map(T)),grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
+function mkWorld(it){const g=mkGeomOf(it);if(!g)return null;const T=mkTf(it,g);
+  const poly=g.poly.map(T),sg=g.segs.map(a=>a.map(T)),ea=poly.concat(sg.flat()),xs=ea.map(q=>q.x),ys=ea.map(q=>q.y);
+  return{g,poly,segs:sg,grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
 function mkInside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function mkSegX(p,q,r,s){const ax=q.x-p.x,ay=q.y-p.y,bx=s.x-r.x,by=s.y-r.y,d=ax*by-ay*bx;if(Math.abs(d)<1e-12)return false;const t=((r.x-p.x)*by-(r.y-p.y)*bx)/d,u=((r.x-p.x)*ay-(r.y-p.y)*ax)/d,e=1e-6;return t>e&&t<1-e&&u>e&&u<1-e}
 function mkOver(A,B){if(A.bb.x1<=B.bb.x0||B.bb.x1<=A.bb.x0||A.bb.y1<=B.bb.y0||B.bb.y1<=A.bb.y0)return false;
@@ -1379,13 +1389,13 @@ function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
     return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
   const sides=o.sides.map(s=>{const c=gp(s.l);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists=sides.map(s=>s.l.sd||0),
     cuts=dists.some(d=>d>0)&&!lp0.open?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)).concat(lp0.open?[cuts[cuts.length-1][cuts[cuts.length-1].length-1]]:[]),
-    segs=cuts.concat(pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),all=segs.flat().concat(poly),
+    segs=cuts.concat((lp0.extra||[]).length?[]:[],pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),all=segs.flat().concat(poly),
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
   const g={name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
 const mkSzName=t=>{const z=SIZES.find(z=>Math.abs(z.t-t)<1e-9);return z?z.n:''};
-const mkLabel=it=>{const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
+const mkLabel=it=>{if(it.raw)return it.raw.name;const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
 // ---------- توليد القطع من المواصفات ----------
 const mkSpec=()=>{const D=mkData();if(!D.spec)D.spec={sz:{},pc:{},r180:true};if(!Object.keys(D.spec.sz).length){const z=SIZES.find(z=>Math.abs(z.t-BT())<1e-9);if(z)D.spec.sz[z.t]=1}return D.spec};
 function mkGen(){const S=mkSpec(),out=[];
@@ -1419,7 +1429,7 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
   const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
   $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
   const seq=[];let tot=0;
-  for(const it of items){const pc=mkPc(it);if(!pc)continue;const g=mkGeomT(pc,it.t);if(!g)continue;tot+=g.area;
+  for(const it of items){const g=mkGeomOf(it);if(!g)continue;tot+=g.area;
     const rs=g.hasGrain?(S.r180===false?[it.r]:[it.r,it.r+180]):[it.r,it.r+90,it.r+180,it.r+270],vs=rs.map(r=>{const t2=Object.assign({},it,{x:0,y:0,r:mkNorm(r)}),w=mkWorld(t2);return{r:mkNorm(r),mask:mkMask(w.poly)}});
     seq.push({it,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
   const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
@@ -1479,6 +1489,48 @@ const mkUp=e=>{mkP.delete(e.pointerId);if(mkP.size<2)mkPinch=null;if(!mkDrag||mk
   if(d.moved){MK.undo.push(d.s0);if(MK.undo.length>60)MK.undo.shift();save()}mkCalc();mkDraw()};
 mkCan.addEventListener('pointerup',mkUp);mkCan.addEventListener('pointercancel',mkUp);
 mkCan.addEventListener('wheel',e=>{e.preventDefault();const{X,Y}=mkWpos(e),k=Math.max(.3,Math.min(60,MK.view.s*(e.deltaY<0?1.15:.87))),w=mkWorldPt(X,Y);MK.view.s=k;MK.view.ox=X-w.x*k;MK.view.oy=Y+w.y*k;mkDraw()},{passive:false});
+// ---------- فتح ماركر جاهز PLT (HPGL) ----------
+const mkGeomOf=it=>{if(it.raw)return it.raw;const pc=mkPc(it);return pc?mkGeomT(pc,it.t):null};
+function hpglParse(txt){ // → {paths:[[{x,y}]], labels:[{x,y,t}]} بالسم (40 وحدة = 1 مم)
+  const S=400,paths=[],labels=[];let cur=null,down=false,abs=true,px=0,py=0;
+  txt=txt.replace(/\x1b[^A-Z]*[A-Z]/g,';');
+  // استخراج النصوص LB أولاً
+  const parts=[];let i=0;while(i<txt.length){const j=txt.indexOf('LB',i);if(j<0){parts.push(txt.slice(i));break}parts.push(txt.slice(i,j));const k=txt.indexOf('\x03',j);const e=k<0?txt.length:k;parts.push({lb:txt.slice(j+2,e)});i=k<0?txt.length:k+1}
+  const go=(x,y,draw)=>{if(draw&&down){if(!cur){cur=[{x:px,y:py}];paths.push(cur)}cur.push({x:x/S,y:y/S})}else if(!draw)cur=null;px=x/S;py=y/S};
+  const pen=d=>{down=d;if(!d)cur=null};
+  for(const part of parts){if(typeof part!=='string'){const t=part.lb.replace(/[\r\n]+/g,' ').trim();if(t)labels.push({x:px,y:py,t});continue}
+    for(const tok of part.split(/[;\n\r]+/)){const t=tok.trim();if(t.length<2)continue;const c=t.slice(0,2).toUpperCase(),a=t.slice(2).split(/[\s,]+/).filter(Boolean).map(Number).filter(v=>!isNaN(v));
+      if(c==='IN'){down=false;abs=true;cur=null;continue}
+      if(c==='PU'){down=false;cur=null;for(let k=0;k+1<a.length;k+=2){const x=abs?a[k]:px*S+a[k],y=abs?a[k+1]:py*S+a[k+1];px=x/S;py=y/S}continue}
+      if(c==='PD'){down=true;cur=null;if(a.length)cur=[{x:px,y:py}],paths.push(cur);for(let k=0;k+1<a.length;k+=2){const x=abs?a[k]:px*S+a[k],y=abs?a[k+1]:py*S+a[k+1];cur.push({x:x/S,y:y/S});px=x/S;py=y/S}if(!a.length)cur=null;continue}
+      if(c==='PA'){abs=true;for(let k=0;k+1<a.length;k+=2){if(down){if(!cur){cur=[{x:px,y:py}];paths.push(cur)}cur.push({x:a[k]/S,y:a[k+1]/S})}px=a[k]/S;py=a[k+1]/S}continue}
+      if(c==='PR'){abs=false;for(let k=0;k+1<a.length;k+=2){const x=px+a[k]/S,y=py+a[k+1]/S;if(down){if(!cur){cur=[{x:px,y:py}];paths.push(cur)}cur.push({x,y})}px=x;py=y}continue}
+    }}
+  return{paths:paths.filter(p=>p.length>=2),labels}}
+function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length)return toast('ما لقيت خطوط HPGL فهاد الملف (ربما HP-GL/2 ثنائي)');
+  const all=paths.flat(),mx=Math.min(...all.map(q=>q.x)),my2=Math.min(...all.map(q=>q.y)),sh=p=>p.map(q=>({x:q.x-mx,y:q.y-my2}));
+  const P2=paths.map(sh),L2=labels.map(l=>({x:l.x-mx,y:l.y-my2,t:l.t})),area=p=>{let a=0;p.forEach((q,i)=>{const r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y});return Math.abs(a)/2};
+  const closed=P2.filter(p=>p.length>=4&&Math.hypot(p[0].x-p[p.length-1].x,p[0].y-p[p.length-1].y)<.15&&area(p)>4).sort((a,b)=>area(b)-area(a));
+  const owner=new Map(),roots=[];
+  closed.forEach((p,i)=>{let o=-1;for(let j=0;j<i;j++)if(mkInside(p[0],closed[j])&&(o<0||area(closed[j])<area(closed[o])))o=j;if(o<0)roots.push(i);else owner.set(i,o)});
+  const rootOf=i=>{while(owner.has(i))i=owner.get(i);return i},groups=roots.map(i=>({outline:closed[i],segs:[],name:''}));
+  const gOf=new Map(roots.map((r,k)=>[r,k]));
+  const bbc=p=>{const xs=p.map(q=>q.x),ys=p.map(q=>q.y);return{x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2}};
+  if(!groups.length){// لا محيطات مغلقة: كل مسار قطعة
+    P2.forEach(p=>groups.push({outline:p.length>2?p:p.concat([p[0]]),segs:[],name:''}));}
+  else P2.forEach(p=>{if(closed.includes(p)){const i=closed.indexOf(p);if(owner.has(i))groups[gOf.get(rootOf(i))].segs.push(p);return}
+    let k=-1;for(let r=0;r<roots.length&&k<0;r++)if(mkInside(p[0],closed[roots[r]]))k=r;
+    if(k<0){let bd=1e9;const c=p[0];roots.forEach((r,j)=>{const b=bbc(closed[r]),d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;k=j}})}
+    groups[k].segs.push(p)});
+  L2.forEach(l=>{const g=groups.find(g=>mkInside(l,g.outline));if(g&&!g.name)g.name=l.t});
+  const items=groups.map((g,n)=>{const pl=g.outline.slice(0,-1).length>2&&Math.hypot(g.outline[0].x-g.outline.at(-1).x,g.outline[0].y-g.outline.at(-1).y)<.15?g.outline.slice(0,-1):g.outline,
+    segs=[g.outline].concat(g.segs),ps=pl.concat(segs.flat()),x0=Math.min(...ps.map(q=>q.x)),y0=Math.min(...ps.map(q=>q.y)),x1=Math.max(...ps.map(q=>q.x)),y1=Math.max(...ps.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
+    const raw={name:g.name||('قطعة '+(n+1)),w:x1-x0,h:y1-y0,poly:pl.map(m),segs:segs.map(s=>s.map(m)),grains:[],ga:0,area:area(pl),hasGrain:false};
+    return{raw,pid:-1,x:x0+raw.w/2,y:y0+raw.h/2,r:0,m:false}});
+  const D=mkData();mkSnap();D.items=items;D.fw=Math.max(10,Math.ceil(Math.max(...all.map(q=>q.y))-my2+1));$('mkfw').value=D.fw;MK.sel=-1;$('mkadd').classList.remove('open');
+  mkChg();mkFit();mkDraw();toast('تم فتح الماركر: '+items.length+' قطعة، عرض '+D.fw+' سم')}
+$('mkopen').onclick=()=>$('mkplt').click();
+$('mkplt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const buf=await f.arrayBuffer();mkImport(new TextDecoder('latin1').decode(buf),f.name)};
 // ---------- فتح/إغلاق ----------
 async function mkOpen(){try{await loadSizes()}catch(e){}const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();markMK();if(!D.items.length)mkShowAdd()}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
