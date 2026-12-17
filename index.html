@@ -39,12 +39,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direct
 #tabs button span{font-size:21px;line-height:1.2}
 #tabs button.act{color:var(--tc);font-weight:700}
 #tabs button.open{background:var(--tc);color:#fff;border-color:var(--tc)}
-#tabs [data-sec=draw]{--tc:#2563eb}#tabs [data-sec=edit]{--tc:#e8590c}#tabs [data-sec=piece]{--tc:#16a34a}
-#bar{display:none;position:fixed;z-index:8;left:8px;right:8px;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 6px);direction:rtl;gap:6px;padding:6px;background:var(--bar);border:2px solid var(--sc,var(--acc));border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);justify-content:center;transition:opacity .15s}
-body[data-sec=draw]{--sc:#2563eb}body[data-sec=edit]{--sc:#e8590c}body[data-sec=piece]{--sc:#16a34a}
+#tabs [data-sec=draw]{--tc:#2563eb}#tabs [data-sec=edit]{--tc:#e8590c}#tabs [data-sec=piece]{--tc:#16a34a}#tabs [data-sec=grade]{--tc:#7c3aed}
+#bar{display:none;position:fixed;z-index:8;left:8px;right:8px;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 6px + var(--szh,0px));direction:rtl;gap:6px;padding:6px;background:var(--bar);border:2px solid var(--sc,var(--acc));border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);justify-content:center;transition:opacity .15s}
+body[data-sec=draw]{--sc:#2563eb}body[data-sec=edit]{--sc:#e8590c}body[data-sec=piece]{--sc:#16a34a}body[data-sec=grade]{--sc:#7c3aed}
 body[data-sec] #bar{display:flex}
 #bar button{display:none;flex:1 1 0;max-width:96px;min-width:0;flex-direction:column;min-height:60px;font-size:11.5px;gap:2px;padding:0 2px;overflow:hidden;text-align:center;line-height:1.15}
-body[data-sec=draw] #bar [data-s=draw],body[data-sec=edit] #bar [data-s=edit],body[data-sec=piece] #bar [data-s=piece]{display:flex}
+body[data-sec=draw] #bar [data-s=draw],body[data-sec=edit] #bar [data-s=edit],body[data-sec=piece] #bar [data-s=piece],body[data-sec=grade] #bar [data-s=grade]{display:flex}
 body.busy #tabs,body.busy #bar{opacity:0;pointer-events:none}
 svg{width:27px;height:27px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
 svg .y{fill:#f5c542;stroke:#8a6d10;stroke-width:1.5}
@@ -68,6 +68,7 @@ svg .d{stroke-dasharray:3 3;stroke:#4b5563}
 body.full #menu{display:none!important}
 /* phone held sideways: tools on the right, file actions on the left, drawing gets the full height */
 @media (orientation:landscape) and (max-height:560px){
+#szp{bottom:0}
 body{display:grid;grid-template-columns:62px auto minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #tabs{grid-area:1/1;flex-direction:column;gap:3px;padding:3px;border-top:0;border-left:1px solid var(--edge);min-height:0;overflow-y:auto}
 #tabs button{min-height:44px;flex:1 0 44px;font-size:10.5px;border-top-width:1px;border-right:3px solid var(--tc,var(--edge))}
@@ -87,7 +88,7 @@ body.full{grid-template-columns:0 0 minmax(0,1fr) 0}
 }
 body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip,body.full #full{display:none!important}
 /* ---- sizes panel ---- */
-#szp{display:none;position:fixed;left:0;right:0;bottom:0;z-index:70;max-height:min(58vh,380px);overflow:auto;background:var(--bar);color:var(--ink);border-top:2px solid var(--acc);padding:10px 10px calc(10px + env(safe-area-inset-bottom));direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+#szp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:70;max-height:min(50vh,340px);overflow:auto;background:var(--bar);color:var(--ink);border-top:2px solid var(--acc);padding:10px 10px calc(10px + env(safe-area-inset-bottom));direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 #szp.open{display:block}
 #szp .szh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 #szp .szh b{flex:1;font-size:15px}
@@ -137,6 +138,11 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
   <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
   <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
+  <button data-s="grade" data-gr="pts" data-ic="bgp">نقاط التدريج</button>
+  <button data-s="grade" data-gr="rule" data-ic="brl">قاعدة المقاس</button>
+  <button data-s="grade" data-gr="sz" data-ic="bsz">المقاسات</button>
+  <button data-s="grade" data-gr="base" data-ic="bbs">المقاس الأساسي</button>
+  <button data-s="grade" data-gr="rm" data-ic="brm">حذف التدريج</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
 </div>
@@ -144,6 +150,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-sec="draw"><span>✏️</span>رسم</button>
   <button data-sec="edit"><span>✂️</span>تعديل</button>
   <button data-sec="piece"><span>🧵</span>قطعة</button>
+  <button data-sec="grade"><span>📏</span>تدريج</button>
 </div>
 <button id="full" aria-label="إخفاء وإظهار الأيقونات">⛶</button>
 <div id="toast"></div>
@@ -509,6 +516,11 @@ const ICON={
   bgr:ic(YP('M5 5H27V27H5Z')+K('M16 25V8M11 13L16 8L21 13')),
   bsym:ic(K('M16 3V29')+B('M5 8Q12 14 7 26')+R('M27 8Q20 14 25 26')),
   bcran:ic(YP('M5 8H27V26H5Z')+R('M16 8V19M13 15L16 19L19 15')),
+  bgp:ic(K('M6 26L26 6')+PT(6,26)+PT(16,16)+PT(26,6)),
+  brl:ic(K('M5 8H27M5 16H27M5 24H27')+R('M12 5V11M20 13V19M16 21V27')),
+  bsz:ic(R('M4 12H28V20H4Z')+K('M9 12V16M14 12V18M19 12V16M24 12V18')),
+  bbs:ic(K('M4 22H28')+PT(16,22)+R('M16 22V8M12 12L16 8L20 12')),
+  brm:ic(K('M6 26L26 6')+R('M20 20L28 28M28 20L20 28')),
   bclip:ic(K('M4 16H28')+R('M16 4V28')+PT(16,16)),
   bline:ic(K('M5 27L27 5')+PT(5,27)+PT(27,5)), boff:ic(K('M4 24L22 6')+B('M11 29L29 11')), bdel:ic(R('M7 7L25 25M25 7L7 25')), bcor:ic(YP('M4 4H19L28 13V28H4Z')+'<path class="k d" d="M4 10H22V28"/>'),
   bpt:ic(K('M5 27L27 5')+PT(16,16)), bnt:ic(YP('M4 6H28V26H4Z')+R('M16 26V17')), bpc:ic(YP('M5 5H18C18 13 22 16 28 16V27H5Z')), bme:ic(YP('M3 11H29V22H3Z')+K('M8 11V16M13 11V18M18 11V16M23 11V18')), bmv:ic(K('M16 3V29M3 16H29M16 3l-4 4M16 3l4 4M16 29l-4-4M16 29l4-4M3 16l4-4M3 16l4 4M29 16l-4-4M29 16l-4 4'))};
@@ -1217,6 +1229,17 @@ async function setBase(t1){try{await loadSizes()}catch(e){return toast('تعذر
 function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str.indexOf('RECTANGLEXS');if(s0<0)return out;const hdr=str.indexOf('MM\0',s0);if(hdr<0)return out;
   let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
 for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
+geb.style.display='none';szb.style.display='none';
+document.querySelectorAll('#bar [data-gr]').forEach(b=>b.onclick=async()=>{const a=b.dataset.gr;
+  if(a==='pts'){await geb.onclick();b.classList.toggle('on',GE);return}
+  if(a==='sz'){await szb.onclick();return}
+  if(a==='base'){if(!szp.classList.contains('open'))await szb.onclick();const q=$('szbs');if(q){q.scrollIntoView({block:'center'});q.focus()}return}
+  if(!GE){toast('فعّل نقاط التدريج أولاً');return}
+  if(!SEL.length){toast('اختر نقطة أولاً');return}
+  if(a==='rule')return openRule();
+  if(a==='rm'){const x=sbar.querySelector('[data-a=rm]');if(x)x.click()}});
+new ResizeObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp);
+new MutationObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp,{attributes:true,attributeFilter:['class']});
 </script>
 </body>
 </html>
