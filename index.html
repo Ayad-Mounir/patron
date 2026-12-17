@@ -182,7 +182,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
     <button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
   <div id="mkinfo"></div>
   <canvas id="mkc"></canvas>
-  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
+  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
   <div id="mkadd"></div>
 </div>
 
@@ -1321,7 +1321,7 @@ function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
-function mkWorld(it){const pc=mkPc(it);if(!pc)return null;const g=mkGeom(pc);if(!g)return null;const T=mkTf(it,g);
+function mkWorld(it){const pc=mkPc(it);if(!pc)return null;const g=mkGeomT(pc,it.t);if(!g)return null;const T=mkTf(it,g);
   const poly=g.poly.map(T),xs=poly.map(q=>q.x),ys=poly.map(q=>q.y);
   return{g,poly,segs:g.segs.map(s=>s.map(T)),grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
 function mkInside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
@@ -1346,7 +1346,7 @@ function mkDraw(){if(!MK.open)return;const D=mkData(),V=MK.view,c=mkg;c.setTrans
     c.fillStyle=bad?'rgba(220,38,38,.28)':sel?'rgba(124,58,237,.30)':'rgba(63,184,168,.28)';c.fill();c.strokeStyle=bad?'#dc2626':sel?'#7c3aed':'#0b4f47';c.lineWidth=sel?3:1.6;c.stroke();
     c.strokeStyle='#0b4f47';c.lineWidth=1;w.segs.forEach(s=>{c.beginPath();s.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.stroke()});
     c.strokeStyle='#e8590c';c.lineWidth=1.6;w.grains.forEach(([a,b])=>{c.beginPath();c.moveTo(mx(a.x),my(a.y));c.lineTo(mx(b.x),my(b.y));c.stroke()});
-    if(V.s>3){const cx=mx((w.bb.x0+w.bb.x1)/2),cy=my((w.bb.y0+w.bb.y1)/2);c.fillStyle='#123';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(w.g.name,cx,cy-9);
+    if(V.s>3){const cx=mx((w.bb.x0+w.bb.x1)/2),cy=my((w.bb.y0+w.bb.y1)/2);c.fillStyle='#123';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(mkLabel(D.items[i]),cx,cy-9);
       if(w.g.hasGrain){const it=D.items[i],ang=(((it.r+w.g.ga*180/Math.PI)%180)+180)%180;if(Math.min(ang,180-ang)>1){c.fillStyle='#e8590c';c.fillText('⚠ خط الاتجاه',cx,cy+6)}}}});
   c.textBaseline='alphabetic'}
 function mkFit(){mkSize();const D=mkData(),L=Math.max(MK.len||0,60)+10;MK.view.s=Math.min(MK.cw/(L+6),(MK.ch-20)/(D.fw+6));MK.view.ox=10;MK.view.oy=MK.ch-10-(MK.ch-20-D.fw*MK.view.s)/2}
@@ -1354,19 +1354,12 @@ function mkFit(){mkSize();const D=mkData(),L=Math.max(MK.len||0,60)+10;MK.view.s
 const mkSnap=()=>{MK.undo.push(JSON.stringify(mkData()));if(MK.undo.length>60)MK.undo.shift()};
 const mkChg=()=>{mkCalc();save();mkDraw();mkBtns()};
 function mkBtns(){const on=MK.sel>=0&&MK.sel<mkData().items.length;document.querySelectorAll('#mkbar [data-k]').forEach(b=>{if(['r180','r90','mir','dup','del'].includes(b.dataset.k))b.disabled=!on})}
-function mkAdd(list,pair){ // list: [{pc,qty}]
-  mkSnap();const D=mkData();mkCalc();let x0=MK.len>0?MK.len+1:0,cy=0,colW=0;const created=[];
-  list.forEach(({pc,qty})=>{const g=mkGeom(pc);if(!g)return;for(let k=0;k<qty;k++)created.push({pid:pc.id,x:0,y:0,r:g.hasGrain?-g.ga*180/Math.PI:0,m:pair&&k%2===1})});
-  created.forEach(it=>{D.items.push(it)});
-  created.sort((a,b)=>0);
-  created.forEach(it=>{const w=mkWorld(it),bw=w.bb.x1-w.bb.x0,bh=w.bb.y1-w.bb.y0;if(cy>0&&cy+bh>D.fw){x0+=colW+.5;cy=0;colW=0}
-    it.x+=x0-w.bb.x0;it.y+=cy-w.bb.y0;cy+=bh+.5;colW=Math.max(colW,bw)});
-  MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}
 function mkNorm(r){return((r%360)+360)%360}
 function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   if(k==='fit'){mkFit();mkDraw();return}
   if(k==='undo'){const s=MK.undo.pop();if(!s)return toast('لا شيء للتراجع');doc.mk=JSON.parse(s);MK.sel=-1;mkChg();return}
   if(k==='add')return mkShowAdd();
+  if(k==='auto'){mkSnap();return mkNest(D.items)}
   if(k==='plt')return mkPlt();
   if(!it)return toast('اختر قطعة أولاً');
   mkSnap();
@@ -1377,23 +1370,91 @@ function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   else if(k==='del'){D.items.splice(MK.sel,1);MK.sel=-1}
   mkChg()}
 // ---------- إضافة القطع ----------
-function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('لا توجد قطع');
-  box.innerHTML='<div class="gh"><b>إضافة قطع للماركر</b><button data-a="x" style="min-width:44px;min-height:40px">✕</button></div><div id="mkl">'
-   +ps.map((p,i)=>'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">0</b><button data-a="p" data-i="'+i+'">+</button></div>').join('')+'</div>'
-   +'<label class="mkp"><input type="checkbox" id="mkpair" checked> النسخة الثانية معكوسة (يمين/يسار)</label><div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="ok" class="pri">أضف للماركر</button></div>';
-  box.classList.add('open');box._q=ps.map(()=>0)}
-$('mkadd').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=$('mkadd'),a=b.dataset.a,i=+b.dataset.i,q=box._q;
+// ---------- هندسة حسب المقاس ----------
+function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
+  const G=gradeFor(pc);if(!G)return base;const bt=pc.bt==null?G.base:pc.bt;if(Math.abs(t-bt)<1e-9)return base;
+  const key=pc.id+'|'+t,c=MK.gc.get(key);if(c)return c.g;
+  const o=outlineOf(pc);if(!o)return base;const{byP,byV}=G;
+  const gp=l=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);
+    return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
+  const sides=o.sides.map(s=>{const c=gp(s.l);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists=sides.map(s=>s.l.sd||0),
+    cuts=dists.some(d=>d>0)?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)),
+    segs=cuts.concat(pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp)),all=segs.flat().concat(poly),
+    x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
+  const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
+  let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
+  const g={name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
+const mkSzName=t=>{const z=SIZES.find(z=>Math.abs(z.t-t)<1e-9);return z?z.n:''};
+const mkLabel=it=>{const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
+// ---------- توليد القطع من المواصفات ----------
+const mkSpec=()=>{const D=mkData();if(!D.spec)D.spec={sz:{},pc:{},r180:true};if(!Object.keys(D.spec.sz).length){const z=SIZES.find(z=>Math.abs(z.t-BT())<1e-9);if(z)D.spec.sz[z.t]=1}return D.spec};
+function mkGen(){const S=mkSpec(),out=[];
+  for(const z of SIZES){const n=S.sz[z.t]||0;for(let s=0;s<n;s++)for(const pc of PC()){const e=S.pc[pc.id];if(!e||!e.q)continue;const g=mkGeomT(pc,z.t);if(!g)continue;
+    for(let k=0;k<e.q;k++){const m=!!(e.pair&&k%2===1);out.push({pid:pc.id,t:z.t,x:0,y:0,m,r:g.hasGrain?(m?g.ga:-g.ga)*180/Math.PI:0})}}}
+  return out}
+function mkShelf(created){const D=mkData();mkCalc();let x0=MK.len>0?MK.len+1:0,cy=0,colW=0;created.forEach(it=>D.items.push(it));
+  created.forEach(it=>{const w=mkWorld(it),bw=w.bb.x1-w.bb.x0,bh=w.bb.y1-w.bb.y0;if(cy>0&&cy+bh>D.fw){x0+=colW+.5;cy=0;colW=0}it.x+=x0-w.bb.x0;it.y+=cy-w.bb.y0;cy+=bh+.5;colW=Math.max(colW,bw)})}
+// ---------- الترتيب التلقائي (شبكة 0.5 سم، أسفل-يسار، مع احترام خط الاتجاه) ----------
+const NR=.5;
+function mkMask(poly){const xs=poly.map(q=>q.x),ys=poly.map(q=>q.y),x0=Math.min(...xs),y0=Math.min(...ys),h=Math.ceil((Math.max(...ys)-y0)/NR)+1,w=Math.ceil((Math.max(...xs)-x0)/NR)+1,rows=[];
+  for(let k=0;k<h;k++){const iv=[];for(const s of[0,.5,1]){const y=y0+(k+s)*NR+1e-7,X=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];if((a.y<=y)!==(b.y<=y))X.push(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))}
+      X.sort((p,q)=>p-q);for(let j=0;j+1<X.length;j+=2)iv.push([Math.max(0,Math.floor((X[j]-x0)/NR)),Math.min(w-1,Math.floor((X[j+1]-x0)/NR))])}
+    iv.sort((p,q)=>p[0]-q[0]);const m=[];for(const v of iv){const l=m[m.length-1];if(l&&v[0]<=l[1]+1)l[1]=Math.max(l[1],v[1]);else m.push(v.slice())}rows.push(m)}
+  const order=[],seen=new Set(),add=k=>{k=Math.max(0,Math.min(h-1,k));if(!seen.has(k)){seen.add(k);order.push(k)}};add(h>>1);add(0);add(h-1);add(h>>2);add(h*3>>2);for(let k=0;k<h;k++)add(k);
+  return{x0,y0,w,h,rows,order}}
+function mkNestRun(seq,COLS,ROWS,gap){const occ=Array.from({length:ROWS},()=>new Uint8Array(COLS)),pre=Array.from({length:ROWS},()=>new Uint16Array(COLS+1));let fr=0,right=0;const res=[];
+  for(const e of seq){let best=null;
+    for(const v of e.vs){const mk=v.mask;if(mk.h>ROWS)continue;
+      let found=null;for(let cx=0;cx<=fr&&!found;cx++){if(cx+mk.w>COLS)break;for(let cy=0;cy+mk.h<=ROWS;cy++){let ok=true;const o=mk.order;
+        for(let q=0;q<o.length&&ok;q++){const k=o[q],P=pre[cy+k],rr=mk.rows[k];for(let j=0;j<rr.length;j++)if(P[cx+rr[j][1]+1]-P[cx+rr[j][0]]>0){ok=false;break}}
+        if(ok){found={cx,cy};break}}}
+      if(found){const sc=found.cx+mk.w;if(!best||sc<best.sc||(sc===best.sc&&found.cy<best.cy))best={v,cx:found.cx,cy:found.cy,sc}}}
+    if(!best)return null;
+    const{v,cx,cy}=best,mk=v.mask,touched=new Set();
+    for(let k=0;k<mk.h;k++)for(let d=-gap;d<=gap;d++){const row=cy+k+d;if(row<0||row>=ROWS)continue;touched.add(row);for(const[a,b]of mk.rows[k])occ[row].fill(1,Math.max(0,cx+a-gap),Math.min(COLS,cx+b+gap+1))}
+    touched.forEach(row=>{const P=pre[row],O=occ[row];for(let c=0;c<COLS;c++)P[c+1]=P[c]+O[c]});
+    fr=Math.max(fr,cx+mk.w+gap+1);right=Math.max(right,cx+mk.w);res.push({e,v,cx,cy})}
+  return{res,len:right*NR}}
+async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return toast('لا توجد قطع للترتيب');
+  const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
+  $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
+  const seq=[];let tot=0;
+  for(const it of items){const pc=mkPc(it);if(!pc)continue;const g=mkGeomT(pc,it.t);if(!g)continue;tot+=g.area;
+    const rs=g.hasGrain?(S.r180===false?[it.r]:[it.r,it.r+180]):[it.r,it.r+90,it.r+180,it.r+270],vs=rs.map(r=>{const t2=Object.assign({},it,{x:0,y:0,r:mkNorm(r)}),w=mkWorld(t2);return{r:mkNorm(r),mask:mkMask(w.poly)}});
+    seq.push({it,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
+  const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
+  let best=null;
+  for(let o=0;o<orders.length;o++){$('mkinfo').textContent='جاري الترتيب… ('+(o+1)+'/'+orders.length+')';await new Promise(r=>setTimeout(r,20));
+    const r=mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap);if(r&&(!best||r.len<best.len))best=r}
+  if(!best){mkCalc();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
+  best.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});
+  mkChg();mkFit();mkDraw();toast('تم الترتيب — الطول '+f(MK.len)+' سم، الاستغلال '+f(MK.use)+'%')}
+// ---------- نافذة المواصفات ----------
+function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('لا توجد قطع');const S=mkSpec(),D=mkData();
+  box.innerHTML='<div class="gh"><b>🧩 مواصفات الماركر</b><button data-a="x" style="min-width:44px;min-height:40px">✕</button></div>'
+   +'<div class="gl">المقاسات (عدد الطبقات/الأطقم لكل مقاس)</div>'+SIZES.map((z,i)=>'<div class="mkr"><i style="width:12px;height:12px;border-radius:50%;background:'+z.c+';border:1px solid #0005"></i><span>'+szEsc(z.n)+(Math.abs(z.t-BT())<1e-9?' (أساسي)':'')+'</span><button data-a="sm" data-i="'+i+'">−</button><b id="sq'+i+'">'+(S.sz[z.t]||0)+'</b><button data-a="sp" data-i="'+i+'">+</button></div>').join('')
+   +'<div class="gl" style="margin-top:8px">القطع (عدد النسخ في الطقم الواحد)</div>'
+   +ps.map((p,i)=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});return'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="pr" data-i="'+i+'" id="pr'+i+'" style="font-size:13px;min-width:70px;'+(e.pair?'background:#7c3aed;color:#fff':'')+'">↔ زوج</button><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">'+e.q+'</b><button data-a="p" data-i="'+i+'">+</button></div>'}).join('')
+   +'<label class="mkp"><input type="checkbox" id="mkr180"'+(S.r180!==false?' checked':'')+'> السماح بتدوير 180° (القماش بلا اتجاه واحد)</label>'
+   +'<label class="mkp">المسافة بين القطع <input id="mkgap" type="number" step="0.1" value="'+(D.gap==null?.5:D.gap)+'" style="width:64px;min-height:36px;font-size:16px;text-align:center"> سم</label>'
+   +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="ok">إضافة بدون ترتيب</button></div>';
+  box.classList.add('open')}
+$('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=$('mkadd'),a=b.dataset.a,i=+b.dataset.i,S=mkSpec(),ps=PC(),D=mkData();
   if(a==='x')return box.classList.remove('open');
-  if(a==='p'||a==='m'){q[i]=Math.max(0,q[i]+(a==='p'?1:-1));$('mq'+i).textContent=q[i];return}
-  if(a==='all'){q.forEach((_,k)=>{q[k]=1;$('mq'+k).textContent=1});return}
-  if(a==='ok'){const ps=PC(),list=ps.map((pc,k)=>({pc,qty:q[k]})).filter(x=>x.qty>0);if(!list.length)return toast('اختر الكمية');box.classList.remove('open');mkAdd(list,$('mkpair').checked)}};
+  if(a==='sp'||a==='sm'){const z=SIZES[i],n=Math.max(0,Math.min(20,(S.sz[z.t]||0)+(a==='sp'?1:-1)));S.sz[z.t]=n;$('sq'+i).textContent=n;return}
+  if(a==='p'||a==='m'){const e2=S.pc[ps[i].id];e2.q=Math.max(0,Math.min(20,e2.q+(a==='p'?1:-1)));$('mq'+i).textContent=e2.q;return}
+  if(a==='pr'){const e2=S.pc[ps[i].id];e2.pair=!e2.pair;b.style.background=e2.pair?'#7c3aed':'';b.style.color=e2.pair?'#fff':'';if(e2.pair&&e2.q<2){e2.q=2;$('mq'+i).textContent=2}return}
+  if(a==='all'){ps.forEach((p,k)=>{S.pc[p.id].q=1;$('mq'+k).textContent=1});return}
+  S.r180=$('mkr180').checked;const gv=parseFloat($('mkgap').value);D.gap=gv>=0?gv:.5;
+  if(a==='ok'||a==='auto'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
+    if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}}};
 // ---------- PLT (HPGL، 40 وحدة = 1 مم) ----------
 function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('الماركر فارغ');if(MK.bad.size&&!confirm('⚠ هناك قطع متداخلة أو خارج القماش. تصدير على كل حال؟'))return;
   const U=v=>Math.round(v*400),o=['IN','SP1','LT'];
   const line=(a,pp)=>{if(pp.length<2)return;o.push('PU'+U(pp[0].x)+','+U(pp[0].y));o.push('PD'+pp.slice(1).map(q=>U(q.x)+','+U(q.y)).join(','))};
   MK.W.forEach((w,i)=>{if(!w)return;line(0,w.poly.concat([w.poly[0]]));w.segs.forEach(s=>line(0,s));
     w.grains.forEach(([a,b])=>{line(0,[a,b]);const an=Math.atan2(b.y-a.y,b.x-a.x),k=.8,ar=(p,t)=>line(0,[{x:p.x-k*Math.cos(t-.4),y:p.y-k*Math.sin(t-.4)},p,{x:p.x-k*Math.cos(t+.4),y:p.y-k*Math.sin(t+.4)}]);ar(b,an);ar(a,an+Math.PI)});
-    const nm=String(w.g.name).replace(/[^\x20-\x7e]/g,'').replace(/[;\x03]/g,'').trim();if(nm){o.push('SI0.4,0.5','DI1,0','PU'+U((w.bb.x0+w.bb.x1)/2-nm.length*.2)+','+U((w.bb.y0+w.bb.y1)/2),'LB'+nm+'\x03')}});
+    const nm=String(mkLabel(D.items[i])).replace(/[^\x20-\x7e]/g,'').replace(/[;\x03]/g,'').trim();if(nm){o.push('SI0.4,0.5','DI1,0','PU'+U((w.bb.x0+w.bb.x1)/2-nm.length*.2)+','+U((w.bb.y0+w.bb.y1)/2),'LB'+nm+'\x03')}});
   o.push('PU0,0','SP0');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join(';')+';\n'],{type:'application/octet-stream'}));
   const nm=String($('mname').textContent||'marker').replace(/[^\w-]+/g,'_')||'marker';a.download=nm+'_marker.plt';a.click();toast('تم تصدير PLT — عرض '+D.fw+' سم، طول '+f(MK.len)+' سم')}
 // ---------- لمس: سحب القطع / تحريك / تكبير ----------
@@ -1419,7 +1480,7 @@ const mkUp=e=>{mkP.delete(e.pointerId);if(mkP.size<2)mkPinch=null;if(!mkDrag||mk
 mkCan.addEventListener('pointerup',mkUp);mkCan.addEventListener('pointercancel',mkUp);
 mkCan.addEventListener('wheel',e=>{e.preventDefault();const{X,Y}=mkWpos(e),k=Math.max(.3,Math.min(60,MK.view.s*(e.deltaY<0?1.15:.87))),w=mkWorldPt(X,Y);MK.view.s=k;MK.view.ox=X-w.x*k;MK.view.oy=Y+w.y*k;mkDraw()},{passive:false});
 // ---------- فتح/إغلاق ----------
-function mkOpen(){const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();if(!D.items.length)mkShowAdd()}
+async function mkOpen(){try{await loadSizes()}catch(e){}const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();markMK();if(!D.items.length)mkShowAdd()}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
 function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
 document.querySelector('#tabs [data-sec=marker]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');if(GON)gStop();MK.open?mkClose():mkOpen();markMK()},true);
