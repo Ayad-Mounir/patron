@@ -101,6 +101,26 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 #gp .ga{display:flex;gap:6px;margin-top:8px}#gp .ga button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-size:14px}
 #gp .ga .pri{background:#7c3aed;border-color:#7c3aed;color:#fff}#gp .ga .dng{color:#dc2626;border-color:#dc2626}
 @media (orientation:landscape) and (max-height:560px){#gp{bottom:0;right:62px;left:52px}}
+#mk{display:none;position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);flex-direction:column;direction:rtl}
+#mk.open{display:flex}
+#mkh{display:flex;align-items:center;gap:6px;padding:6px 8px;background:var(--bar);border-bottom:2px solid #7c3aed;flex-wrap:wrap}
+#mkw{display:flex;gap:4px}#mkh b{font-size:15px}#mkh label{font-size:12px;display:flex;align-items:center;gap:4px}
+#mkh input{width:64px;min-height:38px;font-size:16px;text-align:center;border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink)}
+#mkh button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;min-width:40px;padding:0 8px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--ink);font-size:13px}
+#mkh .pri{background:#7c3aed;border-color:#7c3aed;color:#fff;margin-inline-start:auto}
+#mkinfo{padding:4px 10px;font-size:12px;background:var(--bar);color:var(--mute)}
+#mk canvas{position:relative;flex:1;min-height:0;width:100%;touch-action:none}
+#mkbar{display:flex;gap:4px;padding:6px;background:var(--bar);border-top:2px solid #7c3aed;padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+#mkbar button{flex:1;min-height:48px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--ink);font-size:12px;padding:0 2px}
+#mkbar button:disabled{opacity:.35}
+#mkadd{display:none;position:absolute;left:0;right:0;bottom:0;max-height:70%;overflow:auto;background:var(--bar);border-top:3px solid #7c3aed;padding:10px;z-index:5;box-shadow:0 -4px 16px rgba(0,0,0,.3)}
+#mkadd.open{display:block}
+.mkr{display:flex;align-items:center;gap:8px;padding:3px 0;border-bottom:1px solid var(--edge)}.mkr span{flex:1;font-size:14px}.mkr b{min-width:24px;text-align:center}
+.mkr button{min-width:44px;min-height:40px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--ink);font-size:18px}
+.mkp{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}
+#mkadd .ga{display:flex;gap:6px}#mkadd .ga button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink)}#mkadd .ga .pri{background:#7c3aed;border-color:#7c3aed;color:#fff}
+#mkadd .gh{display:flex;align-items:center}#mkadd .gh b{flex:1}
+#tabs [data-sec=marker]{--tc:#0891b2}
 #szp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:70;max-height:min(50vh,340px);overflow:auto;background:var(--bar);color:var(--ink);border-top:2px solid var(--acc);padding:10px 10px calc(10px + env(safe-area-inset-bottom));direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 #szp.open{display:block}
 #szp .szh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -155,11 +175,23 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
 </div>
 <div id="gp"></div>
+<div id="mk">
+  <div id="mkh"><button id="mkx" aria-label="إغلاق">✕</button><b>🧩 ماركر</b>
+    <label>عرض القماش <input id="mkfw" type="number" inputmode="decimal" step="any" value="150"> سم</label>
+    <span id="mkw"><button data-w="140">140</button><button data-w="150">150</button><button data-w="160">160</button></span>
+    <button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
+  <div id="mkinfo"></div>
+  <canvas id="mkc"></canvas>
+  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
+  <div id="mkadd"></div>
+</div>
+
 <div id="tabs">
   <button data-sec="draw"><span>✏️</span>رسم</button>
   <button data-sec="edit"><span>✂️</span>تعديل</button>
   <button data-sec="piece"><span>🧵</span>قطعة</button>
   <button data-sec="grade"><span>📏</span>تدريج</button>
+  <button data-sec="marker"><span>🧩</span>ماركر</button>
 </div>
 <button id="full" aria-label="إخفاء وإظهار الأيقونات">⛶</button>
 <div id="toast"></div>
@@ -1265,6 +1297,137 @@ function gStop(){GON=false;gp.classList.remove('open');if(GE)geb.onclick();SEL=[
 function markGT(){const t=document.querySelector('#tabs [data-sec=grade]');t.classList.toggle('open',GON);t.classList.remove('act')}
 document.querySelector('#tabs [data-sec=grade]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');GON?gStop():gStart()},true);
 geb.style.display='none';szb.style.display='none';
+// ================= ماركر يدوي + تصدير PLT (HPGL) =================
+const MK={open:false,sel:-1,undo:[],view:{s:6,ox:20,oy:300},bad:new Set(),gc:new Map()};
+const mkData=()=>doc.mk=doc.mk||{fw:150,items:[]};
+const mkCan=$('mkc'),mkg=mkCan.getContext('2d');
+function mkCut(pc){ // خطوط القص: إن وُجدت خياطة نأخذ حدود القص وإلا الخط نفسه
+  const ls=pc.ls.map(LN).filter(Boolean),cut=ls.filter(l=>l.s),ofs=new Set(cut.map(l=>l.of)),
+    main=ls.filter(l=>!l.g&&!l.i&&(cut.length?l.s:true)),other=ls.filter(l=>!l.g&&(l.i||(cut.length&&!l.s&&!ofs.has(l.id)&&false)));
+  return{main,other,grains:ls.filter(l=>l.g)}}
+function mkChain(ls){if(ls.length<2)return null;const rest=new Set(ls),first=ls[0];rest.delete(first);let poly=pts(first).slice(),at=first.b;
+  while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)return null;rest.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();poly=poly.concat(c.slice(1));at=rev?nx.a:nx.b}
+  return poly}
+function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x),h=[];
+  for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
+  for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
+function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
+  const{main,other,grains}=mkCut(pc);let poly=mkChain(main);const segs=main.map(l=>pts(l)).concat(other.map(l=>pts(l)));
+  if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
+  const all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
+  const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
+  let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
+  const g={name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
+function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
+  return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
+const mkPc=it=>PC().find(p=>p.id===it.pid);
+function mkWorld(it){const pc=mkPc(it);if(!pc)return null;const g=mkGeom(pc);if(!g)return null;const T=mkTf(it,g);
+  const poly=g.poly.map(T),xs=poly.map(q=>q.x),ys=poly.map(q=>q.y);
+  return{g,poly,segs:g.segs.map(s=>s.map(T)),grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
+function mkInside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+function mkSegX(p,q,r,s){const ax=q.x-p.x,ay=q.y-p.y,bx=s.x-r.x,by=s.y-r.y,d=ax*by-ay*bx;if(Math.abs(d)<1e-12)return false;const t=((r.x-p.x)*by-(r.y-p.y)*bx)/d,u=((r.x-p.x)*ay-(r.y-p.y)*ax)/d,e=1e-6;return t>e&&t<1-e&&u>e&&u<1-e}
+function mkOver(A,B){if(A.bb.x1<=B.bb.x0||B.bb.x1<=A.bb.x0||A.bb.y1<=B.bb.y0||B.bb.y1<=A.bb.y0)return false;
+  const a=A.poly,b=B.poly;for(let i=0;i<a.length;i++){const p=a[i],q=a[(i+1)%a.length];for(let j=0;j<b.length;j++)if(mkSegX(p,q,b[j],b[(j+1)%b.length]))return true}
+  return a.some(p=>mkInside(p,b)&&!b.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<1e-4))||b.some(p=>mkInside(p,a)&&!a.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<1e-4))}
+function mkCalc(){const D=mkData(),Wd=D.items.map(mkWorld);MK.W=Wd;MK.bad=new Set();let len=0,area=0;
+  Wd.forEach((a,i)=>{if(!a)return;len=Math.max(len,a.bb.x1);area+=a.g.area;if(a.bb.y0<-1e-6||a.bb.y1>D.fw+1e-6||a.bb.x0<-1e-6)MK.bad.add(i);
+    for(let j=i+1;j<Wd.length;j++)if(Wd[j]&&mkOver(a,Wd[j])){MK.bad.add(i);MK.bad.add(j)}});
+  MK.len=len;MK.use=len>0?area/(D.fw*len)*100:0;
+  $('mkinfo').textContent='الطول '+f(len)+' سم · الاستغلال '+f(MK.use)+'% · '+D.items.length+' قطعة'+(MK.bad.size?' · ⚠ '+MK.bad.size:'')}
+// ---------- رسم ----------
+function mkSize(){const r=mkCan.getBoundingClientRect(),d=devicePixelRatio||1;mkCan.width=r.width*d;mkCan.height=r.height*d;MK.cw=r.width;MK.ch=r.height;MK.d=d}
+const mx=x=>MK.view.ox+x*MK.view.s,my=y=>MK.view.oy-y*MK.view.s;
+function mkDraw(){if(!MK.open)return;const D=mkData(),V=MK.view,c=mkg;c.setTransform(MK.d,0,0,MK.d,0,0);c.clearRect(0,0,MK.cw,MK.ch);c.fillStyle='#e9eef0';c.fillRect(0,0,MK.cw,MK.ch);
+  const L=Math.max(MK.len||0,50);c.fillStyle='#fff';c.fillRect(mx(0),my(D.fw),(L+30)*V.s,D.fw*V.s);c.strokeStyle='#7c3aed';c.lineWidth=2;c.strokeRect(mx(0),my(D.fw),(L+30)*V.s,D.fw*V.s);
+  // مسطرة كل 10 سم
+  c.strokeStyle='#0001';c.lineWidth=1;c.fillStyle='#667';c.font='10px system-ui';c.textAlign='left';for(let x=0;x<=L+30;x+=10){c.beginPath();c.moveTo(mx(x),my(0));c.lineTo(mx(x),my(D.fw));c.stroke();if(V.s>2.5&&x%50===0)c.fillText(x,mx(x)+2,my(0)-3)}
+  if(MK.len>0){c.strokeStyle='#dc2626';c.setLineDash([6,4]);c.lineWidth=2;c.beginPath();c.moveTo(mx(MK.len),my(0)+8);c.lineTo(mx(MK.len),my(D.fw)-8);c.stroke();c.setLineDash([])}
+  (MK.W||[]).forEach((w,i)=>{if(!w)return;const bad=MK.bad.has(i),sel=i===MK.sel;c.beginPath();w.poly.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.closePath();
+    c.fillStyle=bad?'rgba(220,38,38,.28)':sel?'rgba(124,58,237,.30)':'rgba(63,184,168,.28)';c.fill();c.strokeStyle=bad?'#dc2626':sel?'#7c3aed':'#0b4f47';c.lineWidth=sel?3:1.6;c.stroke();
+    c.strokeStyle='#0b4f47';c.lineWidth=1;w.segs.forEach(s=>{c.beginPath();s.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.stroke()});
+    c.strokeStyle='#e8590c';c.lineWidth=1.6;w.grains.forEach(([a,b])=>{c.beginPath();c.moveTo(mx(a.x),my(a.y));c.lineTo(mx(b.x),my(b.y));c.stroke()});
+    if(V.s>3){const cx=mx((w.bb.x0+w.bb.x1)/2),cy=my((w.bb.y0+w.bb.y1)/2);c.fillStyle='#123';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(w.g.name,cx,cy-9);
+      if(w.g.hasGrain){const it=D.items[i],ang=(((it.r+w.g.ga*180/Math.PI)%180)+180)%180;if(Math.min(ang,180-ang)>1){c.fillStyle='#e8590c';c.fillText('⚠ خط الاتجاه',cx,cy+6)}}}});
+  c.textBaseline='alphabetic'}
+function mkFit(){mkSize();const D=mkData(),L=Math.max(MK.len||0,60)+10;MK.view.s=Math.min(MK.cw/(L+6),(MK.ch-20)/(D.fw+6));MK.view.ox=10;MK.view.oy=MK.ch-10-(MK.ch-20-D.fw*MK.view.s)/2}
+// ---------- تغييرات ----------
+const mkSnap=()=>{MK.undo.push(JSON.stringify(mkData()));if(MK.undo.length>60)MK.undo.shift()};
+const mkChg=()=>{mkCalc();save();mkDraw();mkBtns()};
+function mkBtns(){const on=MK.sel>=0&&MK.sel<mkData().items.length;document.querySelectorAll('#mkbar [data-k]').forEach(b=>{if(['r180','r90','mir','dup','del'].includes(b.dataset.k))b.disabled=!on})}
+function mkAdd(list,pair){ // list: [{pc,qty}]
+  mkSnap();const D=mkData();mkCalc();let x0=MK.len>0?MK.len+1:0,cy=0,colW=0;const created=[];
+  list.forEach(({pc,qty})=>{const g=mkGeom(pc);if(!g)return;for(let k=0;k<qty;k++)created.push({pid:pc.id,x:0,y:0,r:g.hasGrain?-g.ga*180/Math.PI:0,m:pair&&k%2===1})});
+  created.forEach(it=>{D.items.push(it)});
+  created.sort((a,b)=>0);
+  created.forEach(it=>{const w=mkWorld(it),bw=w.bb.x1-w.bb.x0,bh=w.bb.y1-w.bb.y0;if(cy>0&&cy+bh>D.fw){x0+=colW+.5;cy=0;colW=0}
+    it.x+=x0-w.bb.x0;it.y+=cy-w.bb.y0;cy+=bh+.5;colW=Math.max(colW,bw)});
+  MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}
+function mkNorm(r){return((r%360)+360)%360}
+function mkAct(k){const D=mkData(),it=D.items[MK.sel];
+  if(k==='fit'){mkFit();mkDraw();return}
+  if(k==='undo'){const s=MK.undo.pop();if(!s)return toast('لا شيء للتراجع');doc.mk=JSON.parse(s);MK.sel=-1;mkChg();return}
+  if(k==='add')return mkShowAdd();
+  if(k==='plt')return mkPlt();
+  if(!it)return toast('اختر قطعة أولاً');
+  mkSnap();
+  if(k==='r180')it.r=mkNorm(it.r+180);
+  else if(k==='r90')it.r=mkNorm(it.r+90);
+  else if(k==='mir'){const w=mkWorld(it),cy=(w.bb.y0+w.bb.y1)/2;it.m=!it.m;it.r=mkNorm(-it.r)}
+  else if(k==='dup'){const n=JSON.parse(JSON.stringify(it)),w=mkWorld(it);n.x+=(w.bb.x1-w.bb.x0)+.5;D.items.push(n);MK.sel=D.items.length-1}
+  else if(k==='del'){D.items.splice(MK.sel,1);MK.sel=-1}
+  mkChg()}
+// ---------- إضافة القطع ----------
+function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('لا توجد قطع');
+  box.innerHTML='<div class="gh"><b>إضافة قطع للماركر</b><button data-a="x" style="min-width:44px;min-height:40px">✕</button></div><div id="mkl">'
+   +ps.map((p,i)=>'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">0</b><button data-a="p" data-i="'+i+'">+</button></div>').join('')+'</div>'
+   +'<label class="mkp"><input type="checkbox" id="mkpair" checked> النسخة الثانية معكوسة (يمين/يسار)</label><div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="ok" class="pri">أضف للماركر</button></div>';
+  box.classList.add('open');box._q=ps.map(()=>0)}
+$('mkadd').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=$('mkadd'),a=b.dataset.a,i=+b.dataset.i,q=box._q;
+  if(a==='x')return box.classList.remove('open');
+  if(a==='p'||a==='m'){q[i]=Math.max(0,q[i]+(a==='p'?1:-1));$('mq'+i).textContent=q[i];return}
+  if(a==='all'){q.forEach((_,k)=>{q[k]=1;$('mq'+k).textContent=1});return}
+  if(a==='ok'){const ps=PC(),list=ps.map((pc,k)=>({pc,qty:q[k]})).filter(x=>x.qty>0);if(!list.length)return toast('اختر الكمية');box.classList.remove('open');mkAdd(list,$('mkpair').checked)}};
+// ---------- PLT (HPGL، 40 وحدة = 1 مم) ----------
+function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('الماركر فارغ');if(MK.bad.size&&!confirm('⚠ هناك قطع متداخلة أو خارج القماش. تصدير على كل حال؟'))return;
+  const U=v=>Math.round(v*400),o=['IN','SP1','LT'];
+  const line=(a,pp)=>{if(pp.length<2)return;o.push('PU'+U(pp[0].x)+','+U(pp[0].y));o.push('PD'+pp.slice(1).map(q=>U(q.x)+','+U(q.y)).join(','))};
+  MK.W.forEach((w,i)=>{if(!w)return;line(0,w.poly.concat([w.poly[0]]));w.segs.forEach(s=>line(0,s));
+    w.grains.forEach(([a,b])=>{line(0,[a,b]);const an=Math.atan2(b.y-a.y,b.x-a.x),k=.8,ar=(p,t)=>line(0,[{x:p.x-k*Math.cos(t-.4),y:p.y-k*Math.sin(t-.4)},p,{x:p.x-k*Math.cos(t+.4),y:p.y-k*Math.sin(t+.4)}]);ar(b,an);ar(a,an+Math.PI)});
+    const nm=String(w.g.name).replace(/[^\x20-\x7e]/g,'').replace(/[;\x03]/g,'').trim();if(nm){o.push('SI0.4,0.5','DI1,0','PU'+U((w.bb.x0+w.bb.x1)/2-nm.length*.2)+','+U((w.bb.y0+w.bb.y1)/2),'LB'+nm+'\x03')}});
+  o.push('PU0,0','SP0');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join(';')+';\n'],{type:'application/octet-stream'}));
+  const nm=String($('mname').textContent||'marker').replace(/[^\w-]+/g,'_')||'marker';a.download=nm+'_marker.plt';a.click();toast('تم تصدير PLT — عرض '+D.fw+' سم، طول '+f(MK.len)+' سم')}
+// ---------- لمس: سحب القطع / تحريك / تكبير ----------
+const mkP=new Map();let mkDrag=null,mkPinch=null;
+const mkWpos=e=>{const r=mkCan.getBoundingClientRect();return{X:e.clientX-r.left,Y:e.clientY-r.top}};
+const mkWorldPt=(X,Y)=>({x:(X-MK.view.ox)/MK.view.s,y:(MK.view.oy-Y)/MK.view.s});
+function mkHit(p){const W=MK.W||[];for(let i=W.length-1;i>=0;i--)if(W[i]&&mkInside(p,W[i].poly))return i;return -1}
+mkCan.addEventListener('pointerdown',e=>{mkCan.setPointerCapture(e.pointerId);const{X,Y}=mkWpos(e);mkP.set(e.pointerId,{X,Y});
+  if(mkP.size===2){const [a,b]=[...mkP.values()];mkPinch={d:Math.hypot(a.X-b.X,a.Y-b.Y),s:MK.view.s,ox:MK.view.ox,oy:MK.view.oy,cx:(a.X+b.X)/2,cy:(a.Y+b.Y)/2};if(mkDrag&&mkDrag.snapped)doc.mk=JSON.parse(mkDrag.s0);mkDrag=null;return}
+  const w=mkWorldPt(X,Y),h=mkHit(w);
+  if(h>=0){MK.sel=h;const it=mkData().items[h];mkDrag={kind:'it',i:h,x0:it.x,y0:it.y,w0:w,s0:JSON.stringify(mkData()),moved:false};mkBtns();mkDraw()}
+  else mkDrag={kind:'pan',X,Y,ox:MK.view.ox,oy:MK.view.oy,moved:false}});
+mkCan.addEventListener('pointermove',e=>{if(!mkP.has(e.pointerId))return;const{X,Y}=mkWpos(e);mkP.set(e.pointerId,{X,Y});
+  if(mkPinch&&mkP.size>=2){const [a,b]=[...mkP.values()],d=Math.hypot(a.X-b.X,a.Y-b.Y),k=Math.max(.3,Math.min(60,mkPinch.s*d/mkPinch.d)),cx=(a.X+b.X)/2,cy=(a.Y+b.Y)/2,wx=(mkPinch.cx-mkPinch.ox)/mkPinch.s,wy=(mkPinch.oy-mkPinch.cy)/mkPinch.s;
+    MK.view.s=k;MK.view.ox=cx-wx*k;MK.view.oy=cy+wy*k;mkDraw();return}
+  if(!mkDrag)return;
+  if(mkDrag.kind==='pan'){if(Math.hypot(X-mkDrag.X,Y-mkDrag.Y)>4)mkDrag.moved=true;MK.view.ox=mkDrag.ox+X-mkDrag.X;MK.view.oy=mkDrag.oy+Y-mkDrag.Y;mkDraw();return}
+  const w=mkWorldPt(X,Y),it=mkData().items[mkDrag.i];if(!it)return;if(Math.hypot((w.x-mkDrag.w0.x)*MK.view.s,(w.y-mkDrag.w0.y)*MK.view.s)>4)mkDrag.moved=true;if(!mkDrag.moved)return;
+  it.x=Math.round((mkDrag.x0+w.x-mkDrag.w0.x)*20)/20;it.y=Math.round((mkDrag.y0+w.y-mkDrag.w0.y)*20)/20;mkCalc();mkDraw()});
+const mkUp=e=>{mkP.delete(e.pointerId);if(mkP.size<2)mkPinch=null;if(!mkDrag||mkP.size)return;const d=mkDrag;mkDrag=null;
+  if(d.kind==='pan'){if(!d.moved){MK.sel=-1;mkBtns();mkDraw()}return}
+  if(d.moved){MK.undo.push(d.s0);if(MK.undo.length>60)MK.undo.shift();save()}mkCalc();mkDraw()};
+mkCan.addEventListener('pointerup',mkUp);mkCan.addEventListener('pointercancel',mkUp);
+mkCan.addEventListener('wheel',e=>{e.preventDefault();const{X,Y}=mkWpos(e),k=Math.max(.3,Math.min(60,MK.view.s*(e.deltaY<0?1.15:.87))),w=mkWorldPt(X,Y);MK.view.s=k;MK.view.ox=X-w.x*k;MK.view.oy=Y+w.y*k;mkDraw()},{passive:false});
+// ---------- فتح/إغلاق ----------
+function mkOpen(){const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();if(!D.items.length)mkShowAdd()}
+function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
+function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
+document.querySelector('#tabs [data-sec=marker]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');if(GON)gStop();MK.open?mkClose():mkOpen();markMK()},true);
+$('mkx').onclick=mkClose;
+$('mkfw').onchange=()=>{const v=parseFloat($('mkfw').value);if(!(v>5))return toast('عرض غير صالح');mkSnap();mkData().fw=v;mkChg();mkFit();mkDraw()};
+document.querySelectorAll('#mkw [data-w]').forEach(b=>b.onclick=()=>{$('mkfw').value=b.dataset.w;$('mkfw').onchange()});
+$('mkbar').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!b.disabled)mkAct(b.dataset.k)};
+addEventListener('resize',()=>{if(MK.open){mkSize();mkFit();mkDraw()}});
 new ResizeObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp);
 new MutationObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp,{attributes:true,attributeFilter:['class']});
 </script>
