@@ -179,7 +179,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <div id="mkh"><button id="mkx" aria-label="إغلاق">✕</button><b>🧩 ماركر</b>
     <label>عرض القماش <input id="mkfw" type="number" inputmode="decimal" step="any" value="150"> سم</label>
     <span id="mkw"><button data-w="140">140</button><button data-w="150">150</button><button data-w="160">160</button></span>
-    <button id="mkopen">📂 PLT</button><input type="file" id="mkplt" accept=".plt,.hpgl,.hgl,.txt,.prn" hidden><button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
+    <button id="mkmag" title="مغناطيس">🧲</button><button id="mkopen">📂 PLT</button><input type="file" id="mkplt" accept=".plt,.hpgl,.hgl,.txt,.prn" hidden><button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
   <div id="mkinfo"></div>
   <canvas id="mkc"></canvas>
   <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
@@ -1308,6 +1308,8 @@ function mkOpenChain(ls){const open=true;let best=null,bestO=null;for(const firs
     while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx){ok=false;break}rest.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();sides.push({l:nx,c,rev});at=rev?nx.a:nx.b}
     if(ok&&sides.length>1){if(!best||sides.length>best.length)best=sides}else if(!ok&&(!bestO||sides.length>bestO.length))bestO=sides}
   if(best)return best;if(open&&bestO&&bestO.length>=2){bestO.open=true;return bestO}return null}
+// نهمل الخطوط الشاردة البعيدة عن القطعة (خارج حدودها)
+function mkKeep(segs,poly){const xs=poly.map(q=>q.x),ys=poly.map(q=>q.y),a=Math.min(...xs)-.05,b=Math.max(...xs)+.05,c=Math.min(...ys)-.05,d=Math.max(...ys)+.05;return segs.filter(s=>s.every(q=>q.x>=a&&q.x<=b&&q.y>=c&&q.y<=d))}
 function mkLoops(ls){const out=[],rest=new Set(ls);for(;;){let best=null;for(const first of rest){const r2=new Set(rest);r2.delete(first);const sides=[{l:first,c:pts(first).slice(),rev:false}];let at=first.b,ok=true;
       while(at!==first.a){const nx=[...r2].find(l=>l.a===at||l.b===at);if(!nx){ok=false;break}r2.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();sides.push({l:nx,c,rev});at=rev?nx.a:nx.b}
       if(ok&&sides.length>1&&(!best||sides.length>best.length))best=sides}
@@ -1322,9 +1324,9 @@ function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
-  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs.push([poly[poly.length-1],poly[0]]);
+  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs0=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs0.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
-  const all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
+  const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
   const g={name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
@@ -1378,6 +1380,7 @@ function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   else if(k==='mir'){const w=mkWorld(it),cy=(w.bb.y0+w.bb.y1)/2;it.m=!it.m;it.r=mkNorm(-it.r)}
   else if(k==='dup'){const n=JSON.parse(JSON.stringify(it)),w=mkWorld(it);n.x+=(w.bb.x1-w.bb.x0)+.5;D.items.push(n);MK.sel=D.items.length-1}
   else if(k==='del'){D.items.splice(MK.sel,1);MK.sel=-1}
+  if(k!=='del'&&D.mag!==false){mkCalc();mkFix(MK.sel)}
   mkChg()}
 // ---------- إضافة القطع ----------
 // ---------- هندسة حسب المقاس ----------
@@ -1389,7 +1392,7 @@ function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
     return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
   const sides=o.sides.map(s=>{const c=gp(s.l);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists=sides.map(s=>s.l.sd||0),
     cuts=dists.some(d=>d>0)&&!lp0.open?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)).concat(lp0.open?[cuts[cuts.length-1][cuts[cuts.length-1].length-1]]:[]),
-    segs=cuts.concat((lp0.extra||[]).length?[]:[],pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),all=segs.flat().concat(poly),
+    segs0=cuts.concat((lp0.extra||[]).length?[]:[],pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
@@ -1467,6 +1470,35 @@ function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('ال
     const nm=String(mkLabel(D.items[i])).replace(/[^\x20-\x7e]/g,'').replace(/[;\x03]/g,'').trim();if(nm){o.push('SI0.4,0.5','DI1,0','PU'+U((w.bb.x0+w.bb.x1)/2-nm.length*.2)+','+U((w.bb.y0+w.bb.y1)/2),'LB'+nm+'\x03')}});
   o.push('PU0,0','SP0');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join(';')+';\n'],{type:'application/octet-stream'}));
   const nm=String($('mname').textContent||'marker').replace(/[^\w-]+/g,'_')||'marker';a.download=nm+'_marker.plt';a.click();toast('تم تصدير PLT — عرض '+D.fw+' سم، طول '+f(MK.len)+' سم')}
+// ---------- حركة احترافية: لا خروج من القماش، لا تداخل، التصاق آلي (مغناطيس) ----------
+const mkGap=()=>{const g=mkData().gap;return g==null?.5:g};
+function mkDP(p,e){if(p.length<=12)return p;const keep=new Uint8Array(p.length);keep[0]=keep[p.length-1]=1;const st=[[0,p.length-1]];
+  while(st.length){const[a,b]=st.pop(),A=p[a],B=p[b],dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1e-9;let md=0,mi=-1;for(let i=a+1;i<b;i++){const d=Math.abs((p[i].x-A.x)*dy-(p[i].y-A.y)*dx)/L;if(d>md){md=d;mi=i}}if(md>e&&mi>0){keep[mi]=1;st.push([a,mi],[mi,b])}}
+  const r=p.filter((_,i)=>keep[i]);return r.length>=3?r:p}
+function mkPrep(g){if(g.cp)return g;g.cp=mkDP(g.poly,.03);g.ext=mkHull(g.poly.concat(g.segs.flat()));return g}
+function mkLite(it){const g=mkGeomOf(it);if(!g)return null;mkPrep(g);const T=mkTf(it,g),cp=g.cp.map(T),e=g.ext.map(T),xs=e.map(q=>q.x),ys=e.map(q=>q.y);
+  return{poly:cp,bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}}}
+const mkPS=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};
+function mkNear(A,B,gap){const a=A.poly,b=B.poly;for(let i=0;i<a.length;i++){const p=a[i];for(let j=0;j<b.length;j++){const q=b[j],r=b[(j+1)%b.length];if(mkPS(p,q,r)<gap)return true}}
+  for(let j=0;j<b.length;j++){const p=b[j];for(let i=0;i<a.length;i++)if(mkPS(p,a[i],a[(i+1)%a.length])<gap)return true}return false}
+function mkConf(w,b,gap){const bb=b.bb;if(w.bb.x1+gap<=bb.x0||bb.x1+gap<=w.bb.x0||w.bb.y1+gap<=bb.y0||bb.y1+gap<=w.bb.y0)return false;
+  if(mkOver(w,b))return true;return gap>0&&mkNear(w,b,gap-1e-4)}
+function mkOK(i,x,y){const D=mkData(),it=D.items[i],w=mkLite(Object.assign({},it,{x,y}));if(!w)return true;const e=1e-6;
+  if(w.bb.y0<-e||w.bb.y1>D.fw+e||w.bb.x0<-e)return false;const gap=mkGap();
+  for(let j=0;j<MK.L.length;j++){if(j===i)continue;const b=MK.L[j];if(b&&mkConf(w,b,gap))return false}return true}
+function mkLites(){MK.L=mkData().items.map(mkLite)}
+function mkBin(i,x0,y0,x1,y1){let lo=0,hi=1;for(let k=0;k<14;k++){const m=(lo+hi)/2;if(mkOK(i,x0+(x1-x0)*m,y0+(y1-y0)*m))lo=m;else hi=m}return[x0+(x1-x0)*lo,y0+(y1-y0)*lo]}
+function mkMoveTo(i,x0,y0,x1,y1){if(mkOK(i,x1,y1))return[x1,y1];if(!mkOK(i,x0,y0))return[x1,y1];
+  let[px,py]=mkBin(i,x0,y0,x1,y1);
+  for(const ax of[0,1,0,1]){const tx=ax===0?x1:px,ty=ax===1?y1:py;if(tx===px&&ty===py)continue;if(mkOK(i,tx,ty)){px=tx;py=ty}else[px,py]=mkBin(i,px,py,tx,ty)}
+  return[px,py]}
+function mkMagnet(i,x,y,S){let px=x,py=y;if(!mkOK(i,px,py))return[px,py];
+  const reach=(dx,dy)=>{if(mkOK(i,px+dx*S,py+dy*S))return S;let lo=0,hi=S;for(let k=0;k<10;k++){const m=(lo+hi)/2;if(mkOK(i,px+dx*m,py+dy*m))lo=m;else hi=m}return lo};
+  for(const[a,b]of[[[1,0],[-1,0]],[[0,1],[0,-1]]]){const da=reach(a[0],a[1]),db=reach(b[0],b[1]);const d=Math.min(da,db);if(d<S-1e-3&&d>1e-4){const v=da<=db?a:b;px+=v[0]*d;py+=v[1]*d}}
+  return[px,py]}
+function mkFix(i){const D=mkData(),it=D.items[i];if(!it)return;mkLites();if(mkOK(i,it.x,it.y))return;
+  for(let r=1;r<=90;r+=1)for(let k=0;k<16;k++){const a=k*Math.PI/8,x=it.x+r*Math.cos(a),y=it.y+r*Math.sin(a);if(mkOK(i,x,y)){it.x=x;it.y=y;const m=mkMagnet(i,x,y,Math.min(r,3));it.x=m[0];it.y=m[1];return}}
+  toast('لا يوجد مكان كافٍ لهذه القطعة')}
 // ---------- لمس: سحب القطع / تحريك / تكبير ----------
 const mkP=new Map();let mkDrag=null,mkPinch=null;
 const mkWpos=e=>{const r=mkCan.getBoundingClientRect();return{X:e.clientX-r.left,Y:e.clientY-r.top}};
@@ -1475,7 +1507,7 @@ function mkHit(p){const W=MK.W||[];for(let i=W.length-1;i>=0;i--)if(W[i]&&mkInsi
 mkCan.addEventListener('pointerdown',e=>{mkCan.setPointerCapture(e.pointerId);const{X,Y}=mkWpos(e);mkP.set(e.pointerId,{X,Y});
   if(mkP.size===2){const [a,b]=[...mkP.values()];mkPinch={d:Math.hypot(a.X-b.X,a.Y-b.Y),s:MK.view.s,ox:MK.view.ox,oy:MK.view.oy,cx:(a.X+b.X)/2,cy:(a.Y+b.Y)/2};if(mkDrag&&mkDrag.snapped)doc.mk=JSON.parse(mkDrag.s0);mkDrag=null;return}
   const w=mkWorldPt(X,Y),h=mkHit(w);
-  if(h>=0){MK.sel=h;const it=mkData().items[h];mkDrag={kind:'it',i:h,x0:it.x,y0:it.y,w0:w,s0:JSON.stringify(mkData()),moved:false};mkBtns();mkDraw()}
+  if(h>=0){MK.sel=h;const it=mkData().items[h];mkLites();mkDrag={kind:'it',i:h,lx:it.x,ly:it.y,x0:it.x,y0:it.y,w0:w,s0:JSON.stringify(mkData()),moved:false};mkBtns();mkDraw()}
   else mkDrag={kind:'pan',X,Y,ox:MK.view.ox,oy:MK.view.oy,moved:false}});
 mkCan.addEventListener('pointermove',e=>{if(!mkP.has(e.pointerId))return;const{X,Y}=mkWpos(e);mkP.set(e.pointerId,{X,Y});
   if(mkPinch&&mkP.size>=2){const [a,b]=[...mkP.values()],d=Math.hypot(a.X-b.X,a.Y-b.Y),k=Math.max(.3,Math.min(60,mkPinch.s*d/mkPinch.d)),cx=(a.X+b.X)/2,cy=(a.Y+b.Y)/2,wx=(mkPinch.cx-mkPinch.ox)/mkPinch.s,wy=(mkPinch.oy-mkPinch.cy)/mkPinch.s;
@@ -1483,7 +1515,9 @@ mkCan.addEventListener('pointermove',e=>{if(!mkP.has(e.pointerId))return;const{X
   if(!mkDrag)return;
   if(mkDrag.kind==='pan'){if(Math.hypot(X-mkDrag.X,Y-mkDrag.Y)>4)mkDrag.moved=true;MK.view.ox=mkDrag.ox+X-mkDrag.X;MK.view.oy=mkDrag.oy+Y-mkDrag.Y;mkDraw();return}
   const w=mkWorldPt(X,Y),it=mkData().items[mkDrag.i];if(!it)return;if(Math.hypot((w.x-mkDrag.w0.x)*MK.view.s,(w.y-mkDrag.w0.y)*MK.view.s)>4)mkDrag.moved=true;if(!mkDrag.moved)return;
-  it.x=Math.round((mkDrag.x0+w.x-mkDrag.w0.x)*20)/20;it.y=Math.round((mkDrag.y0+w.y-mkDrag.w0.y)*20)/20;mkCalc();mkDraw()});
+  const tx=mkDrag.x0+w.x-mkDrag.w0.x,ty=mkDrag.y0+w.y-mkDrag.w0.y;let[nx,ny]=mkData().mag===false?[tx,ty]:mkMoveTo(mkDrag.i,mkDrag.lx,mkDrag.ly,tx,ty);
+  if(mkData().mag!==false)[nx,ny]=mkMagnet(mkDrag.i,nx,ny,Math.max(1.2,Math.min(5,16/MK.view.s)));
+  it.x=nx;it.y=ny;mkDrag.lx=nx;mkDrag.ly=ny;MK.L[mkDrag.i]=mkLite(it);const wi=mkWorld(it);if(MK.W)MK.W[mkDrag.i]=wi;mkDraw()});
 const mkUp=e=>{mkP.delete(e.pointerId);if(mkP.size<2)mkPinch=null;if(!mkDrag||mkP.size)return;const d=mkDrag;mkDrag=null;
   if(d.kind==='pan'){if(!d.moved){MK.sel=-1;mkBtns();mkDraw()}return}
   if(d.moved){MK.undo.push(d.s0);if(MK.undo.length>60)MK.undo.shift();save()}mkCalc();mkDraw()};
@@ -1530,9 +1564,11 @@ function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length
   const D=mkData();mkSnap();D.items=items;D.fw=Math.max(10,Math.ceil(Math.max(...all.map(q=>q.y))-my2+1));$('mkfw').value=D.fw;MK.sel=-1;$('mkadd').classList.remove('open');
   mkChg();mkFit();mkDraw();toast('تم فتح الماركر: '+items.length+' قطعة، عرض '+D.fw+' سم')}
 $('mkopen').onclick=()=>$('mkplt').click();
+const mkMagUI=()=>{$('mkmag').style.background=mkData().mag===false?'transparent':'#7c3aed';$('mkmag').style.color=mkData().mag===false?'':'#fff'};
+$('mkmag').onclick=()=>{const D=mkData();D.mag=D.mag===false;mkMagUI();save();toast(D.mag===false?'المغناطيس متوقف':'المغناطيس يعمل: القطع تلتصق ولا تتداخل ولا تخرج من القماش')};
 $('mkplt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const buf=await f.arrayBuffer();mkImport(new TextDecoder('latin1').decode(buf),f.name)};
 // ---------- فتح/إغلاق ----------
-async function mkOpen(){try{await loadSizes()}catch(e){}const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();markMK();if(!D.items.length)mkShowAdd()}
+async function mkOpen(){try{await loadSizes()}catch(e){}const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();markMK();mkMagUI();if(!D.items.length)mkShowAdd()}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
 function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
 document.querySelector('#tabs [data-sec=marker]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');if(GON)gStop();MK.open?mkClose():mkOpen();markMK()},true);
