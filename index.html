@@ -88,6 +88,19 @@ body.full{grid-template-columns:0 0 minmax(0,1fr) 0}
 }
 body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip,body.full #full{display:none!important}
 /* ---- sizes panel ---- */
+#gp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:75;max-height:48vh;overflow:auto;background:var(--bar);color:var(--ink);border-top:3px solid #7c3aed;padding:8px 10px;direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+#gp.open{display:block}
+#gp .gh{display:flex;align-items:center;gap:8px;margin-bottom:6px}#gp .gh b{flex:1;font-size:15px}
+#gp .gl{font-size:12px;color:var(--mute);margin:6px 0 4px}
+#gp .gc{display:flex;flex-wrap:wrap;gap:6px}
+#gp .gc button{min-height:44px;min-width:52px;padding:0 12px;border:2px solid var(--edge);border-radius:12px;background:transparent;color:var(--ink);font-size:15px}
+#gp .gc button.base{background:#7c3aed;border-color:#7c3aed;color:#fff;font-weight:700}
+#gp table{width:100%;border-collapse:collapse;direction:ltr;text-align:center}#gp td{padding:2px}
+#gp td:first-child{font-size:13px;color:var(--mute);width:70px}
+#gp input{width:100%;min-height:42px;font-size:16px;text-align:center;border:1px solid var(--edge);border-radius:10px;background:var(--bg);color:var(--ink)}
+#gp .ga{display:flex;gap:6px;margin-top:8px}#gp .ga button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-size:14px}
+#gp .ga .pri{background:#7c3aed;border-color:#7c3aed;color:#fff}#gp .ga .dng{color:#dc2626;border-color:#dc2626}
+@media (orientation:landscape) and (max-height:560px){#gp{bottom:0;right:62px;left:52px}}
 #szp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:70;max-height:min(50vh,340px);overflow:auto;background:var(--bar);color:var(--ink);border-top:2px solid var(--acc);padding:10px 10px calc(10px + env(safe-area-inset-bottom));direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 #szp.open{display:block}
 #szp .szh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -138,14 +151,10 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
   <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
   <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
-  <button data-s="grade" data-gr="pts" data-ic="bgp">نقاط التدريج</button>
-  <button data-s="grade" data-gr="rule" data-ic="brl">قاعدة المقاس</button>
-  <button data-s="grade" data-gr="sz" data-ic="bsz">المقاسات</button>
-  <button data-s="grade" data-gr="base" data-ic="bbs">المقاس الأساسي</button>
-  <button data-s="grade" data-gr="rm" data-ic="brm">حذف التدريج</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
 </div>
+<div id="gp"></div>
 <div id="tabs">
   <button data-sec="draw"><span>✏️</span>رسم</button>
   <button data-sec="edit"><span>✂️</span>تعديل</button>
@@ -1229,15 +1238,33 @@ async function setBase(t1){try{await loadSizes()}catch(e){return toast('تعذر
 function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str.indexOf('RECTANGLEXS');if(s0<0)return out;const hdr=str.indexOf('MM\0',s0);if(hdr<0)return out;
   let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
 for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
+// ---- لوحة التدريج: مقاس أساسي بضغطة + قاعدة لكل مقاس + حذف مباشر (التراجع ↶ متوفر) ----
+const gp=$('gp');let GON=false;
+const gHide=()=>{pan.style.display='none';sbar.style.display='none'};
+selBar=function(){sbar.style.display='none';if(GON)gRender()};
+function gRender(){if(!GON)return;const bt=BT();
+  let h='<div class="gh"><b>📏 التدريج</b><button data-g="x" style="min-width:44px;min-height:40px">✕</button></div>'
+   +'<div class="gl">المقاس الأساسي — اضغط على مقاس لتغييره</div><div class="gc">'+SIZES.map((z,i)=>'<button data-g="b" data-i="'+i+'"'+(Math.abs(z.t-bt)<1e-9?' class="base"':'')+'>'+szEsc(z.n)+'</button>').join('')+'</div>';
+  if(!SEL.length)h+='<div class="gl" style="margin-top:10px">اضغط على نقطة (أو عدة نقاط) في الباترون لتحديد قاعدة التدريج</div>';
+  else{const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean),cur=R.length?R[0].cur:zero();
+    h+='<div class="gl" style="margin-top:10px">قاعدة التدريج (سم) — '+(SEL.length>1?SEL.length+' نقاط':szEsc(SEL[0].pc.name))+'</div><table>'
+     +cur.map((q,i)=>'<tr><td>'+(SIZES[i]?szEsc(SIZES[i].n):i)+'→'+(SIZES[i+1]?szEsc(SIZES[i+1].n):'')+'</td>'+q.map((n,j)=>'<td><input type="number" inputmode="decimal" step="any" data-r="'+i+'" data-c="'+j+'" value="'+(Math.round((+n||0)*1000)/1000)+'"></td>').join('')+'</tr>').join('')+'</table>'
+     +'<div class="ga"><button data-g="s" class="pri">حفظ</button><button data-g="a">السطر الأول للكل</button><button data-g="d" class="dng">حذف التدريج</button><button data-g="n">إلغاء</button></div>'}
+  gp.innerHTML=h;gp.classList.add('open')}
+gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;
+  if(a==='x')return gStop();
+  if(a==='b'){const z=SIZES[+b.dataset.i];if(Math.abs(z.t-BT())<1e-9)return toast('هذا هو المقاس الأساسي الحالي');await setBase(z.t);SEL=[];gRender();draw();return}
+  if(a==='n'){SEL=[];gRender();draw();return}
+  const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean);if(!R.length)return;
+  if(a==='d'){snapshot();R.forEach(r=>r.del());save();SEL=[];gRender();draw();toast('تم حذف التدريج');return}
+  const I=[...gp.querySelectorAll('input')];
+  if(a==='a'){I.forEach((el,i)=>el.value=I[i%2].value);return}
+  if(a==='s'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();SEL=[];gRender();draw();toast('تم الحفظ')}};
+async function gStart(){if(GON)return;GON=true;if(!GE)await geb.onclick();SEL=[];gHide();gRender();markGT()}
+function gStop(){GON=false;gp.classList.remove('open');if(GE)geb.onclick();SEL=[];gHide();markGT();draw()}
+function markGT(){const t=document.querySelector('#tabs [data-sec=grade]');t.classList.toggle('open',GON);t.classList.remove('act')}
+document.querySelector('#tabs [data-sec=grade]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');GON?gStop():gStart()},true);
 geb.style.display='none';szb.style.display='none';
-document.querySelectorAll('#bar [data-gr]').forEach(b=>b.onclick=async()=>{const a=b.dataset.gr;
-  if(a==='pts'){await geb.onclick();b.classList.toggle('on',GE);return}
-  if(a==='sz'){await szb.onclick();return}
-  if(a==='base'){if(!szp.classList.contains('open'))await szb.onclick();const q=$('szbs');if(q){q.scrollIntoView({block:'center'});q.focus()}return}
-  if(!GE){toast('فعّل نقاط التدريج أولاً');return}
-  if(!SEL.length){toast('اختر نقطة أولاً');return}
-  if(a==='rule')return openRule();
-  if(a==='rm'){const x=sbar.querySelector('[data-a=rm]');if(x)x.click()}});
 new ResizeObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp);
 new MutationObserver(()=>document.body.style.setProperty('--szh',szp.classList.contains('open')?szp.offsetHeight+'px':'0px')).observe(szp,{attributes:true,attributeFilter:['class']});
 </script>
