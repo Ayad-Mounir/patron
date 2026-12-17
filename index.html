@@ -32,16 +32,26 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;direct
 .r button{flex:1}
 .hint{color:var(--mute);font-size:12.5px;text-align:center;padding:4px}
 #grip{min-height:30px;border-width:2px 0 0;border-color:var(--acc);border-radius:0;font-size:12px;color:var(--acc);font-weight:700;flex:none}
-#bar{display:flex;gap:3px;padding:5px 8px;background:var(--bar);border-top:1px solid var(--edge)}
-#bar{direction:ltr;gap:2px;padding:4px}
-#bar button{flex:1;min-width:0;flex-direction:column;min-height:50px;font-size:8px;gap:1px;padding:0;overflow:hidden}
+/* ---- tabs (always visible) + sub-bar (floats above, opens on demand) ---- */
+:root{--tabh:58px}
+#tabs{display:flex;direction:rtl;gap:3px;padding:4px;background:var(--bar);border-top:1px solid var(--edge);flex:none;transition:opacity .15s}
+#tabs button{flex:1;min-width:0;flex-direction:column;min-height:50px;font-size:11.5px;gap:0;padding:0;border-top:3px solid var(--tc,var(--edge))}
+#tabs button span{font-size:21px;line-height:1.2}
+#tabs button.act{color:var(--tc);font-weight:700}
+#tabs button.open{background:var(--tc);color:#fff;border-color:var(--tc)}
+#tabs [data-sec=draw]{--tc:#2563eb}#tabs [data-sec=edit]{--tc:#e8590c}#tabs [data-sec=piece]{--tc:#16a34a}
+#bar{display:none;position:fixed;z-index:8;left:8px;right:8px;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 6px);direction:rtl;gap:6px;padding:6px;background:var(--bar);border:2px solid var(--sc,var(--acc));border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,.25);justify-content:center;transition:opacity .15s}
+body[data-sec=draw]{--sc:#2563eb}body[data-sec=edit]{--sc:#e8590c}body[data-sec=piece]{--sc:#16a34a}
+body[data-sec] #bar{display:flex}
+#bar button{display:none;flex:1 1 0;max-width:96px;min-width:0;flex-direction:column;min-height:60px;font-size:11.5px;gap:2px;padding:0 2px;overflow:hidden;text-align:center;line-height:1.15}
+body[data-sec=draw] #bar [data-s=draw],body[data-sec=edit] #bar [data-s=edit],body[data-sec=piece] #bar [data-s=piece]{display:flex}
+body.busy #tabs,body.busy #bar{opacity:0;pointer-events:none}
 svg{width:27px;height:27px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
 svg .y{fill:#f5c542;stroke:#8a6d10;stroke-width:1.5}
 svg .k{stroke:currentColor;stroke-width:2}
 svg .b{stroke:#2563eb;stroke-width:2.6;fill:none}
 svg .r2{stroke:#dc2626;stroke-width:2.6}
 svg .d{stroke-dasharray:3 3;stroke:#4b5563}
-#bar span{font-size:20px;line-height:1.15}
 #toast{max-width:92vw;position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px;z-index:9}
 #full{display:none}
 #models{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;padding:12px 12px calc(20px + env(safe-area-inset-bottom));flex-direction:column;gap:8px}
@@ -50,7 +60,7 @@ svg .d{stroke-dasharray:3 3;stroke:#4b5563}
 #models button,#models input{min-height:46px;padding:0 12px}
 #models .row.cur>button:first-child{border:2px solid var(--acc);font-weight:700}
 #models h3{margin:6px 0 0;font-size:15px}
-#menu{display:none;position:fixed;bottom:calc(64px + env(safe-area-inset-bottom));left:6px;right:6px;z-index:8;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:var(--bar);border:2px solid var(--acc);border-radius:14px;max-height:66vh;overflow-y:auto;direction:ltr}
+#menu{display:none;position:fixed;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 6px);left:6px;right:6px;z-index:8;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:var(--bar);border:2px solid var(--acc);border-radius:14px;max-height:66vh;overflow-y:auto;direction:ltr}
 #menu button{flex-direction:column;justify-content:flex-start;gap:1px;padding:5px 2px;text-align:center;line-height:1.15;min-height:74px}
 #menu svg{width:34px;height:34px}
 #menu b{font-size:11px}
@@ -59,9 +69,11 @@ body.full #menu{display:none!important}
 /* phone held sideways: tools on the right, file actions on the left, drawing gets the full height */
 @media (orientation:landscape) and (max-height:560px){
 body{display:grid;grid-template-columns:62px auto minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-#bar{grid-area:1/1;flex-direction:column;gap:3px;padding:3px;border-top:0;border-left:1px solid var(--edge);min-height:0;overflow-y:auto}
-#bar button{min-height:44px;flex:1 0 44px;font-size:10px}
-#bar span{font-size:17px}
+#tabs{grid-area:1/1;flex-direction:column;gap:3px;padding:3px;border-top:0;border-left:1px solid var(--edge);min-height:0;overflow-y:auto}
+#tabs button{min-height:44px;flex:1 0 44px;font-size:10.5px;border-top-width:1px;border-right:3px solid var(--tc,var(--edge))}
+#tabs button span{font-size:17px}
+#bar{left:auto;right:calc(66px + env(safe-area-inset-right));top:8px;bottom:8px;width:84px;flex-direction:column;justify-content:flex-start;overflow-y:auto}
+#bar button{flex:0 0 auto;max-width:none;min-height:54px}
 #sheet{grid-area:1/2;width:232px;max-height:none;min-height:0;border-left:1px solid var(--edge)}
 #cw{grid-area:1/3}
 header{grid-area:1/4;flex-direction:column;padding:3px;border-bottom:0;border-right:1px solid var(--edge);min-height:0;overflow-y:auto}
@@ -73,7 +85,30 @@ header button{min-width:0;width:100%;min-height:36px;flex:1 0 36px}
 #full{display:flex;justify-self:end;width:40px;padding:0;font-size:18px}
 body.full{grid-template-columns:0 0 minmax(0,1fr) 0}
 }
-body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full{display:none!important}
+body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip,body.full #full{display:none!important}
+/* ---- sizes panel ---- */
+#szp{display:none;position:fixed;left:0;right:0;bottom:0;z-index:70;max-height:min(58vh,380px);overflow:auto;background:var(--bar);color:var(--ink);border-top:2px solid var(--acc);padding:10px 10px calc(10px + env(safe-area-inset-bottom));direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+#szp.open{display:block}
+#szp .szh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#szp .szh b{flex:1;font-size:15px}
+#szp .szs{color:var(--mute);font-size:12px}
+#szp .szh button{min-width:44px}
+#szp .szg{display:flex;flex-wrap:wrap;gap:6px}
+#szp .szc{display:flex;border:2px solid var(--edge);border-radius:12px;overflow:hidden}
+#szp .szc.on{border-color:var(--c)}
+#szp .szc button{border:0;border-radius:0;min-height:44px;padding:0 12px;background:transparent}
+#szp .szc.on>button:first-child{background:color-mix(in srgb,var(--c) 22%,transparent);font-weight:700}
+#szp .szc i{width:12px;height:12px;border-radius:50%;background:var(--c);border:1px solid #0005;display:inline-block;flex:none}
+#szp .szc small{font-size:10px;color:var(--mute)}
+#szp .szc.base{border-style:dashed;opacity:.75}
+#szp .szc .del{color:#dc2626;padding:0 10px;border-right:1px solid var(--edge)}
+#szp .szr,#szp .szf{display:flex;gap:6px;margin-top:10px}
+#szp .szb{display:flex;align-items:center;gap:6px;margin-top:10px}
+#szp .szb span{font-size:13px;color:var(--mute);flex:none}
+#szp .szr button{flex:1}
+#szp .pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+#szp .szf input{flex:1.2;min-width:0}
+#szp select{flex:1.5;min-width:0;min-height:44px;border:1px solid var(--edge);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;padding:0 6px}
 </style>
 </head>
 <body>
@@ -90,25 +125,25 @@ body.full header,body.full #bar,body.full #sheet,body.full #grip,body.full #full
 <div id="sheet"></div>
 <div id="menu"></div>
 <div id="bar">
-  <button data-t="rect" data-ic="brect">Rect</button>
-  <button data-t="par" data-ic="boff">Offset</button>
-  <button data-t="trim" data-ic="bclip">Clip</button>
-  <button data-t="ln_s" data-ic="bstr">Line</button>
-  <button data-t="ln_c" data-ic="bcur">Curve</button>
-  <button data-t="ln_p" data-ic="bprp">Perp</button>
-  <button data-t="ext" data-ic="bext">Extract</button>
-  <button data-t="seam" data-ic="bsm">Seam</button>
+  <button data-s="draw" data-t="rect" data-ic="brect">مستطيل</button>
+  <button data-s="draw" data-t="ln_s" data-ic="bstr">خط</button>
+  <button data-s="draw" data-t="ln_c" data-ic="bcur">منحنى</button>
+  <button data-s="draw" data-t="ln_p" data-ic="bprp">عمودي</button>
+  <button data-s="edit" data-t="par" data-ic="boff">موازٍ</button>
+  <button data-s="edit" data-t="trim" data-ic="bclip">قص</button>
+  <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
+  <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
+  <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
+  <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
+  <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
+  <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
-  <button data-t="mirror" data-ic="cmir">Mirror</button>
-  <button data-t="cran" data-ic="bcran">Cran</button>
-  <button data-t="lmir" data-ic="bsym">Miroir</button>
-  <button data-g="Delete" data-ic="bdel">Delete</button>
-  <button style="display:none" data-g="Line" data-ic="bmenu">Lines</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
-  <button style="display:none" data-g="Point" data-ic="bpt">Point</button>
-  <button style="display:none" data-g="Notch" data-ic="bnt">Notch</button>
-  <button style="display:none" data-g="Piece" data-ic="bpc">Piece</button>
-  <button style="display:none" data-g="Measure" data-ic="bme">Measure</button>
+</div>
+<div id="tabs">
+  <button data-sec="draw"><span>✏️</span>رسم</button>
+  <button data-sec="edit"><span>✂️</span>تعديل</button>
+  <button data-sec="piece"><span>🧵</span>قطعة</button>
 </div>
 <button id="full" aria-label="إخفاء وإظهار الأيقونات">⛶</button>
 <div id="toast"></div>
@@ -234,6 +269,10 @@ function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))c
   t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy);if(d<bd){bd=d;best=l}}}return best}
 
 // ---- drawing ----
+// الخط المتقطع: خط الزيادة المضاف، أو المحيط الخارجي في قطع جربر
+function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
+  for(const pc of PC().filter(p=>p.gb)){const ls=pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s),R=loopsOf(ls).loops;if(R.length<2||R[1].area<.6*R[0].area)continue;
+    const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
 function draw(){
   if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
@@ -242,8 +281,9 @@ function draw(){
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
+  const sew=sewSet();
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(l.s&&!it)g.setLineDash([8,5]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(sew.has(l.id)&&!it)g.setLineDash([8,5]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
@@ -980,7 +1020,7 @@ const RAW=v=>Math.round(v*1e4/2.54);
 function livePoint(r){if(r.p)return P(r.p);const l=LN(r.l);return l?pts(l)[r.i+1]:null}
 function pieceEdits(pc){if(pc.gb.dirty)return{err:'تغير عدد النقط'};const now=pc.gb.map.map(r=>({r,q:livePoint(r)}));if(now.some(n=>!n.q))return{err:'تغير عدد النقط'};
   // the piece's placement on screen is the displacement shared by most points
-  const votes=new Map();for(const{r,q}of now){const k=Math.round((q.x-r.x)*100)+','+Math.round((q.y-r.y)*100);const v=votes.get(k)||{n:0,dx:q.x-r.x,dy:q.y-r.y};v.n++;votes.set(k,v)}
+  const votes=new Map();for(const{r,q}of now){const ex=q.x-r.x-(r.bx||0),ey=q.y-r.y-(r.by||0),k=Math.round(ex*100)+','+Math.round(ey*100);const v=votes.get(k)||{n:0,dx:ex,dy:ey};v.n++;votes.set(k,v)}
   const T=[...votes.values()].sort((a,b)=>b.n-a.n)[0];if(!T||(T.n<2&&now.length>2))return{err:'القطعة مدورة أو مقلوبة'};
   const edits=new Map();for(const{r,q}of now){const dx=q.x-r.x-T.dx,dy=q.y-r.y-T.dy;if(Math.hypot(dx,dy)>.006)edits.set(r.X+','+r.Y,[r.X+RAW(dx),r.Y+RAW(dy)])}
   return{edits}}
@@ -988,6 +1028,7 @@ function patch(d,edits){const out=d.slice(),v=new DataView(out.buffer),src=new D
   for(let i=124;i+8<=d.length;i++){const e=edits.get(src.getInt32(i,true)+','+src.getInt32(i+4,true));if(e){v.setInt32(i,e[0],true);v.setInt32(i+4,e[1],true);n++;i+=7}}
   return{out,n}}
 async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)return toast('افتح ملف جربر الأصلي أولاً (📂). إذا كان مفتوحاً من قبل، افتحه من جديد');
+  if(mine.some(p=>p.bt!=null&&(!Number.isInteger(p.bt)||p.bt<0||p.bt>6)))return alert('المقاس الأساسي الحالي مخصص ولا يمكن كتابته في ملف جربر.\nاجعل أحد المقاسات الأصلية (XS…XXXL) هو الأساسي، أو استعمل DXF.');
   const keys=[...new Set(mine.map(p=>p.gb.z))],k=keys[keys.length-1],src=await loadZip(k);if(!src)return toast('الملف الأصلي غير محفوظ — افتحه من جديد');
   const dir=zipDir(src.buf),changed=new Map(),bad=[],done=[];
   for(const pc of mine.filter(p=>p.gb.z===k)){const R=pieceEdits(pc);if(R.err){bad.push(pc.name+' ('+R.err+')');continue}if(!R.edits.size)continue;
@@ -996,6 +1037,8 @@ async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)r
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).nt&&LN(i).nt.length)))bad.push('الكرانات الجديدة (استعمل DXF)');
   if(mine.some(p=>p.ls.some(i=>LN(i)&&LN(i).s)))bad.push('الخياطة الجديدة');
   const fresh=PC().filter(p=>!p.gb).map(p=>p.name);if(fresh.length)bad.push('القطع الجديدة: '+fresh.join(', '));
+  for(const pc of mine.filter(p=>p.gb.z===k)){const ov=(doc.gr||{})[k+'|'+pc.gb.rec];if(!ov)continue;const x=dir.es.find(e=>e.name===pc.gb.rec);changed.set(x.name,patchRules(changed.get(x.name)||await readEntry(x),ov));if(!done.includes(pc.name))done.push(pc.name)}
+  for(const pc of mine.filter(p=>p.gb.z===k)){if(pc.bt==null)continue;const x=dir.es.find(e=>e.name===pc.gb.rec);changed.set(x.name,patchBase(changed.get(x.name)||await readEntry(x),pc.bt));if(!done.includes(pc.name))done.push(pc.name)}
   if(!done.length)return alert('لم يتم إنشاء الملف: لا يوجد أي تعديل يمكن كتابته داخل ملف جربر.'+(bad.length?'\n\nغير مدعوم حالياً:\n'+bad.join('\n'):''));
   if(bad.length&&!confirm('هذه القطع لن يتم تعديلها في الملف:\n'+bad.join('\n')+'\nمتابعة؟'))return;
   const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
@@ -1009,11 +1052,171 @@ document.querySelectorAll('#bar [data-ic]').forEach(b=>b.insertAdjacentHTML('aft
 document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m.startsWith('ln_')){const t=m[3];if(mode==='draw'&&D&&D.type===t){setMode('mv');return}setMode('draw');D={type:t,s:null,e:null,k:0,hu:0,act:'s'};sheetOpen=true;render();return}if(mode===m){setMode('mv');return}const keep=m==='seam'||m==='mirror'||m==='grain'?[...cutSel]:[];setMode(m);if(keep.length)cutSel=new Set(keep);sheetOpen=true;render()});
 cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
+// ---- tabs + floating sub-bar ----
+const setSec=v=>{if(v)document.body.dataset.sec=v;else delete document.body.dataset.sec;document.querySelectorAll('#tabs [data-sec]').forEach(b=>b.classList.toggle('open',b.dataset.sec===v))};
+const markTabs=()=>document.querySelectorAll('#tabs [data-sec]').forEach(b=>b.classList.toggle('act',!!document.querySelector('#bar [data-s="'+b.dataset.sec+'"].on')));
+$('tabs').onclick=e=>{const b=e.target.closest('[data-sec]');if(!b)return;if(openG)showMenu(openG);setSec(document.body.dataset.sec===b.dataset.sec?'':b.dataset.sec)};
+$('bar').addEventListener('click',e=>{if(e.target.closest('button'))setSec('')});
+new MutationObserver(markTabs).observe($('bar'),{subtree:true,attributes:true,attributeFilter:['class']});
+// auto-hide while dragging on the canvas; close the sub-bar on a canvas tap
+let busy0=null;
+cv.addEventListener('pointerdown',e=>{busy0=[e.clientX,e.clientY];setSec('')});
+cv.addEventListener('pointermove',e=>{if(busy0&&Math.hypot(e.clientX-busy0[0],e.clientY-busy0[1])>10)document.body.classList.add('busy')});
+const busyEnd=()=>{busy0=null;document.body.classList.remove('busy')};
+cv.addEventListener('pointerup',busyEnd);cv.addEventListener('pointercancel',busyEnd);
+markTabs();
+
 new ResizeObserver(resize).observe(cv);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 resize();fit();render();saveMeta();if(!doc.lines.length)showModels(true);
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+// ---- عرض المقاسات من قواعد التدرّج المخزنة في سجل القطعة ----
+function gradeOf(d,ov){const v=new DataView(d.buffer,d.byteOffset,d.byteLength),str=String.fromCharCode(...d);
+  const s=str.indexOf('RECTANGLEXS');if(s<0)return null;const hdr=str.indexOf('MM\0',s);if(hdr<0)return null;
+  let h=hdr+2;while(d[h]===0)h++;const n=v.getUint16(h,true),base=v.getUint16(h+4,true);
+  let o=str.indexOf('XXXL',str.indexOf('XXXL',s+25)+4>0?s+25:s)+4;const rules=new Map(),at=new Map();
+  for(;o+8+(n-1)*8<=d.length;o+=8+(n-1)*8){const id=v.getInt32(o,true);if(!(id>10000&&id<100000&&v.getInt32(o+4,true)===0))break;
+    at.set(id,o+8);rules.set(id,Array.from({length:n-1},(_,i)=>[v.getInt32(o+8+i*8,true)*2.54/1e4,v.getInt32(o+12+i*8,true)*2.54/1e4]))}
+  for(const id in ov||{})if(rules.has(+id))rules.set(+id,ov[id]);
+  const pr=new Map();for(let i=124;i+22<=d.length;i++){if(d[i+14]!==2||d[i+15]!==0||d[i+16]!==4||d[i+17]!==6)continue;
+    const id=v.getInt32(i+18,true);if(rules.has(id))pr.set(v.getInt32(i,true)+','+v.getInt32(i+4,true),id)}
+  const off=id=>Array.from({length:n},(_,k)=>{let x=0,y=0;const R=rules.get(id);for(let j=base;j<k;j++){x+=R[j][0];y+=R[j][1]}for(let j=k;j<base;j++){x-=R[j][0];y-=R[j][1]}return[x,y]});
+  return{n,base,rules,pr,off,at}}
+// النقاط التي بلا قاعدة تأخذ قيمة متناسبة مع بعدها عن نقطتي التدرّج المجاورتين
+function gradeMap(d,ov){const G=gradeOf(d,ov),g=G&&gerberPiece(d);if(!g)return null;const out=new Map(),K=p=>p.X+','+p.Y;
+  const rest=g.segs.filter(s=>!s.grain).map(s=>s.pt.slice());
+  while(rest.length){const loop=rest.shift();for(;;){const e=K(loop[loop.length-1]),i=rest.findIndex(s=>K(s[0])===e||K(s[s.length-1])===e);if(i<0)break;
+      const s=rest.splice(i,1)[0];if(K(s[0])!==e)s.reverse();loop.push(...s.slice(1))}
+    if(K(loop[0])===K(loop[loop.length-1]))loop.pop();
+    const m=loop.length,hit=loop.map((p,i)=>G.pr.has(K(p))?i:-1).filter(i=>i>=0);if(!hit.length)continue;
+    hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=G.off(G.pr.get(K(loop[a]))),B=G.off(G.pr.get(K(loop[b]))),path=[a];
+      for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
+      path.forEach((i,j)=>{const t=L?c[j]/L:0;out.set(K(loop[i]),A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]))})})}
+  return{n:G.n,base:G.base,out,ruled:G.pr.size,G}}
+const SZ={on:false,c:new Map()},SZN=['XS','S','M','L','XL','XXL','XXXL'],SZC=['#ff6b6b','#ffa94d','#ffffff','#ffe066','#8ce99a','#74c0fc','#da77f2'];
+async function loadSizes(){for(const pc of PC().filter(p=>p.gb)){const key=pc.gb.z+'|'+pc.gb.rec;if(SZ.c.has(key))continue;
+  const src=await loadZip(pc.gb.z);if(!src)continue;const x=zipDir(src.buf).es.find(e=>e.name===pc.gb.rec);if(x)SZ.c.set(key,await readEntry(x))}}
+// ---- المقاسات: القائمة الافتراضية + مقاسات مخصصة تُحسب بالاستيفاء/الاستقراء من قواعد التدرّج ----
+const SZX=['#f783ac','#63e6be','#a9e34b','#e599f7','#ffa8a8','#66d9e8'],SZK='patron-sizes';
+let SIZES=(()=>{let sv={};try{sv=JSON.parse(localStorage.getItem(SZK)||'{}')||{}}catch(e){}
+  const on=sv.on||{},def=SZN.map((n,k)=>({n,t:k,c:SZC[k],on:on[n]!==false,d:1})),
+    cu=(Array.isArray(sv.custom)?sv.custom:[]).filter(z=>z&&typeof z.n==='string'&&isFinite(z.t)).map(z=>({n:z.n,t:+z.t,c:z.c||SZX[0],on:z.on!==false}));
+  return def.concat(cu).sort((p,q)=>p.t-q.t)})();
+const szSave=()=>{try{localStorage.setItem(SZK,JSON.stringify({on:Object.fromEntries(SIZES.filter(z=>z.d).map(z=>[z.n,z.on])),custom:SIZES.filter(z=>!z.d).map(({n,t,c,on})=>({n,t,c,on}))}))}catch(e){}};
+// A = إزاحات المقاسات (k=0..n-1) عن المقاس الأساسي؛ t موضع المقاس على محور التدرّج (يقبل كسوراً وما بعد الطرفين)
+function atT(A,t){const m=A.length-1;let i=Math.floor(t);if(i<0)i=0;if(i>=m)i=m-1;const u=t-i,p=A[i],q=A[i+1];return[p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u]}
+const BT=()=>{for(const p of PC()){const G=gradeFor(p);if(G)return p.bt==null?G.base:p.bt}return 2};
+function drawSizes(){if(!SZ.on)return;const g=cv.getContext('2d'),sew=sewSet(),vis=SIZES.filter(z=>z.on);g.save();g.lineWidth=1;
+  for(const pc of PC()){const G=gradeFor(pc);if(!G)continue;const{byP,byV}=G,bt=pc.bt==null?G.base:pc.bt;
+    for(const id of pc.ls){const l=LN(id);if(!l||l.g)continue;const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(o=>o?atT(o,bt):[0,0]);
+      for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;g.strokeStyle=z.c;g.setLineDash(sew.has(id)?[8,5]:[]);g.beginPath();c.forEach((q,i)=>{const e=O[i]?atT(O[i],z.t):null,d=e?[e[0]-Ob[i][0],e[1]-Ob[i][1]]:[0,0],X=view.ox+(q.x+d[0])*view.s,Y=view.oy-(q.y+d[1])*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}}}
+  if(GE)for(const u of SEL){const q=P(u.id);if(!q)continue;g.beginPath();g.arc(view.ox+q.x*view.s,view.oy-q.y*view.s,10,0,7);g.fillStyle='#ffe066';g.fill();g.strokeStyle='#e8590c';g.lineWidth=3;g.stroke()}g.lineWidth=1;g.setLineDash([]);
+  g.font='bold 13px sans-serif';g.textAlign='left';g.textBaseline='alphabetic';let lx=10;vis.filter(z=>Math.abs(z.t-BT())>1e-9).forEach(z=>{g.fillStyle=z.c;g.fillText(z.n,lx,20);lx+=g.measureText(z.n).width+14});g.restore()}
+
+const drawBase=draw;draw=function(){drawBase.apply(this,arguments);drawSizes()};
+const szb=document.createElement('button');szb.textContent='مقاسات';szb.className=$('zipx').className;$('zipx').after(szb);
+szb.onclick=async()=>{SZ.on=!SZ.on;if(SZ.on){try{await loadSizes()}catch(e){toast('تعذر قراءة المقاسات: '+e.message)}if(![...SZ.c.values()].some(Boolean))toast('لا توجد مقاسات — افتح ملف جربر من جديد')}draw()};
+
+const GM=new Map();
+function gradeFor(pc){if(!pc.gb)return freshGrade(pc);const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return null;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);
+  if(!GM.has(k))GM.set(k,gradeMap(d,ov));const M=GM.get(k);if(!M)return null;const byP=new Map(),byV=new Map();
+  for(const r of pc.gb.map){const o=M.out.get(r.X+','+r.Y);if(o)r.p?byP.set(r.p,o):byV.set(r.l+':'+r.i,o)}return{n:M.n,base:M.base,byP,byV,M,key}}
+// قطعة جديدة: القيم محفوظة على النقطة نفسها، وبقية النقاط بالتناسب
+const offs=R=>Array.from({length:7},(_,k)=>{let x=0,y=0;for(let j=2;j<k;j++){x+=R[j][0];y+=R[j][1]}for(let j=k;j<2;j++){x-=R[j][0];y-=R[j][1]}return[x,y]});
+function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return null;const loop=[],ids=[];
+  for(const s of o.sides){const a=s.rev?s.l.b:s.l.a;s.c.slice(0,-1).forEach((q,i)=>{loop.push(q);ids.push(i?s.l.id+':'+((s.rev?s.c.length-1-i:i)-1):a)})}
+  const m=loop.length,hit=ids.map((id,i)=>gp[id]?i:-1).filter(i=>i>=0),byP=new Map(),byV=new Map();if(!hit.length)return null;
+  hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=offs(gp[ids[a]]),B=offs(gp[ids[b]]),path=[a];for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);
+    let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
+    path.forEach((i,j)=>{const t=L?c[j]/L:0,v=A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]);typeof ids[i]==='string'?byV.set(ids[i],v):byP.set(ids[i],v)})})
+  return{n:7,base:2,byP,byV}}
+let GE=false,gd=null,SEL=[];
+const geb=document.createElement('button');geb.textContent='تدريج';geb.className=$('zipx').className;szb.after(geb);
+const pan=document.createElement('div');pan.style.cssText='position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#123;padding:10px;z-index:99;display:none;direction:rtl;box-shadow:0 -2px 10px #0004';document.body.append(pan);
+geb.onclick=async()=>{GE=!GE;SEL=[];GP.clear();selBar();pan.style.display='none';geb.style.background=GE?'#ffe066':'';if(GE){await loadSizes();SZ.on=true;toast('اضغط على نقطة لتعديل تدريجها')}draw()};
+const GP=new Map(),zero=()=>Array.from({length:6},()=>[0,0]);
+function ruleOf(pc,id){if(!pc.gb)return{cur:((doc.gr||{}).p||{})[id]||zero(),set:v=>{((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=v},del:()=>{if(doc.gr&&doc.gr.p)delete doc.gr.p[id]}};
+  const G=gradeFor(pc),r=G&&pc.gb.map.find(r=>r.p===id&&G.M.G.pr.has(r.X+','+r.Y));if(!r)return null;const rid=G.M.G.pr.get(r.X+','+r.Y),set=v=>{((doc.gr=doc.gr||{})[G.key]=doc.gr[G.key]||{})[rid]=v};
+  return{rid,cur:G.M.G.rules.get(rid),set,del:()=>set(zero())}}
+const sbar=document.createElement('div');sbar.style.cssText='position:fixed;left:8px;right:8px;z-index:60;display:none;gap:6px;justify-content:center;direction:rtl';document.body.append(sbar);
+function selBar(){sbar.style.display=GE&&SEL.length?'flex':'none';sbar.style.bottom=innerHeight-cv.getBoundingClientRect().bottom+8+'px';
+  sbar.innerHTML=[['ed','تعديل ('+SEL.length+')'],['rm','حذف التدريج'],['no','إلغاء التحديد']].map(x=>'<button data-a="'+x[0]+'" style="height:42px;padding:0 12px;background:#fff;color:#123;border:1px solid #cbc8b8;border-radius:12px">'+x[1]+'</button>').join('')}
+sbar.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='ed')return openRule();if(a==='rm'){if(!confirm('حذف قيم التدريج للنقاط المحددة؟'))return;snapshot();SEL.forEach(x=>ruleOf(x.pc,x.id).del());save()}SEL=[];pan.style.display='none';selBar();draw()};
+function openRule(){const R=SEL.map(x=>ruleOf(x.pc,x.id)),cur=R[0].cur;
+  pan.innerHTML='<b>'+(SEL.length>1?SEL.length+' نقاط':SEL[0].pc.name.replace(/</g,''))+'</b> (سم) <button data-a="ok">حفظ</button> <button data-a="all">السطر الأول للكل</button> <button data-a="x">إغلاق</button><table dir="ltr" style="width:100%;text-align:center"><tr><th></th><th>X</th><th>Y</th></tr>'+cur.map((q,i)=>'<tr><td>'+SZN[i]+'→'+SZN[i+1]+'</td>'+q.map(n=>'<td><input type="number" step="0.1" style="width:80px;font-size:16px" value="'+(+n.toFixed(3))+'"></td>').join('')+'</tr>').join('')+'</table>';
+  pan.style.display='block';pan.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const I=[...pan.querySelectorAll('input')];
+    if(a==='all')return I.forEach((el,i)=>el.value=I[i%2].value);
+    if(a==='ok'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();draw()}pan.style.display='none'}}
+function pick(X,Y){let best=null,bd=24;for(const pc of PC())for(const i of pc.ls){const l=LN(i);if(!l||l.g)continue;for(const id of[l.a,l.b]){const q=P(id),D=Math.hypot(view.ox+q.x*view.s-X,view.oy-q.y*view.s-Y);if(D<bd){bd=D;best={pc,id}}}}
+  if(!best)return;const k=SEL.findIndex(x=>x.id===best.id);if(k>=0)SEL.splice(k,1);else if(ruleOf(best.pc,best.id))SEL.push(best);else toast('هذه النقطة بلا قاعدة في ملف جربر');selBar();draw()}
+for(const type of['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(type,e=>{if(!GE||(type==='pointerdown'?e.target!==cv:!GP.has(e.pointerId)))return;e.stopPropagation();
+  const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top,old=GP.get(e.pointerId);
+  if(type==='pointerdown'){if(!GP.size)gd={X,Y,m:false};else gd.m=true;GP.set(e.pointerId,{X,Y});return}
+  if(type==='pointermove'){if(Math.hypot(X-gd.X,Y-gd.Y)>8)gd.m=true;if(!gd.m)return;
+    const o=[...GP.entries()].find(x=>x[0]!==e.pointerId);
+    if(o){const q=o[1],d0=Math.hypot(old.X-q.X,old.Y-q.Y),d1=Math.hypot(X-q.X,Y-q.Y),cx=(old.X+q.X)/2,cy=(old.Y+q.Y)/2,ns=Math.min(120,Math.max(.5,view.s*(d0?d1/d0:1))),f=ns/view.s;
+      view.ox=(X+q.X)/2-(cx-view.ox)*f;view.oy=(Y+q.Y)/2-(cy-view.oy)*f;view.s=ns}else{view.ox+=X-old.X;view.oy+=Y-old.Y}
+    GP.set(e.pointerId,{X,Y});draw();return}
+  GP.delete(e.pointerId);if(type==='pointerup'&&!GP.size&&!gd.m)pick(X,Y)},true);
+// كتابة القيم المعدلة داخل سجل القطعة
+function patchRules(d,ov){const out=d.slice(),v=new DataView(out.buffer),G=gradeOf(d);for(const id in ov){const o=G.at.get(+id);if(o!==undefined)ov[id].forEach((q,i)=>{v.setInt32(o+i*8,Math.round(q[0]*1e4/2.54),true);v.setInt32(o+i*8+4,Math.round(q[1]*1e4/2.54),true)})}return out}
+
+// ---- نافذة المقاسات: اختيار المعروض + إنشاء مقاسات جديدة ----
+const szp=document.createElement('div');szp.id='szp';document.body.append(szp);
+const szEsc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function szRender(add){const nv=($('szn')||{}).value||'',wv=($('szw')||{}).value;
+  const shown=SIZES.filter(z=>z.on&&Math.abs(z.t-BT())>1e-9).length;
+  szp.innerHTML='<div class="szh"><b>المقاسات</b><span class="szs">'+shown+' معروض</span><button data-a="x" aria-label="إغلاق">✕</button></div>'
+   +'<div class="szg">'+SIZES.map((z,i)=>{const base=Math.abs(z.t-BT())<1e-9;return'<div class="szc'+(z.on?' on':'')+(base?' base':'')+'" style="--c:'+z.c+'"><button data-a="t" data-i="'+i+'"><i></i>'+szEsc(z.n)+(base?' <small>أساسي</small>':'')+'</button>'+(z.d?'':'<button class="del" data-a="d" data-i="'+i+'" aria-label="حذف">✕</button>')+'</div>'}).join('')+'</div>'
+   +'<div class="szb"><span>المقاس الأساسي</span><select id="szbs">'+SIZES.map((z,i)=>'<option value="'+i+'"'+(Math.abs(z.t-BT())<1e-9?' selected':'')+'>'+szEsc(z.n)+'</option>').join('')+'</select><button data-a="base" class="pri">تعيين</button></div>'
+   +'<div class="szr"><button data-a="all">الكل</button><button data-a="none">لا شيء</button><button data-a="new" class="pri">＋ مقاس جديد</button></div>'
+   +(add?'<div class="szf"><input id="szn" maxlength="8" placeholder="اسم المقاس (XXXXL، 54…)" autocomplete="off"><select id="szw"><option value="-1">قبل '+szEsc(SIZES[0].n)+' (أصغر)</option>'+SIZES.map((z,i)=>'<option value="'+i+'">بعد '+szEsc(z.n)+(i===SIZES.length-1?' (أكبر)':'')+'</option>').join('')+'</select><button data-a="add" class="pri">إضافة</button></div>':'');
+  if(add){$('szn').value=nv;$('szw').value=wv!==undefined&&wv!==''?wv:String(SIZES.length-1)}}
+const szClose=()=>{szp.classList.remove('open');szb.style.background=''};
+szp.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i,form=!!szp.querySelector('.szf');
+  if(a==='x')return szClose();
+  if(a==='new')return szRender(!form);
+  if(a==='t'){const z=SIZES[i];if(Math.abs(z.t-BT())<1e-9)return toast('هذا المقاس الأساسي — هو الباترون نفسه');z.on=!z.on}
+  else if(a==='d'){if(!confirm('حذف المقاس '+SIZES[i].n+'؟'))return;SIZES.splice(i,1)}
+  else if(a==='base'){const z=SIZES[+$('szbs').value];if(Math.abs(z.t-BT())<1e-9)return toast('هذا هو المقاس الأساسي الحالي');
+    if(!confirm('تحويل الباترون إلى المقاس '+z.n+'؟\nستتحرك نقاط كل القطع (يمكنك التراجع بزر ↶).'))return;
+    setBase(z.t).then(()=>{szRender(form);draw()});return}
+  else if(a==='all')SIZES.forEach(z=>z.on=true);
+  else if(a==='none')SIZES.forEach(z=>z.on=false);
+  else if(a==='add'){const nm=$('szn').value.trim();if(!nm)return toast('اكتب اسم المقاس');
+    if(SIZES.some(z=>z.n.toLowerCase()===nm.toLowerCase()))return toast('هذا الاسم موجود');
+    const w=+$('szw').value;let t;if(w<0)t=SIZES[0].t-1;else{const cur=SIZES[w],nx=SIZES[w+1];t=nx?(cur.t+nx.t)/2:cur.t+1}
+    const used=new Set(SIZES.map(z=>z.c)),c=SZX.find(x=>!used.has(x))||SZX[SIZES.length%SZX.length];
+    SIZES.push({n:nm,t,c,on:true});SIZES.sort((p,q)=>p.t-q.t);szSave();szRender(false);draw();return toast('تمت إضافة المقاس '+nm)}
+  szSave();szRender(form);draw()};
+szb.onclick=async()=>{if(szp.classList.contains('open'))return szClose();SZ.on=true;
+  try{await loadSizes()}catch(e){toast('تعذر قراءة المقاسات: '+e.message)}
+  if(![...SZ.c.values()].some(Boolean)&&!PC().some(p=>!p.gb))toast('لا توجد مقاسات — افتح ملف جربر من جديد');
+  szRender(false);szp.classList.add('open');szb.style.background='#ffe066';draw()};
+
+// ---- تغيير المقاس الأساسي: تتحرك نقاط الباترون إلى المقاس المختار والقواعد تبقى كما هي ----
+async function setBase(t1){try{await loadSizes()}catch(e){return toast('تعذر قراءة المقاسات: '+e.message)}
+  const plan=[];let skipped=0;
+  for(const pc of PC()){const G=gradeFor(pc);if(!G){skipped++;continue}plan.push([pc,G])}
+  if(!plan.length)return toast('لا توجد قطع بها تدريج لتغيير مقاسها');
+  snapshot();
+  for(const[pc,G]of plan){const t0=pc.bt==null?G.base:pc.bt,{byP,byV}=G,dOf=O=>{const a=atT(O,t1),b=atT(O,t0);return[a[0]-b[0],a[1]-b[1]]};
+    const ls=pc.ls.map(LN).filter(Boolean),ids=pcPtIds(pc),map=pc.gb?pc.gb.map:[];
+    const before=map.map(r=>{const q=livePoint(r);return q?{x:q.x,y:q.y}:null});
+    // رؤوس المنحنيات: نحفظ مواضعها المطلقة قبل تحريك الأطراف
+    const vv=new Map();ls.forEach(l=>{if(l.v)vv.set(l.id,pts(l).slice(1,-1).map((q,i)=>{const O=byV.get(l.id+':'+i);return O?(d=>({x:q.x+d[0],y:q.y+d[1]}))(dOf(O)):null}))});
+    const sh=new Map();let sx=0,sy=0,n=0;ids.forEach(id=>{const O=byP.get(id);if(O){const d=dOf(O);sh.set(id,d);sx+=d[0];sy+=d[1];n++}});
+    const mean=n?[sx/n,sy/n]:[0,0];
+    ids.forEach(id=>{const q=P(id),d=sh.get(id)||mean;q.x=rd(q.x+d[0]);q.y=rd(q.y+d[1])});
+    ls.forEach(l=>{const m=vv.get(l.id);if(!m)return;const A=P(l.a),B=P(l.b);if(Math.hypot(B.x-A.x,B.y-A.y)<1e-3)return;m.forEach((q,i)=>{if(q)l.v[i]=rel(A,B,q).map(x=>Math.round(x*1e6)/1e6)})});
+    map.forEach((r,i)=>{const q=livePoint(r),b=before[i];if(q&&b){r.bx=(r.bx||0)+q.x-b.x;r.by=(r.by||0)+q.y-b.y}});
+    pc.bt=t1}
+  save();render();fit();
+  const z=SIZES.find(z=>Math.abs(z.t-t1)<1e-9);toast('المقاس الأساسي الآن: '+(z?z.n:t1)+(skipped?' — '+skipped+' قطع بلا تدريج بقيت كما هي':''))}
+function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str.indexOf('RECTANGLEXS');if(s0<0)return out;const hdr=str.indexOf('MM\0',s0);if(hdr<0)return out;
+  let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
+for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
 </script>
 </body>
 </html>
