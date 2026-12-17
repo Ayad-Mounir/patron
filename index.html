@@ -1301,18 +1301,18 @@ geb.style.display='none';szb.style.display='none';
 const MK={open:false,sel:-1,undo:[],view:{s:6,ox:20,oy:300},bad:new Set(),gc:new Map()};
 const mkData=()=>doc.mk=doc.mk||{fw:150,items:[]};
 const mkCan=$('mkc'),mkg=mkCan.getContext('2d');
-function mkCut(pc){ // خطوط القص: إن وُجدت خياطة نأخذ حدود القص وإلا الخط نفسه
-  const ls=pc.ls.map(LN).filter(Boolean),cut=ls.filter(l=>l.s),ofs=new Set(cut.map(l=>l.of)),
-    main=ls.filter(l=>!l.g&&!l.i&&(cut.length?l.s:true)),other=ls.filter(l=>!l.g&&(l.i||(cut.length&&!l.s&&!ofs.has(l.id)&&false)));
-  return{main,other,grains:ls.filter(l=>l.g)}}
-function mkChain(ls){if(ls.length<2)return null;const rest=new Set(ls),first=ls[0];rest.delete(first);let poly=pts(first).slice(),at=first.b;
-  while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)return null;rest.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();poly=poly.concat(c.slice(1));at=rev?nx.a:nx.b}
-  return poly}
+function mkCut(pc){ // خطوط القص: حدود القص (خياطة إن وُجدت) + الأضلاع التي بلا خياطة
+  const ls=pc.ls.map(LN).filter(Boolean),ofs=new Set(ls.filter(l=>l.s).map(l=>l.of));
+  return{main:ls.filter(l=>!l.g&&!l.i&&(l.s||!ofs.has(l.id))),other:ls.filter(l=>l.i&&!l.g),grains:ls.filter(l=>l.g)}}
+function mkLoop(ls,open){let best=null,bestO=null;for(const first of ls){const rest=new Set(ls);rest.delete(first);const sides=[{l:first,c:pts(first).slice(),rev:false}];let at=first.b,ok=true;
+    while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx){ok=false;break}rest.delete(nx);const rev=nx.b===at,c=pts(nx).slice();if(rev)c.reverse();sides.push({l:nx,c,rev});at=rev?nx.a:nx.b}
+    if(ok&&sides.length>1){if(!best||sides.length>best.length)best=sides}else if(!ok&&(!bestO||sides.length>bestO.length))bestO=sides}
+  if(best)return best;if(open&&bestO&&bestO.length>=2){bestO.open=true;return bestO}return null}
 function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x),h=[];
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
-  const{main,other,grains}=mkCut(pc);let poly=mkChain(main);const segs=main.map(l=>pts(l)).concat(other.map(l=>pts(l)));
+  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs=main.map(l=>pts(l)).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
   const all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
@@ -1374,12 +1374,12 @@ function mkAct(k){const D=mkData(),it=D.items[MK.sel];
 function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
   const G=gradeFor(pc);if(!G)return base;const bt=pc.bt==null?G.base:pc.bt;if(Math.abs(t-bt)<1e-9)return base;
   const key=pc.id+'|'+t,c=MK.gc.get(key);if(c)return c.g;
-  const o=outlineOf(pc);if(!o)return base;const{byP,byV}=G;
+  const lp0=mkLoop(pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s),true);if(!lp0)return base;const o={sides:lp0},{byP,byV}=G;
   const gp=l=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);
     return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
   const sides=o.sides.map(s=>{const c=gp(s.l);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists=sides.map(s=>s.l.sd||0),
-    cuts=dists.some(d=>d>0)?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)),
-    segs=cuts.concat(pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp)),all=segs.flat().concat(poly),
+    cuts=dists.some(d=>d>0)&&!lp0.open?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)).concat(lp0.open?[cuts[cuts.length-1][cuts[cuts.length-1].length-1]]:[]),
+    segs=cuts.concat(pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),all=segs.flat().concat(poly),
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
@@ -1485,7 +1485,7 @@ function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').cla
 function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
 document.querySelector('#tabs [data-sec=marker]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');if(GON)gStop();MK.open?mkClose():mkOpen();markMK()},true);
 $('mkx').onclick=mkClose;
-$('mkfw').onchange=()=>{const v=parseFloat($('mkfw').value);if(!(v>5))return toast('عرض غير صالح');mkSnap();mkData().fw=v;mkChg();mkFit();mkDraw()};
+$('mkfw').onchange=()=>{const v=parseFloat($('mkfw').value);if(!(v>5))return toast('عرض غير صالح');mkSnap();mkData().fw=v;if(mkData().items.length)mkNest(mkData().items);else{mkChg();mkFit();mkDraw()}};
 document.querySelectorAll('#mkw [data-w]').forEach(b=>b.onclick=()=>{$('mkfw').value=b.dataset.w;$('mkfw').onchange()});
 $('mkbar').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!b.disabled)mkAct(b.dataset.k)};
 addEventListener('resize',()=>{if(MK.open){mkSize();mkFit();mkDraw()}});
