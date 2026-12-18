@@ -151,7 +151,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
 </header>
 <div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
@@ -816,7 +816,7 @@ function renderSheet(){
         <div class="r">${fl('pra','الزاوية (°)',f(pcAng))}${btn('prot','↺ تدوير','','l')}${btn('prot','↻ تدوير','','r')}</div>
         <div class="r">${btn('pflip','⇋ قلب أفقي','','x')}${btn('pflip','⇅ قلب عمودي','','y')}${btn('pdup','⧉ نسخ')}</div>
         <div class="r">${btn('inmode','┄ شكل داخلي',innerMode===1?'on':'','1')}${btn('inmode','✂ تفريغ داخلي',innerMode===2?'on':'','2')}</div>${innerMode?'<div class="hint">اضغط على الشكل داخل القطعة لإضافته أو إزالته، ثم أطفئ الزر</div>':''}
-        <div class="r">${btn('pdxf','⬇ DXF','on')}${btn('pexp','⬇ SVG')}${btn('pdel','🗑 حذف')}${btn('pclear','إلغاء')}</div>`}
+        <div class="r">${btn('pdxf','⬇ DXF','on')}${btn('pgbz','⬇ ZIP جربر')}${btn('pexp','⬇ SVG')}${btn('pdel','🗑 حذف')}${btn('pclear','إلغاء')}</div>`}
     else h=`<div class="ttl">🧩 قص قطعة — اختر الخطوط بالتسلسل ↻ باتجاه عقارب الساعة</div>`+(ids.length?
         (R&&R.seq?`<div class="hint">✓ ${ids.length} خط — شكل مغلق: المحيط ${f(R.C.len)} سم، المساحة ${f(R.C.area)} سم²</div><div class="hint">🔴 النقاط الحادة: <b>${sharpOf(R.C).length}</b>${sharpOf(R.C).length?' — '+angTxt(R.C):''}</div>${R.C.sarea>0?'<div class="hint">ملاحظة: الاختيار كان عكس عقارب الساعة — النتيجة صحيحة</div>':''}`
           :`<div class="hint">${ids.length<2?'اختر الخط التالي (الأرقام تُظهر الترتيب)':'⚠ '+esc(R?R.err:'')}</div>`)
@@ -907,6 +907,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     if(b.dataset.v==='x')pcXform(pc,q=>({x:2*cx-q.x,y:q.y}),h=>({x:-h.x,y:h.y}));else pcXform(pc,q=>({x:q.x,y:2*cy-q.y}),h=>({x:h.x,y:-h.y}));pc.ls.forEach(i=>{const l=LN(i);if(l.v)l.v=l.v.map(([u,w])=>[u,-w])});save()}}
   else if(a==='pdup'){const pc=curPiece();if(pc)dupPiece(pc)}
   else if(a==='pdxf'){const pc=curPiece();if(pc)exportDxf([pc])}
+  else if(a==='pgbz'){const pc=curPiece();if(pc)exportGbZip([pc])}
   else if(a==='pexp'){const pc=curPiece();if(pc)dlSvg(svgOf([pcGeom(pc)]),pc.name)}
   else if(a==='pexpall'){const ps=PC();if(ps.length)dlSvg(svgOf(ps.map(pcGeom)),'patron-pieces')}
   else if(a==='pdel'){const pc=curPiece();if(pc){snapshot();const rm=new Set(pc.ls);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();cutSel=new Set();save()}}
@@ -1045,6 +1046,69 @@ function exportDxf(pieces){if(!pieces.length)return toast('لا توجد قطع 
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([R.text],{type:'application/dxf'}));a.download=(pieces.length===1?pieces[0].name.replace(/[^\w؀-ۿ-]+/g,'_'):'patron')+'.dxf';a.click();
   toast(R.open.length?'تم التصدير — تنبيه: '+R.open.length+' قطع غير مغلقة: '+R.open.join(', '):'تم تصدير '+pieces.length+' قطعة DXF')}
 $('exp').onclick=()=>exportDxf(PC());
+// مولّد سجل قطعة AccuMark (DB5.1) — مبني على عينات R1/T1 من جربر. الوحدة: 0.0001 إنش
+function gbPiece(tpl,o){
+  const n=o.verts.length,out=[];
+  const u16=v=>{out.push(v&255,(v>>8)&255)},u32=v=>{out.push(v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255)},raw=a=>{for(const x of a)out.push(x)},zeros=k=>{for(let i=0;i<k;i++)out.push(0)},i32=v=>u32(v>>>0);
+  const vrec=v=>{u16(v.id);i32(v.x);i32(v.y);raw([1,0,1,0,9])};
+  const nm=Array.from(new TextEncoder().encode(o.name)).slice(0,30);
+  const H=Array.from(tpl.subarray(0,211));for(let i=18;i<88;i++)H[i]=0;nm.forEach((c,i)=>H[21+i]=c);H[152]=n+1;raw(H);
+  for(const v of o.verts)vrec(v);
+  const v0=o.verts[0],g=o.grain;
+  u16(0xffff);i32(v0.x);i32(v0.y);raw([2,0,0,0,0,0,0x47,0,2,0,1,0,0,0]);
+  for(const p of g){u16(0xffff);i32(p.x);i32(p.y);raw([1,0,0,0])}
+  raw([3,0,0,0]);zeros(14);
+  const lab=k=>raw([0x4c,0x30+Math.floor(k/10),0x30+k%10]);
+  lab(n);u16(n);u16(6);u16(o.f1);raw([2,0,0,0,1,0,0,0,3,0,0,0]);zeros(14);
+  for(let k=0;k<n-1;k++){lab(k);raw([2,0,0,0,1,0,0,0,3,0,0,0]);zeros(14)}
+  lab(n-1);raw([0x32,0,1,0,0,0]);u32(n);raw([0x10,0,0,0,0,0,0x10,0,0,0,0,0,0x14,0,0,0]);
+  raw([0x1a,0,0,0]);u16(n);raw([0x1c,0,0,0]);zeros(12);u32(n+2);
+  for(let k=1;k<=n;k++)vrec(o.verts[k%n]);
+  zeros(8);raw([0x10,0x27,0,0]);zeros(8);raw([0x10,0x27,0,0,1,0]);
+  for(const v of o.verts)vrec(v);
+  const t50=Array.from(tpl.subarray(664,746));t50[40]=n+1;raw(t50);
+  const pt=(v,k)=>{raw([0x10,0]);i32(v.x);i32(v.y);u16(v.id);raw([1,0,0,0,1,0,6,2,9,0x30+k])};
+  const eh=(k,c)=>{raw([0x0a,0]);u32(k);raw([c,0,2,0,3,0,0x0b,4]);u32(k);raw([0x0c,4,3,0,0,0,0x0d,8,1,0,0,0,2,0,0,0])};
+  for(let k=1;k<=n;k++){eh(k,1);pt(o.verts[k-1],0);pt(o.verts[k%n],1)}
+  eh(n+1,2);for(const p of g){raw([0x10,0]);i32(p.x);i32(p.y);u16(0xffff);raw([1,0,0,0,0,0])}
+  const tail=Array.from(tpl.subarray(1128,1394));tail[4]=o.f2;for(let i=8;i<114;i++)tail[i]=0;nm.forEach((c,i)=>tail[8+i]=c);
+  const ts=o.time||Math.floor(Date.now()/1000);for(const off of[114,118]){tail[off]=ts&255;tail[off+1]=(ts>>8)&255;tail[off+2]=(ts>>16)&255;tail[off+3]=(ts>>>24)&255}
+  raw(tail);
+  const len=out.length;const L=len-396;out[126]=L&255;out[127]=(L>>8)&255;out[128]=(L>>16)&255;out[129]=(L>>>24)&255;
+  return Uint8Array.from(out)}
+
+
+const GB_TPL=Uint8Array.from(atob('WEdHVCBJWFBPUlQgREI1LjEAAAAAUjEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAACoB1oAIIALIsDoGQD57SpwKA44cPjoGQDM6BkAD+4UAAAA5gMAAJAAAAAAAAAAAgAJAAAAAQACAAMAAAAFAAAAAQABAFIxUkVDVEFOR0xFUERTMTEAAAAAAQAAAAAAAAEBAAEAAAAxEScAAAAAAAAAAAAAAAAAAAEA3YwCALeGAgABAAEACQIA3YwCAIIgAwABAAEACQMApyYDAIIgAwABAAEACQQApyYDALeGAgABAAEACf//3YwCALeGAgACAAAAAABHAAIAAQAAAP//T7MCAJzTAgABAAAA//80AAMAnNMCAAEAAAADAAAAAAAAAAAAAAAAAAAAAABMMDQEAAYABAACAAAAAQAAAAMAAAAAAAAAAAAAAAAAAAAAAEwwMAIAAAABAAAAAwAAAAAAAAAAAAAAAAAAAAAATDAxAgAAAAEAAAADAAAAAAAAAAAAAAAAAAAAAABMMDICAAAAAQAAAAMAAAAAAAAAAAAAAAAAAAAAAEwwMzIAAQAAAAQAAAAQAAAAAAAQAAAAAAAUAAAAGgAAAAQAHAAAAAAAAAAAAAAAAAAAAAYAAAACAN2MAgCCIAMAAQABAAkDAKcmAwCCIAMAAQABAAkEAKcmAwC3hgIAAQABAAkBAN2MAgC3hgIAAQABAAkAAAAAAAAAABAnAAAAAAAAAAAAABAnAAABAAEA3YwCALeGAgABAAEACQIA3YwCAIIgAwABAAEACQMApyYDAIIgAwABAAEACQQApyYDALeGAgABAAEACVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKAAEAAAABAAIAAwALBAEAAAAMBAMAAAANCAEAAAACAAAAEADdjAIAt4YCAAEAAQAAAAEABgIJMBAA3YwCAIIgAwACAAEAAAABAAYCCTEKAAIAAAABAAIAAwALBAIAAAAMBAMAAAANCAEAAAACAAAAEADdjAIAgiADAAIAAQAAAAEABgIJMBAApyYDAIIgAwADAAEAAAABAAYCCTEKAAMAAAABAAIAAwALBAMAAAAMBAMAAAANCAEAAAACAAAAEACnJgMAgiADAAMAAQAAAAEABgIJMBAApyYDALeGAgAEAAEAAAABAAYCCTEKAAQAAAABAAIAAwALBAQAAAAMBAMAAAANCAEAAAACAAAAEACnJgMAt4YCAAQAAQAAAAEABgIJMBAA3YwCALeGAgABAAEAAAABAAYCCTEKAAUAAAACAAIAAwALBAUAAAAMBAMAAAANCAEAAAACAAAAEABPswIAnNMCAP//AQAAAAAAEAA0AAMAnNMCAP//AQAAAAAAAAYAAAEAAABSMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/Fwla/xcJWsAAAAABQAAAAAAkl0lawAAAAAAAENSRUFUSVZBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDUkVBVElWQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),c=>c.charCodeAt(0)),GB_CM=Uint8Array.from(atob('DQpBVFRFTlRJT04gLiBMZSBmaWNoaWVyIGRlIGRvbm7pZXMgWklQIFY5IG5lIHBldXQgcGFzIGV0cmUgaW1wb3J0ZSBkYW5zIHVuZSB2ZXJzaW9uIGFudGVyaWV1cmUu'),c=>c.charCodeAt(0)),GB_ZC=atob('TGUgZmljaGllciB6aXAgYSBldGUgY3JlZSBzdXIgbCcgQWNjdU1hcmsgIC4gQ2Ugbm91dmVhdSBmaWNoaWVyIHppcCBjb250aWVudCBsZXMgZG9ubmVlcyAgQWNjdU1hcmsgbWFpcyBwZXV0IGV0cmUgZWdhbGVtZW50IGRlcyBjb21tZW50YWlyZXMgZXQgb3UgZGVzIGZpY2hpZXIgYXNzb2NpZXMgbm9uIGxpc2libGVzIHBhciBsZXMgdmVyc2lvbnMgYW50ZXJpZXVyZXMgYSBsYSB2ZXJzaW9uIDkuClBvdXIgcGx1cyBkZSByZW5zZWlnbmVtZW50cyBub3VzIGNvbnRhY3Rlci4=');
+const gbCrc=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return b=>{let c=~0;for(let i=0;i<b.length;i++)c=t[(c^b[i])&255]^(c>>>8);return(~c)>>>0}})();
+async function gbDefl(b){if(!b.length)return new Uint8Array([3,0]);const s=new Blob([b]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(s).arrayBuffer())}
+async function gbZipBuild(files,comment){const parts=[],cen=[];let off=0;const enc=new TextEncoder(),d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)),dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  const w=(a,v,n)=>{for(let i=0;i<n;i++)a.push((v>>>(8*i))&255)};
+  for(const f of files){const nm=enc.encode(f.n),cr=gbCrc(f.d),c=await gbDefl(f.d),h=[];
+    w(h,0x04034b50,4);w(h,20,2);w(h,0,2);w(h,8,2);w(h,dt,2);w(h,dd,2);w(h,cr,4);w(h,c.length,4);w(h,f.d.length,4);w(h,nm.length,2);w(h,0,2);
+    parts.push(Uint8Array.from(h),nm,c);
+    const e=[];w(e,0x02014b50,4);w(e,20,2);w(e,20,2);w(e,0,2);w(e,8,2);w(e,dt,2);w(e,dd,2);w(e,cr,4);w(e,c.length,4);w(e,f.d.length,4);w(e,nm.length,2);w(e,0,2);w(e,0,2);w(e,0,2);w(e,0,2);w(e,0,4);w(e,off,4);
+    cen.push(Uint8Array.from(e),nm);off+=h.length+nm.length+c.length}
+  let cl=0;for(const p of cen)cl+=p.length;const cm=enc.encode(comment||''),t=[];w(t,0x06054b50,4);w(t,0,2);w(t,0,2);w(t,files.length,2);w(t,files.length,2);w(t,cl,4);w(t,off,4);w(t,cm.length,2);
+  return new Blob([...parts,...cen,Uint8Array.from(t),cm],{type:'application/zip'})}
+
+function gbPieceOf(pc,idx){const ls=pc.ls.map(LN).filter(Boolean),R=loopsOf(ls).loops;if(!R.length)return null;
+  let L=R.reduce((a,b)=>(b.area||0)>(a.area||0)?b:a,R[0]).poly.slice();if(L.length>1&&Math.hypot(L[0].x-L[L.length-1].x,L[0].y-L[L.length-1].y)<1e-6)L.pop();
+  L=L.filter((p,i)=>{const q=L[(i+L.length-1)%L.length];return Math.hypot(p.x-q.x,p.y-q.y)>1e-4});
+  if(L.length>98){const st=L.length/98;L=Array.from({length:98},(_,i)=>L[Math.floor(i*st)])}
+  if(L.length<3)return null;let ar=0;L.forEach((p,i)=>{const q=L[(i+1)%L.length];ar+=p.x*q.y-q.x*p.y});if(ar<0)L.reverse();
+  const mx=Math.min(...L.map(p=>p.x)),my=Math.min(...L.map(p=>p.y)),K=10000/2.54,X=x=>Math.round((x-mx)*K)+120000,Y=y=>Math.round((y-my)*K)+120000;
+  const verts=L.map((p,i)=>({id:i+1,x:X(p.x),y:Y(p.y)}));
+  const gl=ls.find(l=>l.g);let g;if(gl){const c=pts(gl);g=[c[0],c[c.length-1]]}else{const b=pcBox(pc),cx=(b.x0+b.x1)/2;g=[{x:cx,y:b.y0+b.h*.25},{x:cx,y:b.y0+b.h*.75}]}
+  let name=(pc.name||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,16)||'P'+(idx+1);
+  return{name,bytes:gbPiece(GB_TPL,{name,verts,grain:g.map(p=>({x:X(p.x),y:Y(p.y)})),f1:verts.length,f2:1})}}
+async function exportGbZip(pieces){if(!pieces.length)return toast('لا توجد قطع');const names=new Set(),files=[];let bad=0;
+  pieces.forEach((pc,i)=>{const r=gbPieceOf(pc,i);if(!r){bad++;return}let n=r.name,k=1;while(names.has(n))n=r.name.slice(0,13)+'-'+(k++);names.add(n);
+    const id=(0x1000+i*37+Math.floor(Math.random()*20)).toString(16).toUpperCase().slice(-4);files.push({n:'a'+id+'.tmp',d:r.bytes})});
+  if(!files.length)return toast('محيط القطعة غير مغلق');
+  files.push({n:'comments.txt',d:GB_CM},{n:'ver.5',d:new Uint8Array(0)});
+  const blob=await gbZipBuild(files,GB_ZC),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(pieces.length===1?(pieces[0].name.replace(/[^A-Za-z0-9_-]/g,'')||'piece'):'patron')+'-gerber.zip';a.click();
+  toast('ZIP جربر: '+(files.length-2)+' قطعة'+(bad?' — '+bad+' غير مغلقة':''))}
+$('gbz').onclick=()=>exportGbZip(PC());
 
 // ---- native Gerber ZIP export: the original archive is kept and only the edited coordinates are rewritten ----
 const idb=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('patron-src',1);r.onupgradeneeded=()=>r.result.createObjectStore('z');r.onerror=()=>no(r.error);
