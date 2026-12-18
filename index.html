@@ -1323,19 +1323,24 @@ function mkLoop(ls,open){const{loops,rest}=mkLoops(ls);if(!loops.length)return o
 function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x),h=[];
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
+// كرانات + خط التماثل للماركر
+function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l;if(!l.nt||!l.nt.length)return;const c=cs[k],L=plen(c);l.nt.forEach(t=>{const d=(sd.rev?1-t:t)*L,p=along(c,d),q=along(c,Math.min(L,d+.05)),o=along(c,Math.max(0,d-.05)),tx=q.x-o.x,ty=q.y-o.y,n=Math.hypot(tx,ty)||1;let nx=-ty/n,ny=tx/n;
+    if(!mkInside({x:p.x+nx*.15,y:p.y+ny*.15},poly)){nx=-nx;ny=-ny}out.push([p,{x:p.x+nx*.5,y:p.y+ny*.5}])})});return out}
+function mkMirror(pc,sides,cs){if(!pc.mir)return[];const ax=LN(pc.mir);if(!ax)return[];const ai=sides.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);if(ai<0)return[];const c=cs[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2<1e-9)return[];
+  const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}};return cs.filter((_,k)=>k!==ai).map(a=>a.map(R))}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
   const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs0=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs0.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
   const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const g={name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
+  const g={nt:lp?mkNt(lp,lp.map(s=>s.c),poly).map(([a,b])=>[m(a),m(b)]):[],mir:lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[],name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
 function mkWorld(it){const g=mkGeomOf(it);if(!g)return null;const T=mkTf(it,g);
   const poly=g.poly.map(T),sg=g.segs.map(a=>a.map(T)),ea=poly.concat(sg.flat()),xs=ea.map(q=>q.x),ys=ea.map(q=>q.y);
-  return{g,poly,segs:sg,grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
+  return{g,poly,nts:(g.nt||[]).map(a=>a.map(T)),mirs:(g.mir||[]).map(a=>a.map(T)),segs:sg,grains:g.grains.map(a=>a.map(T)),bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)},T}}
 function mkInside(p,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
 function mkSegX(p,q,r,s){const ax=q.x-p.x,ay=q.y-p.y,bx=s.x-r.x,by=s.y-r.y,d=ax*by-ay*bx;if(Math.abs(d)<1e-12)return false;const t=((r.x-p.x)*by-(r.y-p.y)*bx)/d,u=((r.x-p.x)*ay-(r.y-p.y)*ax)/d,e=1e-6;return t>e&&t<1-e&&u>e&&u<1-e}
 function mkOver(A,B){if(A.bb.x1<=B.bb.x0||B.bb.x1<=A.bb.x0||A.bb.y1<=B.bb.y0||B.bb.y1<=A.bb.y0)return false;
@@ -1357,6 +1362,8 @@ function mkDraw(){if(!MK.open)return;const D=mkData(),V=MK.view,c=mkg;c.setTrans
   (MK.W||[]).forEach((w,i)=>{if(!w)return;const bad=MK.bad.has(i),sel=i===MK.sel;c.beginPath();w.poly.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.closePath();
     c.fillStyle=bad?'rgba(220,38,38,.28)':sel?'rgba(124,58,237,.30)':'rgba(63,184,168,.28)';c.fill();c.strokeStyle=bad?'#dc2626':sel?'#7c3aed':'#0b4f47';c.lineWidth=sel?3:1.6;c.stroke();
     c.strokeStyle='#0b4f47';c.lineWidth=1;w.segs.forEach(s=>{c.beginPath();s.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.stroke()});
+    if(w.mirs&&w.mirs.length){c.save();c.setLineDash([5,4]);c.strokeStyle='#64748b';c.lineWidth=1;w.mirs.forEach(s=>{c.beginPath();s.forEach((q,k)=>c[k?'lineTo':'moveTo'](mx(q.x),my(q.y)));c.stroke()});c.restore()}
+    c.strokeStyle='#0b4f47';c.lineWidth=Math.max(1.4,V.s*.12);(w.nts||[]).forEach(([a,b])=>{c.beginPath();c.moveTo(mx(a.x),my(a.y));c.lineTo(mx(b.x),my(b.y));c.stroke()});
     c.strokeStyle='#e8590c';c.lineWidth=1.6;w.grains.forEach(([a,b])=>{c.beginPath();c.moveTo(mx(a.x),my(a.y));c.lineTo(mx(b.x),my(b.y));c.stroke()});
     if(V.s>3){const cx=mx((w.bb.x0+w.bb.x1)/2),cy=my((w.bb.y0+w.bb.y1)/2);c.fillStyle='#123';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(mkLabel(D.items[i]),cx,cy-9);
       if(w.g.hasGrain){const it=D.items[i],ang=(((it.r+w.g.ga*180/Math.PI)%180)+180)%180;if(Math.min(ang,180-ang)>1){c.fillStyle='#e8590c';c.fillText('⚠ خط الاتجاه',cx,cy+6)}}}});
@@ -1396,7 +1403,7 @@ function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const g={name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
+  const g={nt:mkNt(sides,cuts,poly).map(([a,b])=>[m(a),m(b)]),mir:lp0.open?[]:mkMirror(pc,sides,cuts).map(a=>a.map(m)),name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
 const mkSzName=t=>{const z=SIZES.find(z=>Math.abs(z.t-t)<1e-9);return z?z.n:''};
 const mkLabel=it=>{if(it.raw)return it.raw.name;const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
 // ---------- توليد القطع من المواصفات ----------
@@ -1465,7 +1472,7 @@ $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;c
 function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('الماركر فارغ');if(MK.bad.size&&!confirm('⚠ هناك قطع متداخلة أو خارج القماش. تصدير على كل حال؟'))return;
   const U=v=>Math.round(v*400),o=['IN','SP1','LT'];
   const line=(a,pp)=>{if(pp.length<2)return;o.push('PU'+U(pp[0].x)+','+U(pp[0].y));o.push('PD'+pp.slice(1).map(q=>U(q.x)+','+U(q.y)).join(','))};
-  MK.W.forEach((w,i)=>{if(!w)return;line(0,w.poly.concat([w.poly[0]]));w.segs.forEach(s=>line(0,s));
+  MK.W.forEach((w,i)=>{if(!w)return;line(0,w.poly.concat([w.poly[0]]));w.segs.forEach(s=>line(0,s));(w.nts||[]).forEach(([a,b])=>line(0,[a,b]));
     w.grains.forEach(([a,b])=>{line(0,[a,b]);const an=Math.atan2(b.y-a.y,b.x-a.x),k=.8,ar=(p,t)=>line(0,[{x:p.x-k*Math.cos(t-.4),y:p.y-k*Math.sin(t-.4)},p,{x:p.x-k*Math.cos(t+.4),y:p.y-k*Math.sin(t+.4)}]);ar(b,an);ar(a,an+Math.PI)});
     const nm=String(mkLabel(D.items[i])).replace(/[^\x20-\x7e]/g,'').replace(/[;\x03]/g,'').trim();if(nm){o.push('SI0.4,0.5','DI1,0','PU'+U((w.bb.x0+w.bb.x1)/2-nm.length*.2)+','+U((w.bb.y0+w.bb.y1)/2),'LB'+nm+'\x03')}});
   o.push('PU0,0','SP0');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([o.join(';')+';\n'],{type:'application/octet-stream'}));
