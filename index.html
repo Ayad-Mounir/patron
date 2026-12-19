@@ -998,7 +998,8 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
   const name=String.fromCharCode(...d.subarray(18,88)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
   const cut=segs.filter(s=>s.t===1&&s.pt.length>1);let closed=cut.length>2;if(closed){const ends=cut.flatMap(s=>[s.pt[0],s.pt[s.pt.length-1]]);closed=ends.every(q=>ends.filter(r=>same(q,r)).length===2)}
-  return{name,segs:segs.map(s=>({pt:s.pt,t:closed?s.t:0,grain:s.t!==1&&s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
+  let foldSeg=null;if(u16(142)===2){let bl=0;for(const s of segs)if(s.t===1&&s.pt.length===2){const L=Math.hypot(s.pt[0].x-s.pt[1].x,s.pt[0].y-s.pt[1].y);if(L>bl){bl=L;foldSeg=s}}}
+  return{name,segs:segs.map(s=>({fold:s===foldSeg,pt:s.pt,t:closed?s.t:0,grain:s.t!==1&&s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
 async function importGerber(files){try{const found=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
       for(const x of zipDir(buf).es){const g=gerberPiece(new Uint8Array(await readEntry(x)));if(g){g.z=z;g.rec=x.name;found.push(g)}}}
@@ -1009,13 +1010,13 @@ async function importGerber(files){try{const found=[];for(const file of files){c
   showModels(false);snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
-    const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
-    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.grain)l.g=1;else if(s.t===2&&!window.GB_NOT)l.i=1;
+    let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
+    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.fold)foldId=l.id;if(s.grain)l.g=1;else if(s.t===2&&!window.GB_NOT)l.i=1;
       const A=P(a),B=P(b),dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
     for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
-    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined});x+=w+8;rowH=Math.max(rowH,h)}
+    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined});x+=w+8;rowH=Math.max(rowH,h)}
   mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
 $('opn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
@@ -1396,12 +1397,20 @@ function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l;if
 function mkMirror(pc,sides,cs){if(!pc.mir)return[];const ax=LN(pc.mir);if(!ax)return[];const ai=sides.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);if(ai<0)return[];const c=cs[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2<1e-9)return[];
   const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}};return cs.filter((_,k)=>k!==ai).map(a=>a.map(R))}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
-  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;const segs0=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs0.push([poly[poly.length-1],poly[0]]);
+  const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;let segs0=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs0.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
+  let fold=null;
+  if(pc.mir&&lp&&!lp.open){const cs=lp.map(s=>s.c),ai=lp.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);
+    if(ai>=0){const c=cs[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
+      if(L2>1e-9){const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}},n=cs.length,Q=[];
+        for(let k=1;k<n;k++){const cc=cs[(ai+k)%n];(k===1?cc:cc.slice(1)).forEach(p=>Q.push(p))}
+        const Qr=Q.map(R).reverse();poly=Q.slice(0,-1).concat(Qr.slice(0,-1));
+        const half=cs.filter((_,k)=>k!==ai).concat(lp.extra||[]).concat(other.map(l=>pts(l)));
+        segs0=half.concat(half.map(a=>a.map(R)));fold={R,A,B}}}}
   const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const g={nt:lp?mkNt(lp,lp.map(s=>s.c),poly).map(([a,b])=>[m(a),m(b)]):[],mir:lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[],name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
+  const nt0=lp?mkNt(lp,lp.map(s=>s.c),poly):[],g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[[fold.A,fold.B].map(m)]:(lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[]),name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
