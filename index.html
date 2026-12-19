@@ -364,7 +364,8 @@ function draw(){
   drawPds(v);drawTools(v);
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
   const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
-  for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
+  const HID=smoothPts();
+  for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;if(mode!=='point'&&HID.has(p.id)&&!(sel&&sel.t==='p'&&sel.id===p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,first=!(W>50&&H>50)&&r.width>50&&r.height>50;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);if(first&&typeof doc!=='undefined'&&doc.pts&&doc.pts.length)fit();else draw()}
 function fit(){if(ensureGrains())save();if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
@@ -492,6 +493,14 @@ const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A
 const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
 const dirty=ids=>PC().forEach(p=>{if(p.gb&&p.ls.some(i=>ids.includes(i)))p.gb.dirty=1});
 const ptPos=r=>r&&(r.p?P(r.p):LN(r.l)&&LN(r.l).v?pts(LN(r.l))[r.i+1]:null);
+// نقاط الوصل الملساء على المنحنيات: تبقى موجودة لكنها لا تُرسم خارج وضعية «نقطة»
+let HIDC=null,HIDK=-1;
+function smoothPts(){const k=doc.lines.length+':'+doc.pts.length+':'+doc.lines.reduce((a,l)=>a+(l.v?l.v.length:0)+(l.h?1:0),0);if(HIDC&&HIDK===k&&HIDC.mv===doc.pts.map(p=>p.x+','+p.y).join('|'))return HIDC.set;
+  const by=new Map();for(const l of doc.lines){if(l.g||hidden(l))continue;for(const e of['a','b']){if(!by.has(l[e]))by.set(l[e],[]);by.get(l[e]).push([l,e])}}
+  const set=new Set();by.forEach((arr,id)=>{if(arr.length!==2)return;const dirs=arr.map(([l,e])=>{const c=pts(l);if(c.length<2)return null;const p=e==='a'?c[0]:c[c.length-1],q=e==='a'?c[1]:c[c.length-2],L=Math.hypot(q.x-p.x,q.y-p.y);return L<1e-9?null:{x:(q.x-p.x)/L,y:(q.y-p.y)/L}});
+    if(!dirs[0]||!dirs[1])return;const dot=-(dirs[0].x*dirs[1].x+dirs[0].y*dirs[1].y);if(dot>Math.cos(40*Math.PI/180))set.add(id)});
+  HIDC={set,mv:doc.pts.map(p=>p.x+','+p.y).join('|')};HIDK=k;return set}
+function hitVis(X,Y){const H=smoothPts();let best=null,bd=22;for(const p of doc.pts){if(H.has(p.id))continue;const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd&&doc.lines.some(l=>!l.g&&(l.a===p.id||l.b===p.id))){bd=d;best={p:p.id}}}return best}
 function hitAny(X,Y){let best=null,bd=24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
   doc.lines.forEach(l=>{if(hidden(l))return;t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
 function movePoint(r,x,y){if(r.p){const q=P(r.p);q.x=rd(x);q.y=rd(y);return}const l=LN(r.l),mid=pts(l).slice(1,-1);mid[r.i]={x,y};setV(l,mid)}
@@ -945,6 +954,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
     if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
+  if(mode==='mv'&&!document.body.classList.contains('full')){const r=hitVis(X,Y);if(r){psel=r;sel={t:'p',id:r.p};drag.kind='mv';return}}
   if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&!exm&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
