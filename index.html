@@ -151,7 +151,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="ptm">✥</button><button id="clr">🗑</button>
 </header>
 <div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
@@ -494,6 +494,7 @@ const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypo
 const dirty=ids=>PC().forEach(p=>{if(p.gb&&p.ls.some(i=>ids.includes(i)))p.gb.dirty=1});
 const ptPos=r=>r&&(r.p?P(r.p):LN(r.l)&&LN(r.l).v?pts(LN(r.l))[r.i+1]:null);
 // نقاط الوصل الملساء على المنحنيات: تبقى موجودة لكنها لا تُرسم خارج وضعية «نقطة»
+let PTM=false;
 let HIDC=null,HIDK=-1;
 function smoothPts(){const k=doc.lines.length+':'+doc.pts.length+':'+doc.lines.reduce((a,l)=>a+(l.v?l.v.length:0)+(l.h?1:0),0);if(HIDC&&HIDK===k&&HIDC.mv===doc.pts.map(p=>p.x+','+p.y).join('|'))return HIDC.set;
   const by=new Map();for(const l of doc.lines){if(l.g||hidden(l))continue;for(const e of['a','b']){if(!by.has(l[e]))by.set(l[e],[]);by.get(l[e]).push([l,e])}}
@@ -954,7 +955,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
     if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
-  if(mode==='mv'&&!document.body.classList.contains('full')){const r=hitVis(X,Y);if(r){psel=r;sel={t:'p',id:r.p};drag.kind='mv';return}}
+  if(mode==='mv'&&PTM&&!document.body.classList.contains('full')){const r=hitVis(X,Y);if(r){psel=r;sel={t:'p',id:r.p};drag.kind='mv';return}}
   if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const r=hitAny(X,Y);if(r){psel=r;drag.kind='mv'}}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&!exm&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
@@ -1128,6 +1129,7 @@ async function exportGbZip(pieces){if(!pieces.length)return toast('لا توجد
   const blob=await gbZipBuild(files,GB_ZC),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(pieces.length===1?(pieces[0].name.replace(/[^A-Za-z0-9_-]/g,'')||'piece'):'patron')+'-gerber.zip';a.click();
   toast('ZIP جربر: '+(files.length-2)+' قطعة'+(bad?' — '+bad+' غير مغلقة':''))}
 $('gbz').onclick=()=>exportGbZip(PC());
+$('ptm').onclick=()=>{PTM=!PTM;$('ptm').style.background=PTM?'#e8590c':'';$('ptm').style.color=PTM?'#fff':'';toast(PTM?'تحريك النقاط: اسحب أي نقطة (اضغط ✥ للإيقاف)':'تم إيقاف تحريك النقاط')}
 
 // ---- native Gerber ZIP export: the original archive is kept and only the edited coordinates are rewritten ----
 const idb=(mode,fn)=>new Promise((ok,no)=>{const r=indexedDB.open('patron-src',1);r.onupgradeneeded=()=>r.result.createObjectStore('z');r.onerror=()=>no(r.error);
