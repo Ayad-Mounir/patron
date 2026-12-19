@@ -995,7 +995,7 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   if(!segs||!segs.length)return null;
   const same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.02,isEnd=(q,self)=>segs.some(s=>s!==self&&(same(q,s.pt[0])||same(q,s.pt[s.pt.length-1])));
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
-  const name=String.fromCharCode(...d.subarray(18,96)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
+  const name=String.fromCharCode(...d.subarray(18,88)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
   return{name,segs:segs.map(s=>({pt:s.pt,grain:s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
 async function importGerber(files){try{const found=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
