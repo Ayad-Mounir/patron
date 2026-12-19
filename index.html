@@ -985,18 +985,19 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   const v=new DataView(d.buffer,d.byteOffset,d.byteLength),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true),hs=[];
   for(let i=124;i+14<d.length;i++)if(d[i]===11&&d[i+1]===4&&d[i+6]===12&&d[i+7]===4&&d[i+12]===13)hs.push(i);
   const groups=[[]];
-  hs.forEach((h,k)=>{const id=u32(h+2),L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
+  hs.forEach((h,k)=>{const id=u32(h+2),T=d[h-6],L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
     if(!mark(i))for(let j=i;j+18<=end;j++)if(mark(j)){const s=Math.abs(v.getInt32(j+2,true))+Math.abs(v.getInt32(j+6,true));if(s>100&&s<3e6&&(u16(j+10)===65535||(u16(j+10)>0&&u16(j+10)<4))){i=j;break}}
     let count=0;while(i+18<=end&&count<L/4+1&&mark(i)){const x=v.getInt32(i+2,true),y=v.getInt32(i+6,true),n=u16(i+10);count++;
       if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e6&&Math.abs(y)<3e6)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n,X:x,Y:y});
       i+=18;while(i<end&&!mark(i)&&!(d[i]===10&&d[i+1]===0))i++}
-    let g=groups[groups.length-1];if(g.length&&id<=g[g.length-1].id)groups.push(g=[]);g.push({id,pt})});
+    let g=groups[groups.length-1];if(g.length&&id<=g[g.length-1].id)groups.push(g=[]);g.push({id,pt,t:T})});
   const size=g=>g.reduce((s,x)=>s+x.pt.length,0),segs=groups.map(g=>g.filter(s=>s.pt.length>1)).sort((a,b)=>size(b)-size(a))[0];
   if(!segs||!segs.length)return null;
   const same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.02,isEnd=(q,self)=>segs.some(s=>s!==self&&(same(q,s.pt[0])||same(q,s.pt[s.pt.length-1])));
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
   const name=String.fromCharCode(...d.subarray(18,88)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
-  return{name,segs:segs.map(s=>({pt:s.pt,grain:s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
+  const cut=segs.filter(s=>s.t===1&&s.pt.length>1);let closed=cut.length>2;if(closed){const ends=cut.flatMap(s=>[s.pt[0],s.pt[s.pt.length-1]]);closed=ends.every(q=>ends.filter(r=>same(q,r)).length===2)}
+  return{name,segs:segs.map(s=>({pt:s.pt,t:closed?s.t:0,grain:s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
 async function importGerber(files){try{const found=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
       for(const x of zipDir(buf).es){const g=gerberPiece(new Uint8Array(await readEntry(x)));if(g){g.z=z;g.rec=x.name;found.push(g)}}}
@@ -1008,7 +1009,7 @@ async function importGerber(files){try{const found=[];for(const file of files){c
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
     const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
-    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.grain)l.g=1;
+    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.grain)l.g=1;else if(s.t===2&&!window.GB_NOT)l.i=1;
       const A=P(a),B=P(b),dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
