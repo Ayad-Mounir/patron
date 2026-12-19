@@ -1236,7 +1236,8 @@ const szb=document.createElement('button');szb.textContent='مقاسات';szb.cl
 szb.onclick=async()=>{SZ.on=!SZ.on;if(SZ.on){try{await loadSizes()}catch(e){toast('تعذر قراءة المقاسات: '+e.message)}if(![...SZ.c.values()].some(Boolean))toast('لا توجد مقاسات — افتح ملف جربر من جديد')}draw()};
 
 const GM=new Map();
-function gradeFor(pc){if(!pc.gb)return freshGrade(pc);const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return null;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);
+function noRules(pc){if(!pc.gb)return false;const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return false;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);if(!GM.has(k))GM.set(k,gradeMap(d,ov));const M=GM.get(k);return !M||!pc.gb.map.some(r=>M.G.pr.has(r.X+','+r.Y))}
+function gradeFor(pc){if(!pc.gb||noRules(pc))return freshGrade(pc);const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return null;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);
   if(!GM.has(k))GM.set(k,gradeMap(d,ov));const M=GM.get(k);if(!M)return null;const byP=new Map(),byV=new Map();
   for(const r of pc.gb.map){const o=M.out.get(r.X+','+r.Y);if(o)r.p?byP.set(r.p,o):byV.set(r.l+':'+r.i,o)}return{n:M.n,base:M.base,byP,byV,M,key}}
 // قطعة جديدة: القيم محفوظة على النقطة نفسها، وبقية النقاط بالتناسب
@@ -1253,7 +1254,7 @@ const geb=document.createElement('button');geb.textContent='تدريج';geb.clas
 const pan=document.createElement('div');pan.style.cssText='position:fixed;left:0;right:0;bottom:0;max-height:45vh;overflow:auto;background:#fff;color:#123;padding:10px;z-index:99;display:none;direction:rtl;box-shadow:0 -2px 10px #0004';document.body.append(pan);
 geb.onclick=async()=>{GE=!GE;SEL=[];GP.clear();selBar();pan.style.display='none';geb.style.background=GE?'#ffe066':'';if(GE){await loadSizes();SZ.on=true;toast('اضغط على نقطة لتعديل تدريجها')}draw()};
 const GP=new Map(),zero=()=>Array.from({length:6},()=>[0,0]);
-function ruleOf(pc,id){if(!pc.gb)return{cur:((doc.gr||{}).p||{})[id]||zero(),set:v=>{((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=v},del:()=>{if(doc.gr&&doc.gr.p)delete doc.gr.p[id]}};
+function ruleOf(pc,id){if(!pc.gb||noRules(pc))return{cur:((doc.gr||{}).p||{})[id]||zero(),set:v=>{((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=v},del:()=>{if(doc.gr&&doc.gr.p)delete doc.gr.p[id]}};
   const G=gradeFor(pc),r=G&&pc.gb.map.find(r=>r.p===id&&G.M.G.pr.has(r.X+','+r.Y));if(!r)return null;const rid=G.M.G.pr.get(r.X+','+r.Y),set=v=>{((doc.gr=doc.gr||{})[G.key]=doc.gr[G.key]||{})[rid]=v};
   return{rid,cur:G.M.G.rules.get(rid),set,del:()=>set(zero())}}
 const sbar=document.createElement('div');sbar.style.cssText='position:fixed;left:8px;right:8px;z-index:60;display:none;gap:6px;justify-content:center;direction:rtl';document.body.append(sbar);
