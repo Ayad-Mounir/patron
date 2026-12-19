@@ -1006,18 +1006,24 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   if(!segs||!segs.length)return null;
   const same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.02,isEnd=(q,self)=>segs.some(s=>s!==self&&(same(q,s.pt[0])||same(q,s.pt[s.pt.length-1])));
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
-  const name=String.fromCharCode(...d.subarray(18,88)).replace(/[^\x20-\x7e]+/g,' ').trim().split(' ').pop();
+  const name=String.fromCharCode(...d.subarray(21,88)).split('\0')[0].replace(/[^\x20-\x7e]/g,'').trim();
   const cut=segs.filter(s=>s.t===1&&s.pt.length>1);let closed=cut.length>2;if(closed){const ends=cut.flatMap(s=>[s.pt[0],s.pt[s.pt.length-1]]);closed=ends.every(q=>ends.filter(r=>same(q,r)).length===2)}
   let foldSeg=null;if(u16(142)===2){let bl=0;for(const s of segs)if(s.t===1&&s.pt.length===2){const L=Math.hypot(s.pt[0].x-s.pt[1].x,s.pt[0].y-s.pt[1].y);if(L>bl){bl=L;foldSeg=s}}}
   return{name,segs:segs.map(s=>({fold:s===foldSeg,pt:s.pt,t:closed?s.t:0,grain:s.t!==1&&s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
-async function importGerber(files){try{const found=[];for(const file of files){const buf=await file.arrayBuffer();
+// ماركر جاهز في ملف جربر (سجل نوع 12): اسم + قائمة قطع وكمياتها (بدون إحداثيات الترتيب)
+function gerberMarker(d){if(d.length<200||String.fromCharCode(...d.subarray(0,4))!=='XGGT'||d[122]!==12||d[123]!==0)return null;
+  let ne=21;while(ne<88&&d[ne]!==0)ne++;const name=String.fromCharCode(...d.subarray(21,ne)).trim(),items=[];let i=126;
+  for(;i+8<d.length;i++)if(d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0)break;
+  while(i+8<d.length&&d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0){const n=d[i+4]|d[i+5]<<8;if(!n||n>40)break;const nm=String.fromCharCode(...d.subarray(i+6,i+6+n)),q=d[i+7+n];items.push({n:nm,q:q||1});i+=7+n;let k=i;while(k+4<d.length&&!(d[k]===0x3d&&d[k+1]===0x2b&&d[k+2]===0&&d[k+3]===0)&&k-i<30)k++;if(d[k]===0x3d&&d[k+1]===0x2b)i=k;else break}
+  return items.length?{name,items}:null}
+async function importGerber(files){try{const found=[],mkDefs=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
-      for(const x of zipDir(buf).es){const g=gerberPiece(new Uint8Array(await readEntry(x)));if(g){g.z=z;g.rec=x.name;found.push(g)}}}
+      for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m)}}}
     else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
   if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
   const title=files[0].name.replace(/\.(zip|tmp)$/i,'').replace(/^[0-9a-f]{8}-/,'');
   if(doc.lines.length)newModel(title);else if(/^موديل \d+$/.test(curModel().name)){curModel().name=title;saveMeta()}
-  showModels(false);snapshot();let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
+  showModels(false);snapshot();if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
     let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
@@ -1539,6 +1545,7 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
 function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('لا توجد قطع');const S=mkSpec(),D=mkData();
   box.innerHTML='<div class="gh"><b>🧩 مواصفات الماركر</b><button data-a="x" style="min-width:44px;min-height:40px">✕</button></div>'
    +'<div class="gl">المقاسات (عدد الطبقات/الأطقم لكل مقاس)</div>'+SIZES.map((z,i)=>'<div class="mkr"><i style="width:12px;height:12px;border-radius:50%;background:'+z.c+';border:1px solid #0005"></i><span>'+szEsc(z.n)+(Math.abs(z.t-BT())<1e-9?' (أساسي)':'')+'</span><button data-a="sm" data-i="'+i+'">−</button><b id="sq'+i+'">'+(S.sz[z.t]||0)+'</b><button data-a="sp" data-i="'+i+'">+</button></div>').join('')
+   +((doc.mkdefs||[]).length?'<div class="gl" style="margin-top:8px">ماركرات جاهزة من ملف جربر (تملأ القطع والكميات)</div><div class="ga" style="flex-wrap:wrap">'+doc.mkdefs.map((m,i)=>'<button data-a="mdef" data-i="'+i+'">'+esc(m.name)+' ('+m.items.length+')</button>').join('')+'</div>':'')
    +'<div class="gl" style="margin-top:8px">القطع (عدد النسخ في الطقم الواحد)</div>'
    +ps.map((p,i)=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});return'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="pr" data-i="'+i+'" id="pr'+i+'" style="font-size:13px;min-width:70px;'+(e.pair?'background:#7c3aed;color:#fff':'')+'">↔ زوج</button><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">'+e.q+'</b><button data-a="p" data-i="'+i+'">+</button></div>'}).join('')
    +'<label class="mkp"><input type="checkbox" id="mkr180"'+(S.r180!==false?' checked':'')+'> السماح بتدوير 180° (القماش بلا اتجاه واحد)</label>'
@@ -1551,6 +1558,9 @@ $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;c
   if(a==='p'||a==='m'){const e2=S.pc[ps[i].id];e2.q=Math.max(0,Math.min(20,e2.q+(a==='p'?1:-1)));$('mq'+i).textContent=e2.q;return}
   if(a==='pr'){const e2=S.pc[ps[i].id];e2.pair=!e2.pair;b.style.background=e2.pair?'#7c3aed':'';b.style.color=e2.pair?'#fff':'';if(e2.pair&&e2.q<2){e2.q=2;$('mq'+i).textContent=2}return}
   if(a==='all'){ps.forEach((p,k)=>{S.pc[p.id].q=1;$('mq'+k).textContent=1});return}
+  if(a==='mdef'){const m=(doc.mkdefs||[])[i];if(!m)return;const nz=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,''),miss=[];ps.forEach(p=>{S.pc[p.id].q=0;S.pc[p.id].pair=false});
+    for(const it of m.items){const a1=nz(it.n),hit=ps.find(p=>nz(p.name)===a1)||ps.find(p=>{const b1=nz(p.name);return Math.min(a1.length,b1.length)>=4&&(b1.startsWith(a1)||a1.startsWith(b1))});if(hit)S.pc[hit.id].q=it.q;else miss.push(it.n)}
+    save();mkShowAdd();toast('ماركر '+m.name+': '+(m.items.length-miss.length)+' قطعة'+(miss.length?' — غير موجودة: '+miss.join(', '):''));return}
   S.r180=$('mkr180').checked;const gv=parseFloat($('mkgap').value);D.gap=gv>=0?gv:.5;
   if(a==='ok'||a==='auto'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
     if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}}};
