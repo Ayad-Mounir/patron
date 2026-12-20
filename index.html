@@ -325,10 +325,13 @@ function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))c
 function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
   for(const pc of PC().filter(p=>p.gb)){const ls=pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s),R=loopsOf(ls).loops;if(R.length<2||R[1].area<.6*R[0].area)continue;
     const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
+let SOLO=false;
 function draw(){
   if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
+  if(mode==='point'&&psub==='move'&&psel&&ptPos(psel)){const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();
+    if(I&&I.band.length>1){g.strokeStyle='#fff';g.lineWidth=3;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();SOLO=true;try{drawPds(v)}finally{SOLO=false}return}}
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
@@ -578,10 +581,10 @@ function ptTap(X,Y){if(mode==='notch'){
 function drawPds(v){
   // notches point to the inside of their piece
   const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
-  for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i)))),poly=seq&&cornersOf(seq).poly;
+  for(const l of SOLO?[]:doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i)))),poly=seq&&cornersOf(seq).poly;
     for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
-  if(mode!=='point'||psub==='move'||psub==='add')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
+  if(mode!=='point')return;if(psub!=='move'&&psub!=='add')for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke();
     {const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();if(I&&I.band.length>1){g.save();g.strokeStyle='rgba(255,140,0,.45)';g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();g.restore()}}
     [0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
