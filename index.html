@@ -330,8 +330,6 @@ function draw(){
   if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
-  if(mode==='point'&&psub==='move'&&psel&&ptPos(psel)){const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();
-    if(I&&I.band.length>1){g.strokeStyle='#fff';g.lineWidth=3;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();SOLO=true;try{drawPds(v)}finally{SOLO=false}return}}
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
