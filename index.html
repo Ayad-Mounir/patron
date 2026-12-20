@@ -522,7 +522,7 @@ function hitAny(X,Y,ends){let best=null,bd=ends?16:24;const t=(q,r)=>{const d=Ma
 // تحريك ما بين A وB فقط: النقط على محيط القطعة بين المرتكزين تتحرك بوزن خطي، وما خارجهما ثابت
 
 // عند التطبيق فقط: يُنشأ رأس حقيقي عند A وB إن كانا فوق خط (بدون تغيير شكل الخط)
-function ensureAnc(){for(const i of[0,1]){const a=ANC.p[i];if(!a)continue;let best=null,bd=.03;
+function ensureAnc(){return;for(const i of[0,1]){const a=ANC.p[i];if(!a)continue;let best=null,bd=.03;
     for(const l of doc.lines){if(l.g||hidden(l))continue;const c=pts(l);if(c.some(q=>Math.hypot(q.x-a.x,q.y-a.y)<.05))continue;const L=plen(c),d=nearT(c,a)*L,q=along(c,d),e=Math.hypot(q.x-a.x,q.y-a.y);if(e<bd){bd=e;best={l,d}}}
     if(!best)continue;const old=psel,op=ptPos(old),oid=old&&old.p;splitLine(best.l,best.d);const np=psel&&psel.p;
     if(oid)psel={p:oid};else if(op){let b2=null,b=1e-3;doc.lines.forEach(l=>{if(l.v&&!l.h)pts(l).slice(1,-1).forEach((q,k)=>{const e=Math.hypot(q.x-op.x,q.y-op.y);if(e<b){b=e;b2={l:l.id,k}}})});psel=b2&&{l:b2.l,i:b2.k}}
