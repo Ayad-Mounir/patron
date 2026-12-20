@@ -528,6 +528,7 @@ function ensureAnc(){return;for(const i of[0,1]){const a=ANC.p[i];if(!a)continue
     if(!best)continue;const old=psel,op=ptPos(old),oid=old&&old.p;splitLine(best.l,best.d);const np=psel&&psel.p;
     if(oid)psel={p:oid};else if(op){let b2=null,b=1e-3;doc.lines.forEach(l=>{if(l.v&&!l.h)pts(l).slice(1,-1).forEach((q,k)=>{const e=Math.hypot(q.x-op.x,q.y-op.y);if(e<b){b=e;b2={l:l.id,k}}})});psel=b2&&{l:b2.l,i:b2.k}}
     const q=np&&P(np);if(q)ANC.p[i]={x:q.x,y:q.y}}}
+function resnapAnc(){for(const i of[0,1]){const a=ANC.p[i];if(!a)continue;let bd=1e18,pos=null;for(const l of doc.lines){if(l.g||hidden(l))continue;const c=pts(l),q=along(c,nearT(c,a)*plen(c)),e=Math.hypot(q.x-a.x,q.y-a.y);if(e<bd){bd=e;pos=q}}if(pos)ANC.p[i]={x:Math.round(pos.x*100)/100,y:Math.round(pos.y*100)/100}}}
 let BL=null;
 function blendInfo(){if(!psel)return null;const A=ancPos(0),B=ancPos(1);if(!A||!B)return null;
   const pc=PC().find(p=>{const o=outlineOf(p);return o&&o.sides.some(s=>psel.p?(s.l.a===psel.p||s.l.b===psel.p):s.l.id===psel.l)});if(!pc)return null;
@@ -964,8 +965,8 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='nsub')nsub=b.dataset.v;
   else if(a==='par'){ANC={p:[null,null]}}
   else if(a==='pmd'&&psel){const g1=parseFloat(String($('pd1').value).replace(',','.')),e2=$('pd2'),g2=e2?parseFloat(String(e2.value).replace(',','.')):NaN;
-    if(!(g1>=0))return toast('أدخل المسافة');const r=ptSolve(g1,e2?g2:NaN);if(!r)return toast('هذه المسافات غير ممكنة (لا يوجد تقاطع)');ensureAnc();snapshot();{const I=blendInfo();if(I)blendMove(I,rd(r.x),rd(r.y));else movePoint(psel,rd(r.x),rd(r.y))}save();toast('تم تحريك النقطة')}
-  else if(a==='pmove'){const q=ptPos(psel),dx=val('mx'),dy=val('my');if(q&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy)){ensureAnc();snapshot();{const I=blendInfo();if(I)blendMove(I,q.x+dx,q.y+dy);else movePoint(psel,q.x+dx,q.y+dy)}save()}}
+    if(!(g1>=0))return toast('أدخل المسافة');const r=ptSolve(g1,e2?g2:NaN);if(!r)return toast('هذه المسافات غير ممكنة (لا يوجد تقاطع)');ensureAnc();snapshot();{const I=blendInfo();if(I)blendMove(I,rd(r.x),rd(r.y));else movePoint(psel,rd(r.x),rd(r.y))}resnapAnc();save();toast('تم تحريك النقطة')}
+  else if(a==='pmove'){const q=ptPos(psel),dx=val('mx'),dy=val('my');if(q&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy)){ensureAnc();snapshot();{const I=blendInfo();if(I)blendMove(I,q.x+dx,q.y+dy);else movePoint(psel,q.x+dx,q.y+dy)}resnapAnc();save()}}
   else if(a==='inmode')innerMode=innerMode===+b.dataset.v?0:+b.dataset.v;
   else if(a==='pmv'){const pc=curPiece(),dx=val('pmx'),dy=val('pmy');if(pc&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy))pcXform(pc,q=>({x:q.x+dx,y:q.y+dy}),h=>h);else toast('أدخل مسافة النقل X أو Y')}
   else if(a==='prot'){const pc=curPiece(),ang=val('pra');if(pc&&!isNaN(ang)){pcAng=ang;const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2,t=ang*Math.PI/180*(b.dataset.v==='r'?-1:1),c=Math.cos(t),s2=Math.sin(t);
@@ -1023,6 +1024,7 @@ cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(
   drag.moved=true;if(drag.kind!=='pan'){dragMove(X,Y);draw();sync()}else{view.ox=drag.ox+X-drag.X;view.oy=drag.oy+Y-drag.Y;draw()}};
 cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.size)pinch=null;return}
   if(!drag)return;const d=drag;drag=null;
+  if(d.kind==='mv'&&d.pre){resnapAnc();BL=null}
   if(!d.moved){const now=Date.now();
     if(lastTap&&now-lastTap.t<350&&Math.hypot(X-lastTap.X,Y-lastTap.Y)<35){const on=!document.body.classList.contains('full');
       if(on){if(past.length>lastTap.n){doc=JSON.parse(past.pop());save()}cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
