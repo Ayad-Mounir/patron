@@ -294,7 +294,7 @@ function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=fals
   if(k==='ofs'){poSet(X,Y);return}
   if(k==='rm'){RC.x=Math.round((wx(X)+drag.off.x)*2)/2;RC.y=Math.round((wy(Y)+drag.off.y)*2)/2;return}if(k==='fm')return freeMove(X,Y);
   if(k==='anc'){const me=ptPos(psel);let pos=null;const r0=hitAny(X,Y);if(r0){const q=ptPos(r0);if(q&&!(me&&Math.hypot(q.x-me.x,q.y-me.y)<1e-6))pos={x:q.x,y:q.y}}
-    if(!pos){const l=hitLn(X,Y);if(l&&!l.g){const c=pts(l);pos=along(c,alongAt(l,X,Y))}}
+    drag.ln=null;if(!pos){const l=hitLn(X,Y);if(l&&!l.g){const c=pts(l),dd=alongAt(l,X,Y);pos=along(c,dd);drag.ln={l:l.id,d:dd}}}
     if(!pos)pos={x:wx(X),y:wy(Y)};ANC.p[drag.i]={x:Math.round(pos.x*100)/100,y:Math.round(pos.y*100)/100};ptSyncD();return}
   if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);drag.off={x:q.x-wx(drag.X),y:q.y-wy(drag.Y)};BL=blendInfo()}
     {const tx=Math.round((wx(X)+drag.off.x)*10)/10,ty=Math.round((wy(Y)+drag.off.y)*10)/10;if(BL)blendMove(BL,tx,ty);else movePoint(psel,tx,ty)}ptSyncD();return}if(k[0]==='p')return pdrag(X,Y);
@@ -1012,6 +1012,7 @@ cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(
   drag.moved=true;if(drag.kind!=='pan'){dragMove(X,Y);draw();sync()}else{view.ox=drag.ox+X-drag.X;view.oy=drag.oy+Y-drag.Y;draw()}};
 cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.size)pinch=null;return}
   if(!drag)return;const d=drag;drag=null;
+  if(d.kind==='anc'&&d.moved&&d.ln&&LN(d.ln.l)){const old=psel,op=ptPos(old),oid=old&&old.p;splitLine(LN(d.ln.l),d.ln.d);const np=psel&&psel.p;if(np){if(oid)psel={p:oid};else if(op){let best=null,bd=1e-3;doc.lines.forEach(l=>{if(l.v&&!l.h)pts(l).slice(1,-1).forEach((q,i)=>{const e=Math.hypot(q.x-op.x,q.y-op.y);if(e<bd){bd=e;best={l:l.id,i}}})});psel=best}const q=P(np);if(q)ANC.p[d.i]={x:q.x,y:q.y}}ptSyncD();render();return}
   if(!d.moved){const now=Date.now();
     if(lastTap&&now-lastTap.t<350&&Math.hypot(X-lastTap.X,Y-lastTap.Y)<35){const on=!document.body.classList.contains('full');
       if(on){if(past.length>lastTap.n){doc=JSON.parse(past.pop());save()}cutSel=new Set(lastTap.cut);sel=lastTap.sel;pend=lastTap.pend;if(D&&lastTap.D)D=JSON.parse(lastTap.D)}lastTap=null;setFull(on);render();return}
