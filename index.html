@@ -294,7 +294,7 @@ function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=fals
   if(k==='ofs'){poSet(X,Y);return}
   if(k==='rm'){RC.x=Math.round((wx(X)+drag.off.x)*2)/2;RC.y=Math.round((wy(Y)+drag.off.y)*2)/2;return}if(k==='fm')return freeMove(X,Y);
   if(k==='anc'){const me=ptPos(psel);let pos=null;const r0=hitAny(X,Y,1);if(r0&&!smoothPts().has(r0.p)){const q=ptPos(r0);if(q&&!(me&&Math.hypot(q.x-me.x,q.y-me.y)<1e-6))pos={x:q.x,y:q.y}}
-    drag.ln=null;if(!pos){const l=hitLn(X,Y);if(l&&!l.g){const c=pts(l),dd=alongAt(l,X,Y);pos=along(c,dd);drag.ln={l:l.id,d:dd}}}
+    if(!pos){let bd=1e9;for(const l of doc.lines){if(l.g||hidden(l))continue;const c=pts(l),L=plen(c),d=nearT(c,{x:wx(X),y:wy(Y)})*L,q=along(c,d),e=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(e<bd){bd=e;pos=q}}}
     if(!pos)pos={x:wx(X),y:wy(Y)};ANC.p[drag.i]={x:Math.round(pos.x*100)/100,y:Math.round(pos.y*100)/100};ptSyncD();return}
   if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);ensureAnc();const q2=ptPos(psel);drag.off={x:q2.x-wx(drag.X),y:q2.y-wy(drag.Y)};BL=blendInfo()}
     {const tx=Math.round((wx(X)+drag.off.x)*10)/10,ty=Math.round((wy(Y)+drag.off.y)*10)/10;if(BL)blendMove(BL,tx,ty);else movePoint(psel,tx,ty)}ptSyncD();return}if(k[0]==='p')return pdrag(X,Y);
@@ -369,7 +369,8 @@ function draw(){
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
   const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
   const HID=smoothPts();
-  for(const p of doc.pts){if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;if(mode!=='point'&&HID.has(p.id)&&!(sel&&sel.t==='p'&&sel.id===p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
+  const solo=mode==='point'&&psub==='move'&&psel;
+  for(const p of doc.pts){if(solo)break;if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;if(mode!=='point'&&HID.has(p.id)&&!(sel&&sel.t==='p'&&sel.id===p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,first=!(W>50&&H>50)&&r.width>50&&r.height>50;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);if(first&&typeof doc!=='undefined'&&doc.pts&&doc.pts.length)fit();else draw()}
 function fit(){if(ensureGrains())save();if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
