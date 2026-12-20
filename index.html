@@ -529,6 +529,14 @@ function ensureAnc(){return;for(const i of[0,1]){const a=ANC.p[i];if(!a)continue
     if(oid)psel={p:oid};else if(op){let b2=null,b=1e-3;doc.lines.forEach(l=>{if(l.v&&!l.h)pts(l).slice(1,-1).forEach((q,k)=>{const e=Math.hypot(q.x-op.x,q.y-op.y);if(e<b){b=e;b2={l:l.id,k}}})});psel=b2&&{l:b2.l,i:b2.k}}
     const q=np&&P(np);if(q)ANC.p[i]={x:q.x,y:q.y}}}
 function resnapAnc(){for(const i of[0,1]){const a=ANC.p[i];if(!a)continue;let bd=1e18,pos=null;for(const l of doc.lines){if(l.g||hidden(l))continue;const c=pts(l),q=along(c,nearT(c,a)*plen(c)),e=Math.hypot(q.x-a.x,q.y-a.y);if(e<bd){bd=e;pos=q}}if(pos)ANC.p[i]={x:Math.round(pos.x*100)/100,y:Math.round(pos.y*100)/100}}}
+// الحبل: الإمساك بأي مكان على الخط بين الدبوسين (يُنشأ رأس هناك) وسحبه
+function ropeGrab(X,Y){const I=blendInfo();if(!I||I.band.length<2)return false;let bd=30,hit=null;
+  for(let i=1;i<I.band.length;i++){const p=I.band[i-1],q=I.band[i],ax=sx(p.x),ay=sy(p.y),dx=sx(q.x)-ax,dy=sy(q.y)-ay,l2=dx*dx+dy*dy||1e-9,u=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/l2)),e=Math.hypot(ax+u*dx-X,ay+u*dy-Y);if(e<bd){bd=e;hit={x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u}}}
+  if(!hit)return false;let best=null,be=1e9;
+  for(const l of I.sl){const c=pts(l);for(let k=0;k<c.length-1;k++){const p=c[k],q=c[k+1],dx=q.x-p.x,dy=q.y-p.y,l2=dx*dx+dy*dy;if(l2<1e-12)continue;const u=Math.max(0,Math.min(1,((hit.x-p.x)*dx+(hit.y-p.y)*dy)/l2)),x=p.x+u*dx,y=p.y+u*dy,e=Math.hypot(hit.x-x,hit.y-y);if(e<be){be=e;best={l,k,u,x,y,c}}}}
+  if(!best||be>.3)return false;const{l,k,u,c}=best;
+  if(u<.02||u>.98){const j=u<.02?k:k+1;if(j===0)psel={p:l.a};else if(j===c.length-1)psel={p:l.b};else psel={l:l.id,i:j-1};return true}
+  snapshot();const mids=c.slice(1,-1).map(q=>({x:q.x,y:q.y}));mids.splice(k,0,{x:best.x,y:best.y});dirty([l.id]);setV(l,mids);psel={l:l.id,i:k};return true}
 let BL=null;
 function blendInfo(){if(!psel)return null;const A=ancPos(0),B=ancPos(1);if(!A||!B)return null;
   const pc=PC().find(p=>{const o=outlineOf(p);return o&&o.sides.some(s=>psel.p?(s.l.a===psel.p||s.l.b===psel.p):s.l.id===psel.l)});if(!pc)return null;
@@ -550,7 +558,7 @@ function blendInfo(){if(!psel)return null;const A=ancPos(0),B=ancPos(1);if(!A||!
   const lines=new Set();ent.forEach(e=>{if(e.ref.l)lines.add(e.ref.l);else doc.lines.forEach(l=>{if((l.a===e.ref.p||l.b===e.ref.p)&&l.v&&!l.h)lines.add(l.id)})});
   const mids=[...lines].map(id=>[id,LM[id]?LM[id].map(q=>({x:q.x,y:q.y})):pts(LN(id)).slice(1,-1).map(q=>({x:q.x,y:q.y}))]);
   const band=[aN,...ent.filter(e=>e.d!==0).sort((a,b)=>a.d-b.d).map(e=>({x:e.x,y:e.y})),aP];
-  return{ent,mids,band,x0:V[ip].x,y0:V[ip].y}}
+  return{ent,mids,band,x0:V[ip].x,y0:V[ip].y,sl:o.sides.map(x=>x.l)}}
 function blendApply(I,dx,dy){const ov={};
   I.ent.forEach(e=>{const x=rd(e.x+e.w*dx),y=rd(e.y+e.w*dy);if(e.ref.p){const q=P(e.ref.p);q.x=x;q.y=y}else(ov[e.ref.l]=ov[e.ref.l]||{})[e.ref.i]={x,y}});
   I.mids.forEach(([id,ms])=>{const l=LN(id),m=ms.map((q,i)=>(ov[id]&&ov[id][i])||q);setV(l,m)})}
@@ -1016,7 +1024,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
     if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const q=psel&&ptPos(psel);let hi=-1,bd=34;if(psel)[0,1].forEach(i=>{const w=ancPos(i);if(!w)return;const d=Math.hypot(sx(w.x)-X,sy(w.y)-Y);if(d<bd){bd=d;hi=i}});
-    if(hi>=0){drag.kind='anc';drag.i=hi}else if(q&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv'}
+    if(hi>=0){drag.kind='anc';drag.i=hi}else if(q&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv';else if(psel&&ropeGrab(X,Y))drag.kind='mv'}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&!exm&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
