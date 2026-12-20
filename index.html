@@ -164,13 +164,13 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="draw" data-t="trim" data-ic="bclip">قص</button>
   <button data-s="draw" data-t="dline" data-ic="bdel">حذف خط</button>
   <button data-s="draw" data-t="ln" data-ic="bstr">خط</button>
+  <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
   <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
   <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
   <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
   <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
   <button data-s="edit" data-t="point" data-ic="bpt">تحريك نقطة</button>
-  <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
   <button style="display:none" data-t="corner" data-ic="bcor">Corner</button>
 </div>
@@ -802,9 +802,9 @@ function drawMirOf(pc,axId,col,w){const R=mirRefl(axId);if(!R)return;g.strokeSty
 function drawMir(v){for(const p of PC())if(p.mir)drawMirOf(p,p.mir,v('ink'),1.6);if(mode==='mirror'&&sside){const pc=curPiece();if(pc&&!(pc.mir===sside))drawMirOf(pc,sside,v('sel'),2.4)}}
 function cnSet(X,Y){const l=CN&&LN(CN.id);if(!l)return;const L=llen(l);CN.d=Math.max(.1,Math.min(L-.1,Math.round(alongAt(l,X,Y)*10)/10));cnSync()}
 function cnVals(){const l=LN(CN.id),L=llen(l),d=CN.rev?L-CN.d:CN.d;return{L,d,p:d/L*100}}
-function cnSync(){if(!CN||!LN(CN.id))return;const{d,p}=cnVals(),set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};set('cd',f(d));set('cp',f(p))}
+function cnSync(){if(!CN||!LN(CN.id))return;const{d,p}=cnVals(),set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};{const e=$('cd');if(e&&document.activeElement!==e&&!e.value)e.placeholder=f(d)}}
 function cnApply(){const l=CN&&LN(CN.id);if(!l)return toast('اضغط على الخط أولاً');const L=llen(l),d=CN.d;if(!(d>0&&d<L))return toast('المسافة بين 0 و '+f(L));snapshot();
-  const cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();setMode('mv');toast('تمت إضافة الكرانة')}
+  const cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();CN=null;render();toast('تمت إضافة الكرانة')}
 function cnDelAt(X,Y){let best=null,bd=26;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save();toast('تم حذف الكرانة')}}
 function drawCn(v){const l=CN&&LN(CN.id);if(!l)return;const c=pts(l);g.strokeStyle=v('sel');g.lineWidth=4;g.setLineDash([]);g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
   const L=plen(c),p=along(c,CN.d),p2=along(c,Math.min(L,CN.d+.2)),p1=along(c,Math.max(0,CN.d-.2));let tx=sx(p2.x)-sx(p1.x),ty=sy(p2.y)-sy(p1.y);const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;const X=sx(p.x),Y=sy(p.y);
@@ -871,7 +871,7 @@ function renderSheet(){
       +`<div class="hint">${ph==='l'?(n?'تم تحديد '+n+' خط — المس خطوطاً أخرى، أو اضغط «اختيار المحور»':'المس الخط أو الخطوط المراد عمل تماثل لها'):(LM&&LM.axis?'المحور محدد (متقطع أزرق) — اضغط تطبيق، أو المس محوراً آخر':'المس الخط المستقيم اللي غادي يكون محور التماثل')}</div>`
       +`<div class="r">${ph==='l'?btn('lmph','🎯 اختيار المحور','on','a',n?'':'disabled'):btn('lmph','↩ رجوع لاختيار الخطوط','','l')}${btn('lmok','✔ تطبيق','on','',LM&&LM.axis&&n?'':'disabled')}${btn('lmcancel','إلغاء')}</div>`}
   else if(mode==='cran'){h=`<div class="ttl">⊥ Cran — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
-    +(nsub==='del'?`<div class="hint">اضغط على الكرانة لحذفها</div>`:(CN&&LN(CN.id)?(()=>{const{d,p}=cnVals();return `<div class="r">${fl('cd','المسافة (سم)',f(d))}${fl('cp','النسبة %',f(p))}</div><div class="r">${btn('cnrev',CN.rev?'↔ من النهاية':'↔ من البداية')}${btn('cnmid','المنتصف')}</div><div class="r">${btn('cnok','✔ تطبيق','on')}${btn('cncancel','إلغاء')}</div><div class="hint">اضغط أو اسحب على الخط لتحديد الموضع</div>`})():`<div class="hint">اضغط على الخط لوضع الكرانة</div>`))}
+    +(nsub==='del'?`<div class="r">${btn('cncancel','✖ إلغاء الأيقونة')}</div><div class="hint">اضغط على الكرانة لحذفها</div>`:(CN&&LN(CN.id)?(()=>{const{d}=cnVals();return `<div class="r"><label>المسافة (سم)<input id="cd" inputmode="decimal" value="" placeholder="${f(d)}" autocomplete="off"></label></div><div class="r">${btn('cnok','✔ تطبيق','on')}${btn('cncancel','✖ إلغاء الأيقونة')}</div><div class="hint">اسحب على الخط لتحديد الموضع، أو اكتب المسافة ثم Enter</div>`})():`<div class="r">${btn('cncancel','✖ إلغاء الأيقونة')}</div><div class="hint">المس الخط واسحب لوضع الكرانة</div>`))}
   else if(mode==='grain')h=`<div class="ttl">⇧ Droit fil — خط الاتجاه (دروا في)</div>`+(GR?`<div class="r">${fl('gl','الطول (سم)',f(GR.len))}${fl('ga','الزاوية (°)',f(GR.ang))}</div><div class="r">${btn('grot','↺ 90°','','90')}${btn('grot','⇄ عكس السهم','','180')}${btn('grc','المنتصف')}</div><div class="r">${btn('grok','✔ تطبيق','on')}${btn('grcancel','إلغاء')}</div><div class="hint">اسحب الدائرة الوسطى لتحريك الخط، والطرف لتغيير الطول والزاوية</div>`:`<div class="hint">اضغط على القطعة لوضع خط الدروا في</div>`);
   else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
     h=mode==='dline'?`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ حذف ('+TG.ids.length+')','danger')}${btn('tgcancel','↺ تحديد آخر')}</div>`:'')+`<div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">المس الخطوط واحداً واحداً (المس خطاً مرة ثانية لإلغائه) ثم اضغط حذف</div>`:`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
@@ -1007,7 +1007,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   else if(id==='pl'&&D.type==='p'&&D.s){const n=perpN();if(n){D.typed=true;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)};D.pl=v}}
   fixPerp();draw();if(re)render();else sync()};
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='par'&&PO&&e.target&&e.target.id==='of'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=par]');if(bt)bt.click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='par'&&PO&&e.target&&e.target.id==='of'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=par]');if(bt)bt.click()}if(e.key==='Enter'&&mode==='cran'&&CN&&e.target&&e.target.id==='cd'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=cnok]');if(bt)bt.click()}});
 $('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
 $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
 
@@ -1021,7 +1021,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     else if(RC&&wx(X)>=RC.x&&wx(X)<=RC.x+RC.w&&wy(Y)>=RC.y&&wy(Y)<=RC.y+RC.h){drag.kind='rm';drag.off={x:RC.x-wx(X),y:RC.y-wy(Y)}}
     else{const p=dsnap(X,Y);rcAnchor={x:p.x,y:p.y};drag.kind='rs';drag.fresh=true}return}
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
-    if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
+    if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='cn';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='ofs';render();return}if(PO)drag.kind='ofs';return}
     if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const q=psel&&ptPos(psel);let hi=-1,bd=34;if(psel)[0,1].forEach(i=>{const w=ancPos(i);if(!w)return;const d=Math.hypot(sx(w.x)-X,sy(w.y)-Y);if(d<bd){bd=d;hi=i}});
     if(hi>=0){drag.kind='anc';drag.i=hi}else if(q&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv';else if(psel&&ropeGrab(X,Y))drag.kind='mv'}
