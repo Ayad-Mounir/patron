@@ -539,7 +539,7 @@ function blendInfo(){if(!psel)return null;const A=ancPos(0),B=ancPos(1);if(!A||!
   const sP=V[ip].s,oa=wrap(proj(A)-sP),ob=wrap(proj(B)-sP);let oN,oP,aN,aP;
   if(oa<0&&ob>0){oN=oa;oP=ob;aN=A;aP=B}else if(ob<0&&oa>0){oN=ob;oP=oa;aN=B;aP=A}else return null;
   if(oP-oN<1e-6||oN>-1e-6||oP<1e-6)return null;
-  const ent=[];V.forEach((q,i)=>{const d=wrap(q.s-sP);let w=0;if(i===ip)w=1;else if(d>0&&d<oP)w=1-d/oP;else if(d<0&&d>oN)w=1-d/oN;if(w>0&&q.ref)ent.push({ref:q.ref,x:q.x,y:q.y,w,d})});
+  const ent=[];V.forEach((q,i)=>{const d=wrap(q.s-sP);let w=0;if(i===ip)w=1;else if(d>0&&d<oP)w=(1+Math.cos(Math.PI*d/oP))/2;else if(d<0&&d>oN)w=(1+Math.cos(Math.PI*d/oN))/2;if(w>0&&q.ref)ent.push({ref:q.ref,x:q.x,y:q.y,w,d})});
   const lines=new Set();ent.forEach(e=>{if(e.ref.l)lines.add(e.ref.l);else doc.lines.forEach(l=>{if((l.a===e.ref.p||l.b===e.ref.p)&&l.v&&!l.h)lines.add(l.id)})});
   const mids=[...lines].map(id=>[id,pts(LN(id)).slice(1,-1).map(q=>({x:q.x,y:q.y}))]);
   const band=[aN,...ent.filter(e=>e.d!==0).sort((a,b)=>a.d-b.d).map(e=>({x:e.x,y:e.y})),aP];
