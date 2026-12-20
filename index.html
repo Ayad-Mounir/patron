@@ -856,15 +856,10 @@ function renderSheet(){
     if(!D)h=`<div class="ttl">✏️ خط — اختر النوع</div><div class="r">${btn('dtype','━ مستقيم','on','s')}${btn('dtype','⌒ منحني','on','c')}${btn('dtype','⊥ عمودي','on','p')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
     else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
-      if(D.type==='p')h=`<div class="r">${btn('dtype','━ مستقيم','','s')}${btn('dtype','⌒ منحني','','c')}${btn('dtype','⊥ عمودي','on','p')}</div>`+(S&&S.line?`<div class="r">${fl('ds','موضع البداية على الخط (سم)',f(dpos(S)))}${btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية')}</div>
-        <div class="r">${btn('pat','أول الخط','','0')}${btn('pat','المنتصف','','h')}${btn('pat','آخر الخط','','1')}</div>
-        <div class="r">${fl('pl','الطول (سم)',D.pl===undefined?'':f(D.pl))}${fl('pa','الزاوية (°)',f(D.ang||90))}</div>
-        <div class="r">${btn('pflip2','⇄ قلب الجهة')}${btn('pstep','−1','','-1')}${btn('pstep','+1','','1')}</div>
-        <div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dreset','↺ خط آخر')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div>`;
-      else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${btn('dtype','⊥ عمودي','','p')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
-      +pr('s','🟢 البداية',S,'ds')+pr('e','🔴 النهاية',E,'de')
-      +(S&&E?`<div class="r">${fl('dx','X (+ يمين / − يسار)',f(E.x-S.x))}${fl('dy','Y (+ أعلى / − أسفل)',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء (سم)',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على خط لوضع نقطة البداية':'اضغط مكان النهاية أو على خط آخر'}</div>`)
-      +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dreset','↺ خط آخر')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div>`}}
+      if(D.type==='p')h=`<div class="r">${btn('dtype','━ مستقيم','','s')}${btn('dtype','⌒ منحني','','c')}${btn('dtype','⊥ عمودي','on','p')}</div>`+(S&&S.line?`<div class="r">${fl('pl','الطول (سم)',D.pl===undefined?'':f(D.pl))}${btn('pflip2','⇄ قلب الجهة')}</div><div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','✖ إلغاء')}</div>`;
+      else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${btn('dtype','⊥ عمودي','','p')}</div>`
+      +(S&&E?`<div class="r">${fl('dx','X',f(E.x-S.x))}${fl('dy','Y',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على الرسم لوضع نقطة البداية':'اضغط مكان النهاية'}</div>`)
+      +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','✖ إلغاء')}</div>`}}
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r"><label>العرض (سم)<input id="rw" inputmode="decimal" value="" placeholder="${f(RC.w)}" autocomplete="off"></label><label>الطول (سم)<input id="rh" inputmode="decimal" value="" placeholder="${f(RC.h)}" autocomplete="off"></label></div><div class="r"><label>Piece name (English only) — اسم القطعة بالإنجليزية<input id="rn" inputmode="text" dir="ltr" lang="en" maxlength="16" placeholder="e.g. FRONT" autocapitalize="characters" autocomplete="off" value="${rcName.replace(/"/g,'&quot;')}"></label></div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
@@ -939,7 +934,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='act'&&D)D.act=b.dataset.v;
   else if(a==='dgo'&&D&&D.s&&D.e){if(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)<1e-3)return toast('نقطتا البداية والنهاية متطابقتان');
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
-    save();D=null;sel=null;render();toast('تم الرسم')}
+    save();D={type:D.type,s:null,e:null,k:0,hu:0,act:'s'};sel=null;render();toast('تم الرسم')}
   else if(a==='tcancel'){pend=null;sel=null}
   else if(a==='tstop'){pend=null;sel=null;setMode('mv')}
   else if(a==='tapply')trimApply();
