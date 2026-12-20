@@ -162,6 +162,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="draw" data-t="rect" data-ic="brect">مستطيل</button>
   <button data-s="draw" data-t="par" data-ic="boff">موازٍ</button>
   <button data-s="draw" data-t="trim" data-ic="bclip">قص</button>
+  <button data-s="draw" data-t="dline" data-ic="bdel">حذف خط</button>
   <button data-s="draw" data-t="ln_s" data-ic="bstr">خط</button>
   <button data-s="draw" data-t="ln_c" data-ic="bcur">منحنى</button>
   <button data-s="draw" data-t="ln_p" data-ic="bprp">عمودي</button>
@@ -758,13 +759,13 @@ function drawPo(v){const l=PO&&LN(PO.id);if(!l)return;g.strokeStyle=v('sel');g.l
   const t=f(PO.d);g.font='700 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+14,cx=sx(mid.x),cy=sy(mid.y);g.fillStyle='#fff';g.globalAlpha=.92;g.fillRect(cx-w/2,cy-11,w,22);g.globalAlpha=1;g.strokeStyle=v('sel');g.lineWidth=1;g.strokeRect(cx-w/2,cy-11,w,22);g.fillStyle=v('sel');g.fillText(t,cx,cy)}
 const TGM=['dline','dpoint','dpiece','ext'];
 function tgTap(X,Y){let l=hitLn(X,Y);
-  if(mode==='dline'){TG=l?{k:'l',ids:[l.id]}:null;return}
+  if(mode==='dline'){if(!l)return;if(!TG||TG.k!=='l')TG={k:'l',ids:[]};const i=TG.ids.indexOf(l.id);if(i>=0)TG.ids.splice(i,1);else TG.ids.push(l.id);if(!TG.ids.length)TG=null;return}
   if(mode==='dpoint'){const r=hitAny(X,Y);TG=r?{k:'p',r}:null;return}
   if(mode==='ext'){if(!l)return;if(l.s&&l.of)l=LN(l.of)||l;if(!TG)TG={k:'x',ids:[]};const i=TG.ids.indexOf(l.id);if(i>=0)TG.ids.splice(i,1);else TG.ids.push(l.id);if(!TG.ids.length)TG=null;return}
   const own=l&&PC().find(p=>p.ls.includes(l.id)),pc=own||pickPiece(X,Y);let ids=pc?[...pc.ls]:l?[...piece(l)]:null;
   if(!ids||!ids.length){TG=null;return}TG={k:'c',ids}}
 function tgApply(){if(!TG)return toast('اضغط على العنصر أولاً');const n0=past.length;
-  if(TG.k==='l'){snapshot();doc.lines=doc.lines.filter(l=>l.id!==TG.ids[0]);clean();save()}
+  if(TG.k==='l'){snapshot();const rm=new Set(TG.ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();save();TG=null;render();return toast('تم حذف '+rm.size+' خط')}
   else if(TG.k==='c'){snapshot();const rm=new Set(TG.ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();cutSel=new Set();save()}
   else if(TG.k==='p'){deletePoint(TG.r);if(past.length===n0)return}
   else if(TG.k==='x'){cutSel=new Set(TG.ids);extract(false);if(past.length===n0)return}
@@ -880,7 +881,7 @@ function renderSheet(){
     +(nsub==='del'?`<div class="hint">اضغط على الكرانة لحذفها</div>`:(CN&&LN(CN.id)?(()=>{const{d,p}=cnVals();return `<div class="r">${fl('cd','المسافة (سم)',f(d))}${fl('cp','النسبة %',f(p))}</div><div class="r">${btn('cnrev',CN.rev?'↔ من النهاية':'↔ من البداية')}${btn('cnmid','المنتصف')}</div><div class="r">${btn('cnok','✔ تطبيق','on')}${btn('cncancel','إلغاء')}</div><div class="hint">اضغط أو اسحب على الخط لتحديد الموضع</div>`})():`<div class="hint">اضغط على الخط لوضع الكرانة</div>`))}
   else if(mode==='grain')h=`<div class="ttl">⇧ Droit fil — خط الاتجاه (دروا في)</div>`+(GR?`<div class="r">${fl('gl','الطول (سم)',f(GR.len))}${fl('ga','الزاوية (°)',f(GR.ang))}</div><div class="r">${btn('grot','↺ 90°','','90')}${btn('grot','⇄ عكس السهم','','180')}${btn('grc','المنتصف')}</div><div class="r">${btn('grok','✔ تطبيق','on')}${btn('grcancel','إلغاء')}</div><div class="hint">اسحب الدائرة الوسطى لتحريك الخط، والطرف لتغيير الطول والزاوية</div>`:`<div class="hint">اضغط على القطعة لوضع خط الدروا في</div>`);
   else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
-    h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
+    h=mode==='dline'?`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ حذف ('+TG.ids.length+')','danger')}${btn('tgcancel','↺ تحديد آخر')}</div>`:'')+`<div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">المس الخطوط واحداً واحداً (المس خطاً مرة ثانية لإلغائه) ثم اضغط حذف</div>`:`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
   else if(mode==='trim')h=`<div class="ttl">✂️ Clip — قص</div>`+(pend?`<div class="r">${btn('tapply','✔ تطبيق','on')}${btn('tcancel','↺ تحديد آخر')}</div><div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">${pend.cl?'اضغط تطبيق للقص عند الدائرة الخضراء، أو المس خطاً قاطعاً آخر':'اضغط على الخط القاطع (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيُقص'}</div>`:`<div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
   else if(mode==='piece'){const ids=[...cutSel].filter(LN),R=cutRes,pcm=curPiece(),m=PC().length;
     if(pcm){const C=pcInfo&&pcInfo.get(pcm.id),G=pcGeom(pcm);
