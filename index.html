@@ -293,6 +293,7 @@ function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=fals
   if(k==='gh'){const dx=wx(X)-GR.cx,dy=wy(Y)-GR.cy;let an=Math.atan2(dy,dx)*180/Math.PI;const sn=Math.round(an/45)*45;if(Math.abs(an-sn)<4)an=sn;GR.ang=Math.round(an*10)/10;GR.len=Math.max(1,Math.round(Math.hypot(dx,dy)*2*2)/2);return}
   if(k==='ofs'){poSet(X,Y);return}
   if(k==='rm'){RC.x=Math.round((wx(X)+drag.off.x)*2)/2;RC.y=Math.round((wy(Y)+drag.off.y)*2)/2;return}if(k==='fm')return freeMove(X,Y);
+  if(k==='anc'){const sd=ancLine(drag.i);if(!sd)return;const l=sd.l,d0=alongAt(l,X,Y),Lw=plen(pts(l)),dF=sd.far===l.a?d0:Lw-d0;ANC.d[drag.i]=Math.max(0,Math.min(sd.L,Math.round(dF*10)/10));ptSyncD();return}
   if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);drag.off={x:q.x-wx(drag.X),y:q.y-wy(drag.Y)}}
     movePoint(psel,Math.round((wx(X)+drag.off.x)*10)/10,Math.round((wy(Y)+drag.off.y)*10)/10);ptSyncD();return}if(k[0]==='p')return pdrag(X,Y);
   if(k==='ds'){D.s=D.s.line&&LN(D.s.line)?dproj(LN(D.s.line),X,Y):dsnap(X,Y);fixPerp()}
@@ -493,9 +494,11 @@ function nearT(c,q){let best=1e9,at=0,run=0;for(let i=1;i<c.length;i++){const p=
 const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A.y;return[(x*dx+y*dy)/L2,(y*dx-x*dy)/L2]};
 const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
 const dirty=ids=>PC().forEach(p=>{if(p.gb&&p.ls.some(i=>ids.includes(i)))p.gb.dirty=1});
-let ANC={a:null,b:null,pick:null};
+let ANC={d:[0,0]};
 function ptNb(id){const ns=[];for(const l of doc.lines){if(l.g||hidden(l))continue;if(l.a===id&&!ns.includes(l.b))ns.push(l.b);else if(l.b===id&&!ns.includes(l.a))ns.push(l.a)}return ns.slice(0,2)}
-function ancPos(i){const k=i?'b':'a';if(ANC[k])return ANC[k];const ns=psel&&psel.p?ptNb(psel.p):[];return ns[i]?P(ns[i]):null}
+function ptSides(id){const r=[];for(const l of doc.lines){if(l.g||hidden(l))continue;if(l.a===id||l.b===id)r.push(l)}return r.slice(0,2)}
+function ancLine(i){const l=psel&&psel.p?ptSides(psel.p)[i]:null;if(!l)return null;const c=pts(l),far=l.a===psel.p?l.b:l.a,o=l.b===psel.p?c:c.slice().reverse();return{l,far,o,L:plen(o)}}
+function ancPos(i){const s=ancLine(i);if(!s)return null;return along(s.o,Math.min(ANC.d[i]||0,s.L))}
 function ptSolve(id,d1,d2){const P0=P(id),A=ancPos(0),B=ancPos(1);if(!A)return null;
   if(!B||!(d2>=0)){const dx=P0.x-A.x,dy=P0.y-A.y,L=Math.hypot(dx,dy)||1;return{x:A.x+dx/L*d1,y:A.y+dy/L*d1}}
   const dx=B.x-A.x,dy=B.y-A.y,D=Math.hypot(dx,dy);if(D<1e-9||D>d1+d2+1e-9||D<Math.abs(d1-d2)-1e-9)return null;
@@ -539,11 +542,7 @@ function ptTap(X,Y){if(mode==='notch'){
     const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();const L=llen(l),cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();
     const e=Math.min(d,L-d);toast('كرانة على '+f(e)+' سم ('+f(e/L*100)+'%) من الطرف');return}
   if(psub==='add'){const l=hitLn(X,Y);if(!l)return;const d=wanted(l,X,Y);if(d!==null)splitLine(l,d);return}
-  if(psub==='move'&&ANC.pick&&psel&&psel.p){const k=ANC.pick;let pos=null;const r0=hitAny(X,Y);
-    if(r0&&!(r0.p===psel.p)){const q=ptPos(r0);if(q)pos={x:q.x,y:q.y}}
-    if(!pos){const l=hitLn(X,Y);if(l&&!l.g){const c=pts(l);pos=along(c,alongAt(l,X,Y))}}
-    if(!pos)return toast('اضغط على نقطة أو على ضلع');ANC[k]={x:pos.x,y:pos.y};ANC.pick=null;toast('تم تحديد النقطة '+k.toUpperCase());return}
-  const r=hitAny(X,Y);if(psub==='del'){if(r)deletePoint(r);return}if(!(r&&psel&&r.p&&r.p===psel.p)){ANC={a:null,b:null,pick:null}}psel=r;sheetOpen=sheetOpen||!!r}
+  const r=hitAny(X,Y);if(psub==='del'){if(r)deletePoint(r);return}if(!(r&&psel&&r.p&&r.p===psel.p)){ANC={d:[0,0]}}psel=r;sheetOpen=sheetOpen||!!r}
 function drawPds(v){
   // notches point to the inside of their piece
   const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
@@ -552,10 +551,10 @@ function drawPds(v){
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
   if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke()
-    if(psel.p)[0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
+    if(psel.p)[0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const sd=ancLine(i);if(sd){g.save();g.strokeStyle=i?'#7c3aed':'#e8590c';g.globalAlpha=.45;g.lineWidth=6;g.beginPath();sd.o.forEach((z,k)=>g[k?'lineTo':'moveTo'](sx(z.x),sy(z.y)));g.stroke();g.restore()}const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
       g.save();g.strokeStyle=g.fillStyle=i?'#7c3aed':'#e8590c';g.lineWidth=2.4;g.setLineDash([7,5]);g.beginPath();g.moveTo(X1,Y1);g.lineTo(sx0,sy0);g.stroke();g.setLineDash([]);
       g.beginPath();g.moveTo(sx0,sy0);g.lineTo(sx0+ux*14-uy*6,sy0+uy*14+ux*6);g.lineTo(sx0+ux*14+uy*6,sy0+uy*14-ux*6);g.closePath();g.fill();
-      g.beginPath();g.arc(X1,Y1,9,0,7);g.stroke();const t=(i?'B ':'A ')+f(Math.hypot(q.x-N.x,q.y-N.y)),mx=(X0+X1)/2,my=(Y0+Y1)/2;g.font='700 12px system-ui';const w=g.measureText(t).width+10;g.fillRect(mx-w/2,my-9,w,18);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my);g.restore()})}}
+      g.setLineDash([]);g.lineWidth=3;g.beginPath();g.arc(X1,Y1,13,0,7);g.stroke();g.globalAlpha=.25;g.fill();g.globalAlpha=1;g.fillStyle=g.strokeStyle;g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(i?'B':'A',X1,Y1-22);const t=(i?'B ':'A ')+f(Math.hypot(q.x-N.x,q.y-N.y)),mx=(X0+X1)/2,my=(Y0+Y1)/2;g.font='700 12px system-ui';const w=g.measureText(t).width+10;g.fillRect(mx-w/2,my-9,w,18);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my);g.restore()})}}
 
 // ---- PDS style menus ----
 const Y='<path class="y" d="M5 6H27V26H5Z"/>',ic=s=>`<svg viewBox="0 0 32 32" aria-hidden="true">${s}</svg>`,
@@ -783,7 +782,7 @@ function svgOf(ps){let x=1;const H2=Math.max(...ps.map(p=>p.h))+2;
     +`<text x="${f(ox+p.w/2)}" y="${f(H2-1-p.h/2)}" font-size="0.9" text-anchor="middle" fill="#000" stroke="none">${esc(p.name)}</text>`}).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(x-2)}cm" height="${f(H2)}cm" viewBox="0 0 ${f(x-2)} ${f(H2)}"><g fill="none" stroke="#000" stroke-width=".05">${body}</g></svg>`}
 function dlSvg(svg,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=String(name).replace(/[^\w\u0600-\u06FF-]+/g,'_')+'.svg';a.click();toast('تم التصدير بمقاس 1:1 سم')}
-function setMode(m){mode=m;CN=null;LM=null;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;ANC={a:null,b:null,pick:null};pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
+function setMode(m){mode=m;CN=null;LM=null;GR=null;RC=null;PO=null;TG=null;rcName='';lsel=null;sside=null;mpts=[];mres='';psel=null;ANC={d:[0,0]};pdist='';inner.clear();innerMode=0;sheetOpen=m!=='piece'&&m!=='mv';pend=null;D=null;sel=null;if(m!=='piece'&&m!=='mv')cutSel=new Set();render()}
 
 // ---- fixed panel ----
 function renderSheet(){
@@ -795,7 +794,7 @@ function renderSheet(){
   if(mode==='point'){const q=ptPos(psel);h=`<div class="ttl">⊙ Point — النقطة</div><div class="r">${btn('psub','Add إضافة',psub==='add'?'on':'','add')}${btn('psub','Move تحريك',psub==='move'?'on':'','move')}${btn('psub','Delete حذف',psub==='del'?'on':'','del')}</div>`
     +(psub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على الخط</div>`
     :psub==='del'?`<div class="hint">اضغط على النقطة</div>`
-    :q&&psel.p&&ptNb(psel.p).length?(()=>{const p0=psel.p,P0=P(p0),dd=[0,1].map(i=>{const q=ancPos(i);return q?f(Math.hypot(P0.x-q.x,P0.y-q.y)):null});return`<div class="r">${fl('pd1','المسافة من A (سم)',dd[0])}${dd[1]!==null?fl('pd2','المسافة من B (سم)',dd[1]):''}</div><div class="r">${btn('pmd','✔ تطبيق المسافات','on')}</div><div class="r">${btn('pa','🎯 تحديد A',ANC.pick==='a'?'on':'')}${btn('pb','🎯 تحديد B',ANC.pick==='b'?'on':'')}${btn('par','↺ الجارتان')}</div><div class="r">${fl('mx','إزاحة X','0')}${fl('my','إزاحة Y','0')}${btn('pmove','تحريك')}</div><div class="hint">${ANC.pick?'اضغط على نقطة أو على الضلع لتحديد '+ANC.pick.toUpperCase():'A وB هما نقطتا الارتكاز. غيّرهما بـ🎯 ثم اضغط على الضلع. السحب فقط من النقطة المحددة'}</div>`})()
+    :q&&psel.p&&ptSides(psel.p).length?(()=>{const p0=psel.p,P0=P(p0),dd=[0,1].map(i=>{const q=ancPos(i);return q?f(Math.hypot(P0.x-q.x,P0.y-q.y)):null});return`<div class="r">${fl('pd1','المسافة من A (سم)',dd[0])}${dd[1]!==null?fl('pd2','المسافة من B (سم)',dd[1]):''}</div><div class="r">${btn('pmd','✔ تطبيق المسافات','on')}${btn('par','↺ إرجاع A وB')}</div><div class="r">${fl('mx','إزاحة X','0')}${fl('my','إزاحة Y','0')}${btn('pmove','تحريك')}</div><div class="hint">اسحب A وB على الضلعين لتحديد نقطتي الارتكاز، ثم اكتب المسافتين وطبّق. السحب من النقطة نفسها يحركها</div>`})()
     :q?`<div class="r">${fl('mx','X (+ يمين / − يسار)','0')}${fl('my','Y (+ أعلى / − أسفل)','0')}</div><div class="r">${btn('pmove','تحريك النقطة','on')}</div>`:`<div class="hint">اسحب النقطة، أو اضغط عليها لكتابة المسافة</div>`)}
   else if(mode==='notch')h=`<div class="ttl">⊥ Notch — الكرانة</div><div class="r">${btn('nsub','Add إضافة',nsub==='add'?'on':'','add')}${btn('nsub','Delete حذف',nsub==='del'?'on':'','del')}</div>`
     +(nsub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
@@ -926,10 +925,11 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='noseam'){const pc=curPiece();if(pc){snapshot();if(removeSeam(pc)){pc.ls.forEach(i=>{const l=LN(i);if(l)delete l.sd});cutSel=new Set(pc.ls);save()}else toast('لا توجد خياطة مضافة')}}
   else if(a==='psub'){psub=b.dataset.v;psel=null}
   else if(a==='nsub')nsub=b.dataset.v;
-  else if(a==='pa'||a==='pb'){ANC.pick=ANC.pick===a[1]?null:a[1]}
-  else if(a==='par'){ANC={a:null,b:null,pick:null}}
+  else if(a==='par'){ANC={d:[0,0]}}
   else if(a==='pmd'&&psel&&psel.p){const g1=parseFloat(String($('pd1').value).replace(',','.')),e2=$('pd2'),g2=e2?parseFloat(String(e2.value).replace(',','.')):NaN;
-    if(!(g1>=0))return toast('أدخل المسافة');const r=ptSolve(psel.p,g1,e2?g2:NaN);if(!r)return toast('هذه المسافات غير ممكنة (لا يوجد تقاطع)');snapshot();movePoint(psel,rd(r.x),rd(r.y));save();toast('تم تحريك النقطة')}
+    if(!(g1>=0))return toast('أدخل المسافة');const r=ptSolve(psel.p,g1,e2?g2:NaN);if(!r)return toast('هذه المسافات غير ممكنة (لا يوجد تقاطع)');const keep=[0,1].map(i=>ancPos(i));snapshot();movePoint(psel,rd(r.x),rd(r.y));
+    keep.forEach((w,i)=>{const sd=ancLine(i);if(!w||!sd)return;let run=0,best=1e9,at=0;for(let k=1;k<sd.o.length;k++){const a=sd.o[k-1],b=sd.o[k],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((w.x-a.x)*dx+(w.y-a.y)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(w.x-a.x-t*dx,w.y-a.y-t*dy),n=Math.hypot(dx,dy);if(d<best){best=d;at=run+t*n}run+=n}ANC.d[i]=Math.round(at*10)/10});
+    save();toast('تم تحريك النقطة')}
   else if(a==='pmove'){const q=ptPos(psel),dx=val('mx'),dy=val('my');if(q&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy)){snapshot();movePoint(psel,q.x+dx,q.y+dy);save()}}
   else if(a==='inmode')innerMode=innerMode===+b.dataset.v?0:+b.dataset.v;
   else if(a==='pmv'){const pc=curPiece(),dx=val('pmx'),dy=val('pmy');if(pc&&!isNaN(dx)&&!isNaN(dy)&&(dx||dy))pcXform(pc,q=>({x:q.x+dx,y:q.y+dy}),h=>h);else toast('أدخل مسافة النقل X أو Y')}
@@ -977,7 +977,8 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
     if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
     if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
-    if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const q=psel&&ptPos(psel);if(q&&!ANC.pick&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv'}
+    if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const q=psel&&ptPos(psel);let hi=-1,bd=34;if(psel&&psel.p)[0,1].forEach(i=>{const w=ancPos(i);if(!w)return;const d=Math.hypot(sx(w.x)-X,sy(w.y)-Y);if(d<bd){bd=d;hi=i}});
+    if(hi>=0){drag.kind='anc';drag.i=hi}else if(q&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv'}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
     if((r.k==='pan'||r.k==='pm')&&!exm&&(cur||!cutSel.size)){const pc=pickPiece(X,Y);if(pc&&!(pcTool==='edit'&&pc===cur)){cutSel=new Set(pc.ls);pcTool='move';drag.kind='pm'}}}};
 cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(e.pointerId,[X,Y]);
