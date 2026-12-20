@@ -575,6 +575,7 @@ function drawPds(v){
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
   if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke();
+    {g.save();g.fillStyle='rgba(120,120,120,.75)';g.strokeStyle='#fff';g.lineWidth=1;const dot=(x,y)=>{g.beginPath();g.arc(sx(x),sy(y),3.5,0,7);g.fill();g.stroke()};const H=smoothPts();H.forEach(id=>{const p=P(id);if(p)dot(p.x,p.y)});doc.lines.forEach(l=>{if(l.g||hidden(l)||!l.v||l.h)return;pts(l).slice(1,-1).forEach(q=>dot(q.x,q.y))});g.restore()}
     {const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();if(I&&I.band.length>1){g.save();g.strokeStyle='rgba(255,140,0,.45)';g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();g.restore()}}
     [0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
       g.save();g.strokeStyle=g.fillStyle=i?'#7c3aed':'#e8590c';g.lineWidth=2.4;g.setLineDash([7,5]);g.beginPath();g.moveTo(X1,Y1);g.lineTo(sx0,sy0);g.stroke();g.setLineDash([]);
