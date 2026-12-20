@@ -315,7 +315,7 @@ function dTap(X,Y){if(!D)return;D.typed=false;if(D.type==='p'&&(D.act||'s')==='s
 let k=D.act||'s';if(k==='e'&&!D.s)k='s';const p=dsnap(X,Y);if(k==='s'){D.s=p;if(!D.e)D.act='e'}else D.e=p}
 function sync(){if(mode==='cran'&&CN){cnSync();return}if(mode==='grain'&&GR){grSync();return}if(mode==='rect'&&RC){const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};{const a=$('rw'),b=$('rh');if(a)a.placeholder=f(RC.w);if(b)b.placeholder=f(RC.h)}return}if(mode!=='draw'||!D)return;const set=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
   if(D.s&&D.s.line)set('ds',f(dpos(D.s)));if(D.type==='p'&&D.pl!==undefined)set('pl',f(D.pl));
-  if(D.s&&D.e){set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
+  if(D.s&&D.e){set('dL',f(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)));set('dx',f(D.e.x-D.s.x));set('dy',f(D.e.y-D.s.y));if(D.e.line)set('de',f(dpos(D.e)));set('db',D.k?f(D.k):'');const dl=$('dl');if(dl)dl.textContent=f(dlen())}}
 function hitPt(X,Y){let best=null,bd=22;for(const p of doc.pts){const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd){bd=d;best=p}}return best}
 function hitLn(X,Y){let best=null,bd=14;for(const l of doc.lines){if(hidden(l))continue;const c=pts(l);for(let i=1;i<c.length;i++){const ax=sx(c[i-1].x),ay=sy(c[i-1].y),dx=sx(c[i].x)-ax,dy=sy(c[i].y)-ay,
   t=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-t*dx,Y-ay-t*dy);if(d<bd){bd=d;best=l}}}return best}
@@ -858,7 +858,7 @@ function renderSheet(){
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
       if(D.type==='p')h=`<div class="r">${btn('dtype','━ مستقيم','','s')}${btn('dtype','⌒ منحني','','c')}${btn('dtype','⊥ عمودي','on','p')}</div>`+(S&&S.line?`<div class="r">${fl('pl','الطول (سم)',D.pl===undefined?'':f(D.pl))}${btn('pflip2','⇄ قلب الجهة')}</div><div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','✖ إلغاء')}</div>`;
       else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${btn('dtype','⊥ عمودي','','p')}</div>`
-      +(S&&E?`<div class="r">${fl('dx','X',f(E.x-S.x))}${fl('dy','Y',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على الرسم لوضع نقطة البداية':'اضغط مكان النهاية'}</div>`)
+      +(S&&E?`<div class="r">${fl('dL','الطول (سم)',f(Math.hypot(E.x-S.x,E.y-S.y)))}${D.type==='c'?fl('db','الانحناء',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على الرسم لوضع نقطة البداية':'اضغط مكان النهاية'}</div>`)
       +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','✖ إلغاء')}</div>`}}
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r"><label>العرض (سم)<input id="rw" inputmode="decimal" value="" placeholder="${f(RC.w)}" autocomplete="off"></label><label>الطول (سم)<input id="rh" inputmode="decimal" value="" placeholder="${f(RC.h)}" autocomplete="off"></label></div><div class="r"><label>Piece name (English only) — اسم القطعة بالإنجليزية<input id="rn" inputmode="text" dir="ltr" lang="en" maxlength="16" placeholder="e.g. FRONT" autocapitalize="characters" autocomplete="off" value="${rcName.replace(/"/g,'&quot;')}"></label></div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
@@ -1000,6 +1000,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   const on=pt=>{const l=LN(pt.line),L=llen(l);if(v<0||v>L)return toast('المدى من 0 إلى '+f(L));const sa=rd(from==='a'?v:L-v),q=along(pts(l),sa);pt.x=rd(q.x);pt.y=rd(q.y);pt.sa=sa};
   if(id==='ds'&&D.s&&D.s.line)on(D.s);
   else if(id==='de'&&D.e&&D.e.line)on(D.e);
+  else if(id==='dL'&&D.s&&D.e&&v>0){const dx=D.e.x-D.s.x,dy=D.e.y-D.s.y,L=Math.hypot(dx,dy)||1,ux=L>1e-6?dx/L:1,uy=L>1e-6?dy/L:0;re=!!D.e.line;D.e={x:rd(D.s.x+ux*v),y:rd(D.s.y+uy*v)}}
   else if((id==='dx'||id==='dy')&&D.s){re=!!(D.e&&D.e.line);const e0=D.e||D.s;D.e={x:e0.x,y:e0.y};D.e[id==='dx'?'x':'y']=rd((id==='dx'?D.s.x:D.s.y)+v)}
   else if(id==='db')D.k=v;
   else if(id==='pa'&&D.type==='p'&&D.s){D.ang=Math.max(1,Math.min(179,v));pRe();re=true}
