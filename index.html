@@ -293,7 +293,7 @@ function dragMove(X,Y){const k=drag.kind;if(D&&(k==='ds'||k==='de'))D.typed=fals
   if(k==='gh'){const dx=wx(X)-GR.cx,dy=wy(Y)-GR.cy;let an=Math.atan2(dy,dx)*180/Math.PI;const sn=Math.round(an/45)*45;if(Math.abs(an-sn)<4)an=sn;GR.ang=Math.round(an*10)/10;GR.len=Math.max(1,Math.round(Math.hypot(dx,dy)*2*2)/2);return}
   if(k==='ofs'){poSet(X,Y);return}
   if(k==='rm'){RC.x=Math.round((wx(X)+drag.off.x)*2)/2;RC.y=Math.round((wy(Y)+drag.off.y)*2)/2;return}if(k==='fm')return freeMove(X,Y);
-  if(k==='anc'){const me=ptPos(psel);let pos=null;const r0=hitAny(X,Y);if(r0){const q=ptPos(r0);if(q&&!(me&&Math.hypot(q.x-me.x,q.y-me.y)<1e-6))pos={x:q.x,y:q.y}}
+  if(k==='anc'){const me=ptPos(psel);let pos=null;const r0=hitAny(X,Y,1);if(r0&&!smoothPts().has(r0.p)){const q=ptPos(r0);if(q&&!(me&&Math.hypot(q.x-me.x,q.y-me.y)<1e-6))pos={x:q.x,y:q.y}}
     drag.ln=null;if(!pos){const l=hitLn(X,Y);if(l&&!l.g){const c=pts(l),dd=alongAt(l,X,Y);pos=along(c,dd);drag.ln={l:l.id,d:dd}}}
     if(!pos)pos={x:wx(X),y:wy(Y)};ANC.p[drag.i]={x:Math.round(pos.x*100)/100,y:Math.round(pos.y*100)/100};ptSyncD();return}
   if(k==='mv'){if(!drag.pre){drag.pre=true;snapshot();const q=ptPos(psel);drag.off={x:q.x-wx(drag.X),y:q.y-wy(drag.Y)};BL=blendInfo()}
@@ -515,8 +515,8 @@ function smoothPts(){const k=doc.lines.length+':'+doc.pts.length+':'+doc.lines.r
     if(!dirs[0]||!dirs[1])return;const dot=-(dirs[0].x*dirs[1].x+dirs[0].y*dirs[1].y);if(dot>Math.cos(40*Math.PI/180))set.add(id)});
   HIDC={set,mv:doc.pts.map(p=>p.x+','+p.y).join('|')};HIDK=k;return set}
 function hitVis(X,Y){const H=smoothPts();let best=null,bd=22;for(const p of doc.pts){if(H.has(p.id))continue;const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd&&doc.lines.some(l=>!l.g&&(l.a===p.id||l.b===p.id))){bd=d;best={p:p.id}}}return best}
-function hitAny(X,Y){let best=null,bd=24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
-  doc.lines.forEach(l=>{if(hidden(l))return;t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
+function hitAny(X,Y,ends){let best=null,bd=ends?16:24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
+  doc.lines.forEach(l=>{if(hidden(l))return;t(P(l.a),{p:l.a});t(P(l.b),{p:l.b});if(l.v&&!ends)pts(l).slice(1,-1).forEach((q,i)=>t(q,{l:l.id,i}))});return best}
 
 // تحريك ما بين A وB فقط: النقط على محيط القطعة بين المرتكزين تتحرك بوزن خطي، وما خارجهما ثابت
 let BL=null;
@@ -575,7 +575,6 @@ function drawPds(v){
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
   if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke();
-    {g.save();g.fillStyle='rgba(120,120,120,.75)';g.strokeStyle='#fff';g.lineWidth=1;const dot=(x,y)=>{g.beginPath();g.arc(sx(x),sy(y),3.5,0,7);g.fill();g.stroke()};const H=smoothPts();H.forEach(id=>{const p=P(id);if(p)dot(p.x,p.y)});doc.lines.forEach(l=>{if(l.g||hidden(l)||!l.v||l.h)return;pts(l).slice(1,-1).forEach(q=>dot(q.x,q.y))});g.restore()}
     {const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();if(I&&I.band.length>1){g.save();g.strokeStyle='rgba(255,140,0,.45)';g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();g.restore()}}
     [0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
       g.save();g.strokeStyle=g.fillStyle=i?'#7c3aed':'#e8590c';g.lineWidth=2.4;g.setLineDash([7,5]);g.beginPath();g.moveTo(X1,Y1);g.lineTo(sx0,sy0);g.stroke();g.setLineDash([]);
