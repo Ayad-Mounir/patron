@@ -581,7 +581,7 @@ function drawPds(v){
   for(const l of doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i)))),poly=seq&&cornersOf(seq).poly;
     for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
-  if(mode!=='point')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
+  if(mode!=='point'||psub==='move'||psub==='add')return;for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke();
     {const I=(drag&&drag.kind==='mv'&&BL)?BL:blendInfo();if(I&&I.band.length>1){g.save();g.strokeStyle='rgba(255,140,0,.45)';g.lineWidth=9;g.lineCap='round';g.lineJoin='round';g.beginPath();I.band.forEach((b,i)=>i?g.lineTo(sx(b.x),sy(b.y)):g.moveTo(sx(b.x),sy(b.y)));g.stroke();g.restore()}}
     [0,1].forEach(i=>{const N=ancPos(i);if(!N)return;const X0=sx(q.x),Y0=sy(q.y),X1=sx(N.x),Y1=sy(N.y),L=Math.hypot(X1-X0,Y1-Y0);if(L<20)return;const ux=(X1-X0)/L,uy=(Y1-Y0)/L,sx0=X0+ux*13,sy0=Y0+uy*13;
