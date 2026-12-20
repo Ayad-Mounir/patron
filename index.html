@@ -163,9 +163,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="draw" data-t="par" data-ic="boff">موازٍ</button>
   <button data-s="draw" data-t="trim" data-ic="bclip">قص</button>
   <button data-s="draw" data-t="dline" data-ic="bdel">حذف خط</button>
-  <button data-s="draw" data-t="ln_s" data-ic="bstr">خط</button>
-  <button data-s="draw" data-t="ln_c" data-ic="bcur">منحنى</button>
-  <button data-s="draw" data-t="ln_p" data-ic="bprp">عمودي</button>
+  <button data-s="draw" data-t="ln" data-ic="bstr">خط</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
   <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
   <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
@@ -855,18 +853,18 @@ function renderSheet(){
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
   else if(mode==='draw'){
-    if(!D)h=`<div class="ttl">✏️ القلم — اختر نوع الخط</div><div class="r">${btn('dtype','━ خط مستقيم','on','s')}${btn('dtype','⌒ خط منحني','on','c')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
+    if(!D)h=`<div class="ttl">✏️ خط — اختر النوع</div><div class="r">${btn('dtype','━ مستقيم','on','s')}${btn('dtype','⌒ منحني','on','c')}${btn('dtype','⊥ عمودي','on','p')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div><div class="hint">بعدها ضع نقطة البداية على الخط، ثم حرّك نقطة النهاية</div>`;
     else{const ac=D.act||'s',S=D.s,E=D.e,onl=(S&&S.line)||(E&&E.line),
       pr=(k,lb,p,fid)=>`<div class="r">${btn('act',lb,ac===k?'on':'',k)}${p?(p.line?fl(fid,'المسافة على الخط (سم)',f(dpos(p))):`<div class="hint" style="flex:1">${p.pt?'نقطة موجودة':'نقطة حرة'}</div>`):`<div class="hint" style="flex:1">اضغط على الرسم</div>`}</div>`;
-      if(D.type==='p')h=`<div class="ttl">⊥ Perpendicular — عمودي</div>`+(S&&S.line?`<div class="r">${fl('ds','موضع البداية على الخط (سم)',f(dpos(S)))}${btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية')}</div>
+      if(D.type==='p')h=`<div class="r">${btn('dtype','━ مستقيم','','s')}${btn('dtype','⌒ منحني','','c')}${btn('dtype','⊥ عمودي','on','p')}</div>`+(S&&S.line?`<div class="r">${fl('ds','موضع البداية على الخط (سم)',f(dpos(S)))}${btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية')}</div>
         <div class="r">${btn('pat','أول الخط','','0')}${btn('pat','المنتصف','','h')}${btn('pat','آخر الخط','','1')}</div>
         <div class="r">${fl('pl','الطول (سم)',D.pl===undefined?'':f(D.pl))}${fl('pa','الزاوية (°)',f(D.ang||90))}</div>
         <div class="r">${btn('pflip2','⇄ قلب الجهة')}${btn('pstep','−1','','-1')}${btn('pstep','+1','','1')}</div>
-        <div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`;
-      else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
+        <div class="hint">اسحب الدائرة الخضراء لتحريك البداية على الخط، والحمراء للطول</div>`:`<div class="hint">اضغط على خط لوضع نقطة البداية</div>`)+`<div class="r">${btn('dgo','✔ تطبيق','on','',S&&E?'':'disabled')}${btn('dreset','↺ خط آخر')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div>`;
+      else h=`<div class="r">${btn('dtype','━ مستقيم',D.type==='s'?'on':'','s')}${btn('dtype','⌒ منحني',D.type==='c'?'on':'','c')}${btn('dtype','⊥ عمودي','','p')}${onl?btn('fromtog',from==='a'?'↔ من البداية':'↔ من النهاية'):''}</div>`
       +pr('s','🟢 البداية',S,'ds')+pr('e','🔴 النهاية',E,'de')
       +(S&&E?`<div class="r">${fl('dx','X (+ يمين / − يسار)',f(E.x-S.x))}${fl('dy','Y (+ أعلى / − أسفل)',f(E.y-S.y))}${D.type==='c'?fl('db','الانحناء (سم)',D.k?f(D.k):''):''}</div>`:`<div class="hint">${!S?'اضغط على خط لوضع نقطة البداية':'اضغط مكان النهاية أو على خط آخر'}</div>`)
-      +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dstop','إلغاء')}</div>`}}
+      +`<div class="r">${btn('dgo',`✔ تطبيق${S&&E?` (<span id="dl">${f(dlen())}</span> سم)`:''}`,'on','',S&&E?'':'disabled')}${btn('dreset','↺ خط آخر')}</div><div class="r">${btn('dstop','✖ إلغاء الأيقونة')}</div>`}}
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r"><label>العرض (سم)<input id="rw" inputmode="decimal" value="" placeholder="${f(RC.w)}" autocomplete="off"></label><label>الطول (سم)<input id="rh" inputmode="decimal" value="" placeholder="${f(RC.h)}" autocomplete="off"></label></div><div class="r"><label>Piece name (English only) — اسم القطعة بالإنجليزية<input id="rn" inputmode="text" dir="ltr" lang="en" maxlength="16" placeholder="e.g. FRONT" autocapitalize="characters" autocomplete="off" value="${rcName.replace(/"/g,'&quot;')}"></label></div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
@@ -910,7 +908,7 @@ function renderSheet(){
 let sheetOpen=false;
 $('grip').onclick=()=>{sheetOpen=!sheetOpen;renderSheet()};
 function render(){if(mode==='piece'){{const ids=[...cutSel].filter(LN);cutRes=ids.length&&!curPiece()?chain(ids):null}pcInfo=new Map();PC().forEach(p=>{const q=loopSeq(p.ls);if(q)pcInfo.set(p.id,cornersOf(q))})}
-  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',!['mv','rect','par','del','trim','ext'].includes(mode)&&!(mode==='draw'&&D)&&group===b.dataset.g));document.querySelectorAll('#bar [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='ext'?mode==='ext':b.dataset.t.startsWith('ln_')?mode==='draw'&&!!D&&D.type===b.dataset.t[3]:mode===b.dataset.t));$('grip').style.display=mode==='mv'?'none':'';
+  if(groupOf(mode)&&!MENUS[group].some(f2=>f2[2]===mode))group=groupOf(mode);document.querySelectorAll('#bar [data-g]').forEach(b=>b.classList.toggle('on',!['mv','rect','par','del','trim','ext'].includes(mode)&&!(mode==='draw'&&D)&&group===b.dataset.g));document.querySelectorAll('#bar [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t==='ext'?mode==='ext':b.dataset.t==='ln'?mode==='draw':mode===b.dataset.t));$('grip').style.display=mode==='mv'?'none':'';
   $('undo').disabled=!past.length;$('redo').disabled=!fut.length;renderSheet();draw()}
 
 
@@ -932,7 +930,8 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     for(const q of R.segs){const nl=connect(ptAt(q.a.x,q.a.y).id,ptAt(q.b.x,q.b.y).id);if(nl&&q.Q)setCtrl(nl,q.a,q.Q,q.b)}
     poD=o;save();PO=null;render();toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
   else if(a==='fromtog')from=from==='a'?'b':'a';
-  else if(a==='dtype'){if(D)D.type=b.dataset.v;else D={type:b.dataset.v,s:null,e:null,k:0,hu:0,act:'s'}}
+  else if(a==='dtype'){const t=b.dataset.v;if(D&&D.type===t)return;if(D&&D.s&&D.type!=='p'&&t!=='p')D.type=t;else D={type:t,s:null,e:null,k:0,hu:0,act:'s'}}
+  else if(a==='dreset'){D=null}
   else if(a==='dstop')setMode('mv');
   else if(a==='pat'&&D&&D.s&&D.s.line){const L=llen(LN(D.s.line)),v=b.dataset.v;pAt(v==='0'?0:v==='1'?L:L/2);render()}
   else if(a==='pflip2'&&D&&D.s){D.pl=-(D.pl||5);pRe();render()}
@@ -940,7 +939,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='act'&&D)D.act=b.dataset.v;
   else if(a==='dgo'&&D&&D.s&&D.e){if(Math.hypot(D.e.x-D.s.x,D.e.y-D.s.y)<1e-3)return toast('نقطتا البداية والنهاية متطابقتان');
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
-    save();setMode('mv');toast('تم الرسم')}
+    save();D=null;sel=null;render();toast('تم الرسم')}
   else if(a==='tcancel'){pend=null;sel=null}
   else if(a==='tstop'){pend=null;sel=null;setMode('mv')}
   else if(a==='tapply')trimApply();
@@ -1260,7 +1259,7 @@ $('full').onclick=()=>document.body.classList.toggle('full');
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{document.body.classList.remove('full');setTimeout(fit,150)});
 document.querySelectorAll('#bar [data-g]').forEach(b=>b.onclick=()=>showMenu(b.dataset.g));
 document.querySelectorAll('#bar [data-ic]').forEach(b=>b.insertAdjacentHTML('afterbegin',ICON[b.dataset.ic]));
-document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m.startsWith('ln_')){const t=m[3];if(mode==='draw'&&D&&D.type===t){setMode('mv');return}setMode('draw');D={type:t,s:null,e:null,k:0,hu:0,act:'s'};sheetOpen=true;render();return}if(mode===m){setMode('mv');return}if(m==='point')psub='move';const keep=m==='seam'||m==='mirror'||m==='grain'?[...cutSel]:[];setMode(m);if(keep.length)cutSel=new Set(keep);sheetOpen=true;render()});
+document.querySelectorAll('#bar [data-t]').forEach(b=>b.onclick=()=>{if(openG)showMenu(openG);const m=b.dataset.t;if(m==='corner')return toast('خيارات الزوايا ستضاف فيما بعد');if(m==='ln'){if(mode==='draw'){setMode('mv');return}setMode('draw');D=null;sheetOpen=true;render();return}if(mode===m){setMode('mv');return}if(m==='point')psub='move';const keep=m==='seam'||m==='mirror'||m==='grain'?[...cutSel]:[];setMode(m);if(keep.length)cutSel=new Set(keep);sheetOpen=true;render()});
 cv.addEventListener('pointerdown',()=>{if(openG)showMenu(openG)});
 
 // ---- tabs + floating sub-bar ----
