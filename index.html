@@ -161,10 +161,10 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 <div id="bar">
   <button data-s="draw" data-t="rect" data-ic="brect">مستطيل</button>
   <button data-s="draw" data-t="par" data-ic="boff">موازٍ</button>
+  <button data-s="draw" data-t="trim" data-ic="bclip">قص</button>
   <button data-s="draw" data-t="ln_s" data-ic="bstr">خط</button>
   <button data-s="draw" data-t="ln_c" data-ic="bcur">منحنى</button>
   <button data-s="draw" data-t="ln_p" data-ic="bprp">عمودي</button>
-  <button data-s="edit" data-t="trim" data-ic="bclip">قص</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
   <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
   <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
@@ -256,7 +256,7 @@ function trimApply(){if(!pend||!pend.cl)return toast('اختر الخط القا
   if(n.id===(pend.end==='a'?A.b:A.a)){past.pop();toast('لا يمكن القص هنا');return}
   A[pend.end]=n.id;
   if(curved){if(pend.end==='a')setCtrl(A,n,lerp(g0.Q,g0.B,c.t),g0.B);else setCtrl(A,g0.A,lerp(g0.A,g0.Q,c.t),n)}
-  clean();save();pend=null;sel=null;setMode('mv');toast('تم القص عند التقاطع')}
+  clean();save();pend=null;sel=null;render();toast('تم القص عند التقاطع')}
 
 // parallel: true perpendicular offset. A curve is split into as few pieces as needed to stay within 0.3 mm
 function offsetLine(l,dist,dir){if(l.v)return{err:'الموازي لمنحنيات جربر غير متوفر بعد'};const g0=lineG(l),unit=(x,y)=>{const L=Math.hypot(x,y);return L<1e-9?null:{x:x/L,y:y/L}};
@@ -881,7 +881,7 @@ function renderSheet(){
   else if(mode==='grain')h=`<div class="ttl">⇧ Droit fil — خط الاتجاه (دروا في)</div>`+(GR?`<div class="r">${fl('gl','الطول (سم)',f(GR.len))}${fl('ga','الزاوية (°)',f(GR.ang))}</div><div class="r">${btn('grot','↺ 90°','','90')}${btn('grot','⇄ عكس السهم','','180')}${btn('grc','المنتصف')}</div><div class="r">${btn('grok','✔ تطبيق','on')}${btn('grcancel','إلغاء')}</div><div class="hint">اسحب الدائرة الوسطى لتحريك الخط، والطرف لتغيير الطول والزاوية</div>`:`<div class="hint">اضغط على القطعة لوضع خط الدروا في</div>`);
   else if(TGM.includes(mode)){const T={dline:['🗑 Delete Line — حذف خط','اضغط على الخط المراد حذفه'],dpoint:['🗑 Delete Point — حذف نقطة','اضغط على النقطة المراد حذفها'],dpiece:['🗑 Delete Piece — حذف قطعة','اضغط على القطعة المراد حذفها']}[mode];
     h=`<div class="ttl">${T[0]}</div>`+(TG?`<div class="r">${btn('tgok','✔ تطبيق','danger')}${btn('tgcancel','إلغاء')}</div><div class="hint">العنصر المحدد بالأحمر — اضغط تطبيق للحذف، أو المس عنصراً آخر</div>`:`<div class="hint">${T[1]}</div>`)}
-  else if(mode==='trim')h=`<div class="ttl">✂️ Clip — قص</div>`+(pend?`<div class="r">${btn('tapply','✔ تطبيق','on')}${btn('tcancel','إلغاء')}</div><div class="hint">${pend.cl?'اضغط تطبيق للقص عند الدائرة الخضراء، أو المس خطاً قاطعاً آخر':'اضغط على الخط القاطع (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيُقص'}</div>`:`<div class="hint">اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
+  else if(mode==='trim')h=`<div class="ttl">✂️ Clip — قص</div>`+(pend?`<div class="r">${btn('tapply','✔ تطبيق','on')}${btn('tcancel','↺ تحديد آخر')}</div><div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">${pend.cl?'اضغط تطبيق للقص عند الدائرة الخضراء، أو المس خطاً قاطعاً آخر':'اضغط على الخط القاطع (مثلاً خط العرض). الدائرة الحمراء = الطرف الذي سيُقص'}</div>`:`<div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">اضغط على الخط المراد قصه، قرب الطرف الذي تريد قصه</div>`);
   else if(mode==='piece'){const ids=[...cutSel].filter(LN),R=cutRes,pcm=curPiece(),m=PC().length;
     if(pcm){const C=pcInfo&&pcInfo.get(pcm.id),G=pcGeom(pcm);
       h=`<div class="ttl">🧩 ${esc(pcm.name)}</div><div class="r">${fl('pn','اسم القطعة',pcm.name.replace(/"/g,'&quot;'))}</div>`
@@ -941,6 +941,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     snapshot();const p1=ptAt(D.s.x,D.s.y),p2=ptAt(D.e.x,D.e.y),l=connect(p1.id,p2.id);if(l&&D.type==='c'&&(D.k||D.hu))l.h=hOf();
     save();setMode('mv');toast('تم الرسم')}
   else if(a==='tcancel'){pend=null;sel=null}
+  else if(a==='tstop'){pend=null;sel=null;setMode('mv')}
   else if(a==='tapply')trimApply();
   else if(a==='tgok')tgApply();
   else if(a==='grok')grApply();
