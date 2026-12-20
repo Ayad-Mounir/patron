@@ -160,10 +160,10 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 <div id="menu"></div>
 <div id="bar">
   <button data-s="draw" data-t="rect" data-ic="brect">مستطيل</button>
+  <button data-s="draw" data-t="par" data-ic="boff">موازٍ</button>
   <button data-s="draw" data-t="ln_s" data-ic="bstr">خط</button>
   <button data-s="draw" data-t="ln_c" data-ic="bcur">منحنى</button>
   <button data-s="draw" data-t="ln_p" data-ic="bprp">عمودي</button>
-  <button data-s="edit" data-t="par" data-ic="boff">موازٍ</button>
   <button data-s="edit" data-t="trim" data-ic="bclip">قص</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
   <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
@@ -752,7 +752,7 @@ function drawRc(v){if(!RC)return;const x0=sx(RC.x),x1=sx(RC.x+RC.w),y0=sy(RC.y+R
   tag(f(RC.w),(x0+x1)/2,y1+(y1-y0>40?-16:18));tag(f(RC.h),x1+(x1-x0>40?-26:30),(y0+y1)/2);
   for(const[cx,cy]of[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]){g.fillStyle='#fff';g.strokeStyle=v('sel');g.lineWidth=2.5;g.beginPath();g.arc(cx,cy,9,0,7);g.fill();g.stroke()}}
 function poDir(l){const g0=lineG(l),L=Math.hypot(g0.B.x-g0.A.x,g0.B.y-g0.A.y)||1,n={x:-(g0.B.y-g0.A.y)/L,y:(g0.B.x-g0.A.x)/L};return[n.x*PO.sg,n.y*PO.sg]}
-function poSet(X,Y){const l=PO&&LN(PO.id);if(!l)return;const g0=lineG(l),L=Math.hypot(g0.B.x-g0.A.x,g0.B.y-g0.A.y)||1,nx=-(g0.B.y-g0.A.y)/L,ny=(g0.B.x-g0.A.x)/L,s=(wx(X)-g0.A.x)*nx+(wy(Y)-g0.A.y)*ny;PO.sg=s>=0?1:-1;PO.d=Math.max(.5,Math.round(Math.abs(s)*2)/2);const e=$('of');if(e&&document.activeElement!==e)e.value=f(PO.d)}
+function poSet(X,Y){const l=PO&&LN(PO.id);if(!l)return;const g0=lineG(l),L=Math.hypot(g0.B.x-g0.A.x,g0.B.y-g0.A.y)||1,nx=-(g0.B.y-g0.A.y)/L,ny=(g0.B.x-g0.A.x)/L,s=(wx(X)-g0.A.x)*nx+(wy(Y)-g0.A.y)*ny;PO.sg=s>=0?1:-1;PO.d=Math.max(.5,Math.round(Math.abs(s)*2)/2);const e=$('of');if(e&&document.activeElement!==e&&!e.value)e.placeholder=f(PO.d)}
 function drawPo(v){const l=PO&&LN(PO.id);if(!l)return;g.strokeStyle=v('sel');g.lineWidth=4;g.setLineDash([]);g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
   const R=offsetLine(l,PO.d,poDir(l));if(R.err||!R.segs)return;g.lineWidth=2.5;g.setLineDash([8,5]);g.beginPath();let mid=null;for(const q of R.segs){const c=q.Q?qsamp(q.a,q.Q,q.b,24):[q.a,q.b];c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));if(!mid)mid=c[c.length>>1]}g.stroke();g.setLineDash([]);
   const t=f(PO.d);g.font='700 13px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const w=g.measureText(t).width+14,cx=sx(mid.x),cy=sy(mid.y);g.fillStyle='#fff';g.globalAlpha=.92;g.fillRect(cx-w/2,cy-11,w,22);g.globalAlpha=1;g.strokeStyle=v('sel');g.lineWidth=1;g.strokeRect(cx-w/2,cy-11,w,22);g.fillStyle=v('sel');g.fillText(t,cx,cy)}
@@ -869,7 +869,7 @@ function renderSheet(){
   else if(mode==='rect')h=`<div class="ttl">▭ Rectangle — مستطيل</div>`+(RC?`<div class="r"><label>العرض (سم)<input id="rw" inputmode="decimal" value="" placeholder="${f(RC.w)}" autocomplete="off"></label><label>الطول (سم)<input id="rh" inputmode="decimal" value="" placeholder="${f(RC.h)}" autocomplete="off"></label></div><div class="r"><label>Piece name (English only) — اسم القطعة بالإنجليزية<input id="rn" inputmode="text" dir="ltr" lang="en" maxlength="16" placeholder="e.g. FRONT" autocapitalize="characters" autocomplete="off" value="${rcName.replace(/"/g,'&quot;')}"></label></div>
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
-  else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${btn('pmode','نسخ Copier',!poMove?'on':'','c')}${btn('pmode','نقل Déplacer',poMove?'on':'','m')}</div><div class="r">${fl('of','البعد (سم)',f(PO.d))}${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pclear','إلغاء')}</div><div class="hint">اسحب على الشاشة لتحديد الجهة والبعد، أو المس خطاً آخر</div>`:`<div class="hint">المس الخط المراد عمل موازٍ له</div>`)
+  else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${btn('pmode','نسخ Copier',!poMove?'on':'','c')}${btn('pmode','نقل Déplacer',poMove?'on':'','m')}</div><div class="r"><label>البعد (سم)<input id="of" inputmode="decimal" value="" placeholder="${f(PO.d)}" autocomplete="off"></label>${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pcancel','✖ إلغاء الأيقونة')}</div><div class="hint">اكتب البعد ثم Enter أو تطبيق — بعدها المس خطاً آخر</div>`:`<div class="r">${btn('pcancel','✖ إلغاء الأيقونة')}</div><div class="hint">المس الخط واسحبه لتحديد الجهة والبعد</div>`)
   else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq;
     h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${!ids.length?'اضغط على الخطوط واحداً واحداً بدوران الساعة (اضغط خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم² — اضغط تطبيق':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
       +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}${btn('tgall','تحديد الكل','','',ids.length?'':'disabled')}${btn('tgcancel','إلغاء')}</div><div class="hint">الأصل يبقى مكانه، والقطعة تنسخ بجانبه</div>`}
@@ -921,14 +921,15 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
     doc.pn=(doc.pn||0)+1;const name=rcName.trim();{const np={id:doc.n++,name,ls};PC().push(np);addGrain(np)}RC=null;rcName='';sel=null;save();
     const vis=[[x,y],[x+w,y+h]].every(([px,py])=>sx(px)>0&&sx(px)<W&&sy(py)>0&&sy(py)<H);if(!vis)fit();toast('تم تسجيل «'+name+'» — '+f(w)+' × '+f(h)+' سم');setMode('mv')}
   else if(a==='rclear'){RC=null;rcName=''}
+  else if(a==='pcancel'){PO=null;setMode('mv')}
   else if(a==='pflip'&&PO){PO.sg=-PO.sg;render()}
   else if(a==='pclear'){PO=null;render()}
   else if(a==='pmode'){poMove=b.dataset.v==='m';render()}
   else if(a==='par'&&PO){const l=LN(PO.id);if(!l)return;const o=PO.d;if(!(o>0))return toast('أدخل البعد (سم)');if(poMove){const dv=poDir(l),A=P(l.a),B=P(l.b);if(doc.lines.some(k=>k.v&&(k.a===l.a||k.b===l.a||k.a===l.b||k.b===l.b)))return toast('الخط متصل بمنحنى جربر — النقل غير متاح');snapshot();
-      A.x=rd(A.x+dv[0]*o);A.y=rd(A.y+dv[1]*o);B.x=rd(B.x+dv[0]*o);B.y=rd(B.y+dv[1]*o);poD=o;save();setMode('mv');toast('تم نقل الخط');return}
+      A.x=rd(A.x+dv[0]*o);A.y=rd(A.y+dv[1]*o);B.x=rd(B.x+dv[0]*o);B.y=rd(B.y+dv[1]*o);poD=o;save();PO=null;render();toast('تم نقل الخط');return}
     const R=offsetLine(l,o,poDir(l));if(R.err)return toast(R.err);snapshot();
     for(const q of R.segs){const nl=connect(ptAt(q.a.x,q.a.y).id,ptAt(q.b.x,q.b.y).id);if(nl&&q.Q)setCtrl(nl,q.a,q.Q,q.b)}
-    poD=o;save();setMode('mv');toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
+    poD=o;save();PO=null;render();toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
   else if(a==='fromtog')from=from==='a'?'b':'a';
   else if(a==='dtype'){if(D)D.type=b.dataset.v;else D={type:b.dataset.v,s:null,e:null,k:0,hu:0,act:'s'}}
   else if(a==='dstop')setMode('mv');
@@ -1009,6 +1010,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   else if(id==='pl'&&D.type==='p'&&D.s){const n=perpN();if(n){D.typed=true;D.e={x:rd(D.s.x+n.x*v),y:rd(D.s.y+n.y*v)};D.pl=v}}
   fixPerp();draw();if(re)render();else sync()};
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='par'&&PO&&e.target&&e.target.id==='of'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=par]');if(bt)bt.click()}});
 $('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
 $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
 
@@ -1023,7 +1025,7 @@ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);const[X,Y]=xy(e);ptrs.set
     else{const p=dsnap(X,Y);rcAnchor={x:p.x,y:p.y};drag.kind='rs';drag.fresh=true}return}
     if(mode==='grain'&&GR){const{E}=grEnds();if(Math.hypot(sx(E.x)-X,sy(E.y)-Y)<34)drag.kind='gh';else if(Math.hypot(sx(GR.cx)-X,sy(GR.cy)-Y)<44){drag.kind='gm';drag.off={x:GR.cx-wx(X),y:GR.cy-wy(Y)}}return}
     if(mode==='cran'){if(nsub==='del')return;const l=hitLn(X,Y);if(l&&!l.g){if(!CN||CN.id!==l.id){CN={id:l.id,d:Math.max(.1,Math.min(llen(l)-.1,Math.round(alongAt(l,X,Y)*10)/10)),rev:false};drag.fresh=true;drag.kind='pan';render();return}drag.kind='cn';cnSet(X,Y)}return}
-    if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='pan';render();return}if(PO)drag.kind='ofs';return}
+    if(mode==='par'){const l=hitLn(X,Y);if(l&&(!PO||l.id!==PO.id)){if(l.v){toast('الموازي لمنحنيات جربر غير متوفر بعد');return}PO={id:l.id,sg:1,d:poD};drag.fresh=true;drag.kind='ofs';render();return}if(PO)drag.kind='ofs';return}
     if(mode==='mv'||document.body.classList.contains('full')){const ids=freeStart(X,Y);if(ids){drag.kind='fm';drag.ids=ids}return}if(mode==='point'&&psub==='move'){const q=psel&&ptPos(psel);let hi=-1,bd=34;if(psel)[0,1].forEach(i=>{const w=ancPos(i);if(!w)return;const d=Math.hypot(sx(w.x)-X,sy(w.y)-Y);if(d<bd){bd=d;hi=i}});
     if(hi>=0){drag.kind='anc';drag.i=hi}else if(q&&Math.hypot(sx(q.x)-X,sy(q.y)-Y)<34)drag.kind='mv';else if(psel&&ropeGrab(X,Y))drag.kind='mv'}
   if(mode==='piece'){const r=phit(X,Y);drag.kind=r.k;drag.tid=r.id;const cur=curPiece();
