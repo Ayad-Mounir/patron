@@ -535,6 +535,8 @@ function blendInfo(){if(!psel)return null;const A=ancPos(0),B=ancPos(1);if(!A||!
   const o=outlineOf(pc),V=[];
   const LM={};
   o.sides.forEach(s=>{const l=s.l,real=!!(l.v&&!l.h);let Mo;const c0=pts(l);if(real||c0.length>2)Mo=c0.slice(1,-1).map(q=>({x:q.x,y:q.y}));else{const a=c0[0],b=c0[1],Ln=Math.hypot(b.x-a.x,b.y-a.y),k=Math.max(1,Math.min(200,Math.round(Ln/.5)));Mo=[];for(let j=1;j<k;j++)Mo.push({x:a.x+(b.x-a.x)*j/k,y:a.y+(b.y-a.y)*j/k})}
+    {const full=[c0[0],...Mo,c0[c0.length-1]];[A,B].forEach(a=>{let bk=-1,bq=null,bd=.05;for(let k=0;k<full.length-1;k++){const p=full[k],q=full[k+1],dx=q.x-p.x,dy=q.y-p.y,l2=dx*dx+dy*dy;if(l2<1e-12)continue;const u=Math.max(0,Math.min(1,((a.x-p.x)*dx+(a.y-p.y)*dy)/l2)),x=p.x+u*dx,y=p.y+u*dy,e=Math.hypot(a.x-x,a.y-y);if(e<bd){bd=e;bk=k;bq={x,y,u}}}
+      if(bk>=0&&bq.u>.002&&bq.u<.998)full.splice(bk+1,0,{x:bq.x,y:bq.y})});Mo=full.slice(1,-1)}
     LM[l.id]=Mo;const m=Mo.length,seq=s.rev?Mo.map((q,i)=>({q,i})).reverse():Mo.map((q,i)=>({q,i}));
     V.push({ref:{p:s.rev?l.b:l.a},x:s.c[0].x,y:s.c[0].y});seq.forEach(e=>V.push({ref:{l:l.id,i:e.i},x:e.q.x,y:e.q.y}))});
   const n=V.length;let L=0;V.forEach((q,i)=>{q.s=L;const r=V[(i+1)%n];L+=Math.hypot(r.x-q.x,r.y-q.y)});if(L<1e-6)return null;
