@@ -165,8 +165,8 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="draw" data-t="dline" data-ic="bdel">حذف خط</button>
   <button data-s="draw" data-t="ln" data-ic="bstr">خط</button>
   <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
+  <button data-s="edit" data-t="ext" data-ic="bext">استخراج</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
-  <button data-s="piece" data-t="ext" data-ic="bext">استخراج</button>
   <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
   <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
   <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
@@ -438,13 +438,15 @@ function pcGeom(p){const b=pcBox(p),ls=p.ls.map(LN).filter(Boolean),m=q=>({x:q.x
 function addGrain(pc){if(!pc||pc.ls.some(i=>LN(i)&&LN(i).g))return;const b=pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;const len=Math.max(5,Math.round(Math.min(Math.max(b.w,b.h)*.5,40)*2)/2),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,v=b.h>=b.w,
   a=ptAt(rd(v?cx:cx-len/2),rd(v?cy-len/2:cy)),c=ptAt(rd(v?cx:cx+len/2),rd(v?cy+len/2:cy)),nl={id:doc.n++,a:a.id,b:c.id,g:1};doc.lines.push(nl);pc.ls.push(nl.id)}
 const rightEdge=()=>{let r=-Infinity;doc.lines.forEach(l=>pts(l).forEach(q=>{if(q.x>r)r=q.x}));return r+4};
-function extract(remove){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
+function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
   const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[];
-  for(const e of R.seq){const a=np(e.a),b=np(e.b);if(a===b)continue;const nl={id:doc.n++,a,b};doc.lines.push(nl);
-    const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id)}
+  R.seq.forEach((e,xi)=>{const a=np(e.a),b=np(e.b);if(a===b)return;const nl={id:doc.n++,a,b};doc.lines.push(nl);
+    const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id);
+    const sl=LN(ids[xi]);if(sl&&sl.nt&&sl.nt.length){const c=pts(nl),L=plen(c);notchAt(sl).forEach(n=>{const q={x:n.p.x+dx,y:n.p.y},t=nearT(c,q),m=along(c,t*L);if(Math.hypot(m.x-q.x,m.y-q.y)<.08&&t>.002&&t<.998)(nl.nt=nl.nt||[]).push(t)})}});
   for(const[i,type]of inner){const l=LN(i);if(!l)continue;const A=P(l.a),B=P(l.b),nl={id:doc.n++,a:ptAt(A.x+dx,A.y).id,b:ptAt(B.x+dx,B.y).id,i:type};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);ls.push(nl.id)}
-  doc.pn=(doc.pn||0)+1;{const np={id:doc.n++,name:'قطعة '+doc.pn,ls};PC().push(np);addGrain(np)}
+  doc.pn=(doc.pn||0)+1;{const np={id:doc.n++,name:(opt&&opt.name)||'قطعة '+doc.pn,ls};PC().push(np);addGrain(np)}
   inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
+  if(opt&&opt.stay){cutSel=new Set();save();fit();return true}
   cutSel=new Set(ls);pcTool='move';mode='name';group='Piece';sheetOpen=true;save();fit();setTimeout(()=>fitPc(curPiece()),80);toast('تم قص القطعة — اكتب اسمها')}
 function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
 function pcXform(pc,fn,fh){snapshot();pcPtIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
@@ -646,7 +648,7 @@ const MENUS={Delete:[['Delete Line','حذف خط','dline'],['Delete Point','حذ
   Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
-let CN=null,LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
+let xName='',CN=null,LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
 function showMenu(g2){openG=openG===g2?null:g2;const m=$('menu');m.style.display=openG?'grid':'none';
   m.innerHTML=openG?MENUS[openG].map((f2,i)=>`<button data-i="${i}">${ICON[MICON[f2[0]]]}<b>${f2[0]}</b><span>${f2[1]}</span></button>`).join(''):''}
 $('menu').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const g2=openG,[,,m,sub]=MENUS[g2][+b.dataset.i];showMenu(g2);if(m==='hs'){setHide(!hideSeam);render();return}group=g2;
@@ -759,6 +761,7 @@ const TGM=['dline','dpoint','dpiece','ext'];
 function tgTap(X,Y){let l=hitLn(X,Y);
   if(mode==='dline'){if(!l)return;if(!TG||TG.k!=='l')TG={k:'l',ids:[]};const i=TG.ids.indexOf(l.id);if(i>=0)TG.ids.splice(i,1);else TG.ids.push(l.id);if(!TG.ids.length)TG=null;return}
   if(mode==='dpoint'){const r=hitAny(X,Y);TG=r?{k:'p',r}:null;return}
+  if(mode==='ext'&&TG&&TG.innOn){if(!l||l.g)return;if(l.s&&l.of)l=LN(l.of)||l;if(TG.ids.includes(l.id))return;TG.inn=TG.inn||[];const j=TG.inn.indexOf(l.id);if(j>=0)TG.inn.splice(j,1);else TG.inn.push(l.id);return}
   if(mode==='ext'){if(!l)return;if(l.s&&l.of)l=LN(l.of)||l;if(!TG)TG={k:'x',ids:[]};const i=TG.ids.indexOf(l.id);if(i>=0)TG.ids.splice(i,1);else TG.ids.push(l.id);if(!TG.ids.length)TG=null;return}
   const own=l&&PC().find(p=>p.ls.includes(l.id)),pc=own||pickPiece(X,Y);let ids=pc?[...pc.ls]:l?[...piece(l)]:null;
   if(!ids||!ids.length){TG=null;return}TG={k:'c',ids}}
@@ -766,10 +769,12 @@ function tgApply(){if(!TG)return toast('اضغط على العنصر أولاً'
   if(TG.k==='l'){snapshot();const rm=new Set(TG.ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();save();TG=null;render();return toast('تم حذف '+rm.size+' خط')}
   else if(TG.k==='c'){snapshot();const rm=new Set(TG.ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean();cutSel=new Set();save()}
   else if(TG.k==='p'){deletePoint(TG.r);if(past.length===n0)return}
-  else if(TG.k==='x'){cutSel=new Set(TG.ids);extract(false);if(past.length===n0)return}
+  else if(TG.k==='x'){const nm=(xName||'').trim();if(!nm)return toast('Enter piece name (English) — أدخل اسم القطعة بالإنجليزية');if(PC().some(p=>p.name.toLowerCase()===nm.toLowerCase()))return toast('الاسم «'+nm+'» مستعمل — اختر اسماً آخر');
+    cutSel=new Set(TG.ids);inner.clear();(TG.inn||[]).forEach(i=>inner.set(i,1));if(!extract(false,{name:nm,stay:true}))return;TG=null;xName='';render();return toast('تم استخراج «'+nm+'»')}
   const k=TG.k;setMode('mv');toast(k==='x'?'تم استخراج القطعة':'تم الحذف')}
 function drawTg(v){if(!TG)return;g.strokeStyle=TG.k==='x'?v('sel'):'#dc2626';g.lineWidth=4.5;g.setLineDash([]);
   if(TG.k==='p'){const r=TG.r,q=r.p?P(r.p):(LN(r.l)?pts(LN(r.l)).slice(1,-1)[r.i]:null);if(!q)return;g.beginPath();g.arc(sx(q.x),sy(q.y),14,0,7);g.stroke();g.beginPath();g.moveTo(sx(q.x)-8,sy(q.y)-8);g.lineTo(sx(q.x)+8,sy(q.y)+8);g.moveTo(sx(q.x)+8,sy(q.y)-8);g.lineTo(sx(q.x)-8,sy(q.y)+8);g.stroke();return}
+  if(TG.k==='x'&&TG.inn){g.save();g.strokeStyle='#2563eb';g.setLineDash([8,5]);TG.inn.forEach(id=>{const l=LN(id);if(!l)return;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()});g.restore()}
   TG.ids.forEach((id,n)=>{const l=LN(id);if(!l)return;g.beginPath();pts(l).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
     if(TG.k==='x'){const c=pts(l),m=along(c,plen(c)/2),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+1,X,Y)}})}
 function grInit(pc){const b=pcBox(pc);if(!b)return;const old=pc.ls.map(LN).find(l=>l&&l.g);
@@ -864,9 +869,10 @@ function renderSheet(){
     <div class="r">${btn('rect','✔ تطبيق','on')}${btn('rclear','إلغاء')}</div><div class="hint">اسحب الأركان لتغيير الحجم، واسحب المستطيل لتحريكه</div>`
     :`<div class="hint">اسحب على الشاشة لرسم المستطيل، أو اضغط لوضعه ثم عدّل المقاسات</div>`);
   else if(mode==='par')h=`<div class="ttl">∥ Offset — خط موازٍ</div>`+(PO&&LN(PO.id)?`<div class="r">${btn('pmode','نسخ Copier',!poMove?'on':'','c')}${btn('pmode','نقل Déplacer',poMove?'on':'','m')}</div><div class="r"><label>البعد (سم)<input id="of" inputmode="decimal" value="" placeholder="${f(PO.d)}" autocomplete="off"></label>${btn('pflip','⇄ قلب الجهة')}</div><div class="r">${btn('par','✔ تطبيق','on')}${btn('pcancel','✖ إلغاء الأيقونة')}</div><div class="hint">اكتب البعد ثم Enter أو تطبيق — بعدها المس خطاً آخر</div>`:`<div class="r">${btn('pcancel','✖ إلغاء الأيقونة')}</div><div class="hint">المس الخط واسحبه لتحديد الجهة والبعد</div>`)
-  else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq;
-    h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${!ids.length?'اضغط على الخطوط واحداً واحداً بدوران الساعة (اضغط خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم² — اضغط تطبيق':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
-      +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}${btn('tgall','تحديد الكل','','',ids.length?'':'disabled')}${btn('tgcancel','إلغاء')}</div><div class="hint">الأصل يبقى مكانه، والقطعة تنسخ بجانبه</div>`}
+  else if(mode==='ext'){const ids=TG?TG.ids.filter(LN):[],R=ids.length>1?chain(ids):null,ok=R&&R.seq,ni=TG&&TG.inn?TG.inn.length:0;
+    h=`<div class="ttl">✂ Extract — استخراج قطعة</div><div class="hint">${TG&&TG.innOn?'المس الخطوط الداخلية المطلوبة (المس خطاً مرة ثانية لإلغائه) — المحدد بالأزرق المتقطع':!ids.length?'اضغط على خطوط القطعة واحداً واحداً بدوران الساعة (المس خطاً مرة ثانية لإلغائه)':ok?'✔ الشكل مغلق ('+ids.length+' خطوط) — المساحة '+f(R.C.area)+' سم²':'تم تحديد '+ids.length+' — '+(R?R.err:'أكمل بقية الخطوط')}</div>`
+      +(ok?`<div class="r"><label>Piece name (English only) — اسم القطعة<input id="xn" inputmode="text" dir="ltr" lang="en" maxlength="16" placeholder="e.g. FRONT" autocapitalize="characters" autocomplete="off" value="${xName.replace(/"/g,'&quot;')}"></label></div><div class="r">${btn('tginn',(TG.innOn?'✔ انتهاء':'➕ خطوط داخلية (اختياري)')+(ni?' — '+ni:''),TG.innOn?'on':'')}</div>`:'')
+      +`<div class="r">${btn('tgok','✔ تطبيق','on','',ok?'':'disabled')}${btn('tgundo','↶ تراجع','','',ids.length?'':'disabled')}</div><div class="r">${btn('tstop','✖ إلغاء الأيقونة')}</div><div class="hint">القطعة تنسخ بجانب الأصل مع الكرانات</div>`}
   else if(mode==='lmir'){const n=LM?LM.ids.length:0,ph=LM?LM.ph:'l';h=`<div class="ttl">⇋ Miroir — تماثل خط</div>`
       +`<div class="hint">${ph==='l'?(n?'تم تحديد '+n+' خط — المس خطوطاً أخرى، أو اضغط «اختيار المحور»':'المس الخط أو الخطوط المراد عمل تماثل لها'):(LM&&LM.axis?'المحور محدد (متقطع أزرق) — اضغط تطبيق، أو المس محوراً آخر':'المس الخط المستقيم اللي غادي يكون محور التماثل')}</div>`
       +`<div class="r">${ph==='l'?btn('lmph','🎯 اختيار المحور','on','a',n?'':'disabled'):btn('lmph','↩ رجوع لاختيار الخطوط','','l')}${btn('lmok','✔ تطبيق','on','',LM&&LM.axis&&n?'':'disabled')}${btn('lmcancel','إلغاء')}</div>`}
@@ -909,7 +915,7 @@ function render(){if(mode==='piece'){{const ids=[...cutSel].filter(LN);cutRes=id
 
 $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,val=id=>num($(id).value);
   const sp=sel&&sel.t==='p'&&P(sel.id),sl=sel&&sel.t==='l'&&LN(sel.id);
-  if(a==='rect'){if(!RC||!(RC.w>.05)||!(RC.h>.05))return toast('أدخل العرض والطول');if(!rcName.trim())return toast('Enter piece name (English) — أدخل اسم القطعة بالإنجليزية');snapshot();const{x,y,w,h}=RC;
+  if(a==='rect'){if(!RC||!(RC.w>.05)||!(RC.h>.05))return toast('أدخل العرض والطول');if(!rcName.trim())return toast('Enter piece name (English) — أدخل اسم القطعة بالإنجليزية');if(PC().some(p=>p.name.toLowerCase()===rcName.trim().toLowerCase()))return toast('الاسم «'+rcName.trim()+'» مستعمل — اختر اسماً آخر');snapshot();const{x,y,w,h}=RC;
     const c=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([px,py])=>ptAt(px,py));c.forEach((p,i)=>connect(p.id,c[(i+1)%4].id));
     const ls=c.map((p,i)=>{const q=c[(i+1)%4].id,l=doc.lines.find(l=>l.a===p.id&&l.b===q||l.a===q&&l.b===p.id);return l&&l.id}).filter(Boolean);
     doc.pn=(doc.pn||0)+1;const name=rcName.trim();{const np={id:doc.n++,name,ls};PC().push(np);addGrain(np)}RC=null;rcName='';sel=null;save();
@@ -951,6 +957,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='grot'&&GR){GR.ang=((GR.ang+Number(b.dataset.v))%360+360)%360;if(GR.ang>180)GR.ang-=360;render()}
   else if(a==='grc'&&GR){const pc=PC().find(p=>p.id===GR.pc),bx=pc&&pcBox(pc);if(bx){GR.cx=rd((bx.x0+bx.x1)/2);GR.cy=rd((bx.y0+bx.y1)/2)}render()}
   else if(a==='tgcancel'){TG=null;render()}
+  else if(a==='tginn'&&TG){TG.innOn=!TG.innOn;render()}
   else if(a==='tgundo'&&TG){TG.ids.pop();if(!TG.ids.length)TG=null;render()}
   else if(a==='tgall'&&TG){const l=LN(TG.ids[TG.ids.length-1]);if(l)TG.ids=[...piece(l)];render()}
   else if(a==='pextract'||a==='pextractdel')extract(a==='pextractdel');
@@ -993,6 +1000,7 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
 
 $('sheet').oninput=e=>{if(mode==='cran'&&CN&&LN(CN.id)&&(e.target.id==='cd'||e.target.id==='cp')){const v=num(e.target.value),L=llen(LN(CN.id));if(v>0){const x=e.target.id==='cd'?v:L*v/100;if(x<L){CN.d=CN.rev?L-x:x;draw();const o=$(e.target.id==='cd'?'cp':'cd');if(o)o.value=f(e.target.id==='cd'?v/L*100:L*v/100)}}return}
   if(mode==='grain'&&GR){const v=num(e.target.value);if(e.target.id==='gl'&&v>0)GR.len=v;else if(e.target.id==='ga'&&!isNaN(v))GR.ang=v;draw();return}
+  if(mode==='ext'&&e.target.id==='xn'){const c=e.target.value.replace(/[^A-Za-z0-9 _.-]/g,'');if(c!==e.target.value)e.target.value=c;xName=c;return}
   if(mode==='par'&&PO&&e.target.id==='of'){const v=num(e.target.value);if(v>0){PO.d=v;draw()}return}
   if(mode==='rect'&&RC){const k=e.target.id,v=num(e.target.value);if(k==='rn'){const c=e.target.value.replace(/[^A-Za-z0-9 _.-]/g,'');if(c!==e.target.value)e.target.value=c;rcName=c;}else if(k==='rw'&&v>0){RC.w=v;rcView()}else if(k==='rh'&&v>0){RC.h=v;rcView()}return}
   if(e.target.id==='sv')sv=e.target.value;if(e.target.id==='pd')pdist=e.target.value};
