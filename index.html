@@ -199,8 +199,10 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),META='patron-models';
 // every model is a folder with its own pieces, like a Gerber storage area + model
+const mName=t=>String(t||'').replace(/[^A-Za-z0-9_ -]/g,'').trim().replace(/\s+/g,'-').replace(/-{2,}/g,'-').replace(/^[-_]+|[-_]+$/g,'').slice(0,30);
 const mkey=id=>'patron-m-'+id;let meta=null;try{meta=JSON.parse(localStorage.getItem(META))}catch(e){}
-if(!meta||!meta.list||!meta.list.length){meta={cur:'m1',list:[{id:'m1',name:'موديل 1'}]};try{const old=localStorage.getItem('patron-step1');if(old)localStorage.setItem(mkey('m1'),old);localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
+if(!meta||!meta.list||!meta.list.length){meta={cur:'m1',list:[{id:'m1',name:'MODEL-1'}]};try{const old=localStorage.getItem('patron-step1');if(old)localStorage.setItem(mkey('m1'),old);localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
+{let ch=0;const used=new Set();meta.list.forEach((m,k)=>{let n=mName(m.name);if(!/[A-Za-z]/.test(n))n='MODEL-'+(n||k+1);let b=n,q=2;while(used.has(n.toLowerCase()))n=b.slice(0,26)+'-'+(q++);used.add(n.toLowerCase());if(n!==m.name){m.name=n;ch=1}});if(ch)try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
 let KEY=mkey(meta.cur);
 let doc={pts:[],lines:[],n:1},past=[],fut=[],view={ox:30,oy:300,s:14},W=0,H=0;
 let mode='mv',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,RH=30,OF=1;
@@ -727,25 +729,26 @@ function saveName(){const t=$('nm').value.trim();if(!t)return toast('اكتب ا
   snapshot();if(pc)pc.name=t;else PC().push({id:doc.n++,name:t,ls:ids});save();toast('تم حفظ الاسم: '+t)}
 // ---- models ----
 const readModel=id=>{try{const d=JSON.parse(localStorage.getItem(mkey(id)));if(d&&d.pts&&d.lines)return d}catch(e){}return{pts:[],lines:[],n:1,pieces:[],pn:0}};
-const mdlFile=()=>String((curModel()||{}).name||'patron').replace(/[^\w\u0600-\u06FF .-]+/g,'_').trim()||'patron';
+const mdlFile=()=>mName((curModel()||{}).name)||'MODEL';
 const curModel=()=>meta.list.find(m=>m.id===meta.cur);
 const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){toast('الذاكرة ممتلئة')}$('mname').textContent=curModel().name};
 function openModel(id){if(id!==meta.cur){save();meta.cur=id;KEY=mkey(id);doc=readModel(id);doc.pieces=doc.pieces||[];past=[];fut=[]}saveMeta();setMode('mv');cutSel=new Set();render();fit()}
 function newModel(name){const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);meta.list.push({id,name});openModel(id);save()}
-function dropModel(id){try{localStorage.removeItem(mkey(id))}catch(e){}meta.list=meta.list.filter(m=>m.id!==id);if(!meta.list.length)meta.list.push({id:'m'+Date.now().toString(36),name:'موديل 1'});
+function dropModel(id){try{localStorage.removeItem(mkey(id))}catch(e){}meta.list=meta.list.filter(m=>m.id!==id);if(!meta.list.length)meta.list.push({id:'m'+Date.now().toString(36),name:'MODEL-1'});
   if(!meta.list.some(m=>m.id===meta.cur)){meta.cur=meta.list[0].id;KEY=mkey(meta.cur);doc=readModel(meta.cur);past=[];fut=[];setMode('mv');cutSel=new Set();render();fit()}saveMeta()}
 function showModels(on){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;const q=t=>String(esc(t)).replace(/"/g,'&quot;');
   el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الموديلات</h3><button data-x="close">✕ إغلاق</button></div>
-  <div class="row"><input id="newm" placeholder="اسم الموديل الجديد" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
+  <div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
   +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close')showModels(false);
-  else if(x==='new'){const n=$('newm').value.trim();if(!n)return toast('اكتب اسم الموديل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
+  else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
   else if(x==='open'){openModel(id);showModels(false)}
-  else if(x==='ren'){const n=(prompt('اسم الموديل',m.name)||'').trim();if(n){m.name=n;saveMeta();showModels(true)}}
+  else if(x==='ren'){const n=mName(prompt('اسم الموديل (إنجليزي فقط)',m.name));if(!n)return;if(meta.list.some(k=>k!==m&&k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');m.name=n;saveMeta();showModels(true)}
   else if(x==='del'){if(window._dm!==id){window._dm=id;b.textContent='⚠ تأكيد الحذف';b.style.cssText='background:#dc2626;color:#fff;width:auto;padding:0 10px';clearTimeout(window._dmt);window._dmt=setTimeout(()=>{window._dm=null;showModels(true)},4000);return}window._dm=null;const last=meta.list.length===1;dropModel(id);showModels(true);toast(last?'تم الحذف — بقا موديل فارغ جديد (ضروري يبقى موديل واحد)':'تم حذف الموديل')}
   else{const pc=PC()[+b.dataset.i];showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+$('models').oninput=e=>{if(e.target.id==='newm'){const v=e.target.value,c=v.replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'');if(v!==c)e.target.value=c}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),own=h&&PC().find(p=>p.ls.includes(h.id));if(own&&!h.i&&!h.g&&!h.s){cutSel=new Set(own.ls);sside=h.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
   if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,own=l&&PC().find(p=>p.ls.includes(l.id));if(own&&!l.i&&!l.g){cutSel=new Set(own.ls);sside=l.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}
@@ -1111,7 +1114,7 @@ async function importGerber(files){try{const found=[],mkDefs=[];for(const file o
     else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
   if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
   const title=files[0].name.replace(/\.(zip|tmp)$/i,'').replace(/^[0-9a-f]{8}-/,'');
-  if(doc.lines.length)newModel(title);else if(/^موديل \d+$/.test(curModel().name)){curModel().name=title;saveMeta()}
+  {let t=mName(title);if(!/[A-Za-z]/.test(t))t='MODEL-'+t;t=t.replace(/-$/,'');let b=t,q=2;while(meta.list.some(k=>k.name.toLowerCase()===t.toLowerCase()))t=b.slice(0,26)+'-'+(q++);if(doc.lines.length)newModel(t);else if(/^MODEL-\d+$/.test(curModel().name)){curModel().name=t;saveMeta()}}
   showModels(false);snapshot();if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
