@@ -744,7 +744,7 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
   else if(x==='new'){const n=$('newm').value.trim();if(!n)return toast('اكتب اسم الموديل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
   else if(x==='open'){openModel(id);showModels(false)}
   else if(x==='ren'){const n=(prompt('اسم الموديل',m.name)||'').trim();if(n){m.name=n;saveMeta();showModels(true)}}
-  else if(x==='del'){if(confirm('حذف الموديل «'+m.name+'» وكل قطعه؟')){dropModel(id);showModels(true)}}
+  else if(x==='del'){if(window._dm!==id){window._dm=id;b.textContent='⚠ تأكيد الحذف';b.style.cssText='background:#dc2626;color:#fff;width:auto;padding:0 10px';clearTimeout(window._dmt);window._dmt=setTimeout(()=>{window._dm=null;showModels(true)},4000);return}window._dm=null;const last=meta.list.length===1;dropModel(id);showModels(true);toast(last?'تم الحذف — بقا موديل فارغ جديد (ضروري يبقى موديل واحد)':'تم حذف الموديل')}
   else{const pc=PC()[+b.dataset.i];showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),own=h&&PC().find(p=>p.ls.includes(h.id));if(own&&!h.i&&!h.g&&!h.s){cutSel=new Set(own.ls);sside=h.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
