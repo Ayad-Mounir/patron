@@ -1594,12 +1594,19 @@ function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
   const gp=l=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);
     return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
   const sides=o.sides.map(s=>{const c=gp(s.l);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists=sides.map(s=>s.l.sd||0),
-    cuts=dists.some(d=>d>0)&&!lp0.open?offsetSides(sides,dists):sides.map(s=>s.c),poly=cuts.flatMap(c=>c.slice(0,-1)).concat(lp0.open?[cuts[cuts.length-1][cuts[cuts.length-1].length-1]]:[]),
-    segs0=cuts.concat((lp0.extra||[]).length?[]:[],pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp),lp0.open?[[poly[poly.length-1],poly[0]]]:[]),segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),
+    cuts=dists.some(d=>d>0)&&!lp0.open?offsetSides(sides,dists):sides.map(s=>s.c),poly0=cuts.flatMap(c=>c.slice(0,-1)).concat(lp0.open?[cuts[cuts.length-1][cuts[cuts.length-1].length-1]]:[]),
+    inner=pc.ls.map(LN).filter(l=>l&&l.i&&!l.g).map(gp);
+  let poly=poly0,segs0=cuts.concat(inner,lp0.open?[[poly0[poly0.length-1],poly0[0]]]:[]),fold=null;
+  if(pc.mir&&!lp0.open){const ai=sides.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);
+    if(ai>=0){const c=cuts[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
+      if(L2>1e-9){const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}},n=cuts.length,Q=[];
+        for(let k=1;k<n;k++){const cc=cuts[(ai+k)%n];(k===1?cc:cc.slice(1)).forEach(p=>Q.push(p))}
+        poly=Q.slice(0,-1).concat(Q.map(R).reverse().slice(0,-1));const half=cuts.filter((_,k)=>k!==ai).concat(inner);segs0=half.concat(half.map(a=>a.map(R)));fold={R,A,B}}}}
+  const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const g={nt:mkNt(sides,cuts,poly).map(([a,b])=>[m(a),m(b)]),mir:lp0.open?[]:mkMirror(pc,sides,cuts).map(a=>a.map(m)),name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
+  const nt0=mkNt(sides,cuts,poly),g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[[fold.A,fold.B].map(m)]:lp0.open?[]:mkMirror(pc,sides,cuts).map(a=>a.map(m)),name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
 const mkSzName=t=>{const z=SIZES.find(z=>Math.abs(z.t-t)<1e-9);return z?z.n:''};
 const mkLabel=it=>{if(it.raw)return it.raw.name;const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
 // ---------- توليد القطع من المواصفات ----------
