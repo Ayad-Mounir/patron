@@ -336,9 +336,9 @@ function draw(){
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
-  const sew=sewSet();
+  const sew=sewSet(),fold=new Set(PC().map(p=>p.mir).filter(Boolean));
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if(sew.has(l.id)&&!it)g.setLineDash([8,5]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if((sew.has(l.id)&&!it)||fold.has(l.id))g.setLineDash([10,6]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
@@ -815,7 +815,7 @@ function drawLm(v){if(!LM)return;g.lineWidth=4;g.setLineDash([]);g.strokeStyle=v
   const R=lmRefl();if(!R)return;g.strokeStyle=v('sel');g.lineWidth=2.5;g.setLineDash([8,5]);for(const id of LM.ids){const l=LN(id);if(!l||l.id===LM.axis)continue;g.beginPath();pts(l).forEach((q,i)=>{const r=R.pt(q);g[i?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
 function mirRefl(axId){const ax=LN(axId);if(!ax||ax.h||ax.v)return null;const A=P(ax.a),B=P(ax.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(L<1e-6)return null;const n={x:-(B.y-A.y)/L,y:(B.x-A.x)/L};return q=>{const k=2*((q.x-A.x)*n.x+(q.y-A.y)*n.y);return{x:q.x-k*n.x,y:q.y-k*n.y}}}
 function drawMirOf(pc,axId,col,w){const R=mirRefl(axId);if(!R)return;g.strokeStyle=col;g.lineWidth=w;g.setLineDash([7,5]);for(const i of pc.ls){const l=LN(i);if(!l||l.g||l.i||l.id===axId)continue;g.beginPath();pts(l).forEach((q,k)=>{const r=R(q);g[k?'lineTo':'moveTo'](sx(r.x),sy(r.y))});g.stroke()}g.setLineDash([])}
-function drawMir(v){for(const p of PC())if(p.mir)drawMirOf(p,p.mir,v('ink'),1.6);if(mode==='mirror'&&sside){const pc=curPiece();if(pc&&!(pc.mir===sside))drawMirOf(pc,sside,v('sel'),2.4)}}
+function drawMir(v){}
 function cnSet(X,Y){const l=CN&&LN(CN.id);if(!l)return;const L=llen(l);CN.d=Math.max(.1,Math.min(L-.1,Math.round(alongAt(l,X,Y)*10)/10));cnSync()}
 function cnVals(){const l=LN(CN.id),L=llen(l),d=CN.rev?L-CN.d:CN.d;return{L,d,p:d/L*100}}
 function cnSync(){if(!CN||!LN(CN.id))return;const{d,p}=cnVals(),set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};{const e=$('cd');if(e&&document.activeElement!==e&&!e.value)e.placeholder=f(d)}}
@@ -1530,7 +1530,7 @@ function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
   const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const nt0=lp?mkNt(lp,lp.map(s=>s.c),poly):[],g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[[fold.A,fold.B].map(m)]:(lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[]),name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
+  const nt0=lp?mkNt(lp,lp.map(s=>s.c),poly):[],g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[]:(lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[]),name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
@@ -1606,7 +1606,7 @@ function mkGeomT(pc,t){const base=mkGeom(pc);if(t==null||!base)return base;
     x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0}),w=x1-x0,h=y1-y0;
   const grains=base.grains.map(([a,b])=>{const mx=(a.x+b.x)/2-base.w/2,my=(a.y+b.y)/2-base.h/2,cx=w/2+mx,cy=h/2+my;return[{x:cx-(b.x-a.x)/2,y:cy-(b.y-a.y)/2},{x:cx+(b.x-a.x)/2,y:cy+(b.y-a.y)/2}]});
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const nt0=mkNt(sides,cuts,poly),g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[[fold.A,fold.B].map(m)]:lp0.open?[]:mkMirror(pc,sides,cuts).map(a=>a.map(m)),name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
+  const nt0=mkNt(sides,cuts,poly),g={nt:(fold?nt0.concat(nt0.map(([a,b])=>[fold.R(a),fold.R(b)])):nt0).map(([a,b])=>[m(a),m(b)]),mir:fold?[]:lp0.open?[]:mkMirror(pc,sides,cuts).map(a=>a.map(m)),name:pc.name,w,h,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains,ga:base.ga,area:Math.abs(ar)/2,hasGrain:base.hasGrain};MK.gc.set(key,{g});return g}
 const mkSzName=t=>{const z=SIZES.find(z=>Math.abs(z.t-t)<1e-9);return z?z.n:''};
 const mkLabel=it=>{if(it.raw)return it.raw.name;const w=mkPc(it);return(w?w.name:'')+(it.t!=null?' '+mkSzName(it.t):'')};
 // ---------- توليد القطع من المواصفات ----------
