@@ -448,8 +448,15 @@ function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(
   inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
   if(opt&&opt.stay){cutSel=new Set();save();fit();return true}
   cutSel=new Set(ls);pcTool='move';mode='name';group='Piece';sheetOpen=true;save();fit();setTimeout(()=>fitPc(curPiece()),80);toast('تم قص القطعة — اكتب اسمها')}
+function pcMoveIds(pc){const ids=new Set(pcPtIds(pc));let poly=null;try{const q=loopSeq(pc.ls);poly=q&&cornersOf(q).poly}catch(e){}
+  if(!poly||poly.length<3)return[...ids];const owned=new Set(PC().flatMap(p=>p.ls)),own=new Set(pcPtIds(pc));
+  const near=(p)=>{for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L));if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<.06)return true}return false};
+  const inside=p=>{if(near(p))return true;let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+  for(const l of doc.lines){if(owned.has(l.id))continue;const A=P(l.a),B=P(l.b);if(!A||!B)continue;const m=[A,B,...(l.v?pts(l).slice(1,-1):[])];
+    if(m.every(inside)){ids.add(l.a);ids.add(l.b)}}
+  return[...ids]}
 function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
-function pcXform(pc,fn,fh){snapshot();pcPtIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
+function pcXform(pc,fn,fh){snapshot();pcMoveIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
   pc.ls.forEach(i=>{const l=LN(i);if(l.h){const h=fh(l.h);l.h={x:rd(h.x),y:rd(h.y)}}});save()}
 function dupPiece(pc){snapshot();const b=pcBox(pc),dx=rightEdge()-b.x0,map=new Map(),np=id=>{if(!map.has(id)){const q=P(id);map.set(id,ptAt(q.x+dx,q.y).id)}return map.get(id)},ls=[];
   for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;if(l.i)nl.i=l.i;if(l.nt)nl.nt=[...l.nt];if(l.sa!==undefined)nl.sa=l.sa;if(l.s)nl.s=1;doc.lines.push(nl);ls.push(nl.id)}
@@ -820,7 +827,7 @@ function drawTools(v){if(mode==='cran')drawCn(v);if(mode==='lmir')drawLm(v);if(m
   if((mode==='seam'||mode==='mirror')&&sside&&LN(sside)){g.strokeStyle='#2563eb';g.lineWidth=5;g.beginPath();pts(LN(sside)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke()}
   if(mode==='meas'&&msub==='dist')mpts.forEach((p,i)=>{g.fillStyle=v('sel');g.beginPath();g.arc(sx(p.x),sy(p.y),6,0,7);g.fill();if(i){g.strokeStyle=v('sel');g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();g.moveTo(sx(mpts[0].x),sy(mpts[0].y));g.lineTo(sx(p.x),sy(p.y));g.stroke();g.setLineDash([])}})}
 function pdrag(X,Y){const k=drag.kind,pc=curPiece();if(!pc)return;
-  if(!drag.pre){drag.pre=true;snapshot();drag.w0={x:wx(drag.X),y:wy(drag.Y)};drag.pts=pcPtIds(pc).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}});
+  if(!drag.pre){drag.pre=true;snapshot();drag.w0={x:wx(drag.X),y:wy(drag.Y)};drag.pts=(k==='pm'?pcMoveIds(pc):pcPtIds(pc)).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}});
     if(k==='pv'){const q=P(drag.tid);drag.off={x:q.x-drag.w0.x,y:q.y-drag.w0.y}}
     if(k==='pe'){const l=LN(drag.tid),A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0};drag.mid={x:(A.x+B.x)/2,y:(A.y+B.y)/2};drag.off={x:drag.mid.x+h.x-drag.w0.x,y:drag.mid.y+h.y-drag.w0.y}}}
   const x=wx(X),y=wy(Y),r1=v=>Math.round(v*10)/10;
