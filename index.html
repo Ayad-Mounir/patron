@@ -166,9 +166,9 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button data-s="draw" data-t="ln" data-ic="bstr">خط</button>
   <button data-s="edit" data-t="cran" data-ic="bcran">كرانة</button>
   <button data-s="edit" data-t="ext" data-ic="bext">استخراج</button>
+  <button data-s="edit" data-t="mirror" data-ic="cmir">ميرور</button>
   <button data-s="edit" data-g="Delete" data-ic="bdel">حذف</button>
   <button data-s="piece" data-t="seam" data-ic="bsm">خياطة</button>
-  <button data-s="piece" data-t="mirror" data-ic="cmir">فتح مرآة</button>
   <button data-s="piece" data-t="lmir" data-ic="bsym">تناظر</button>
   <button data-s="edit" data-t="point" data-ic="bpt">تحريك نقطة</button>
   <button style="display:none" data-t="grain" data-ic="bgr">Droit fil</button>
@@ -471,7 +471,7 @@ function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
   const b=pcBox(pc),x=wx(X),y=wy(Y);return b&&x>=b.x0-.5&&x<=b.x1+.5&&y>=b.y0-.5&&y<=b.y1+.5?{k:'pm'}:{k:'pan'}}
 function pickPiece(X,Y){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(own)return own;const x=wx(X),y=wy(Y);
   return PC().map(p=>({p,b:pcBox(p)})).filter(({b})=>b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1).sort((m,n)=>m.b.w*m.b.h-n.b.w*n.b.h).map(m=>m.p)[0]}
-let lastTap=null,innerMode=0;const inner=new Map();   // inner: line id -> 1 marking, 2 cut-out (for the piece being cut)
+let mirOpen=false,lastTap=null,innerMode=0;const inner=new Map();   // inner: line id -> 1 marking, 2 cut-out (for the piece being cut)
 const setFull=on=>{document.body.classList.toggle('full',on);if(on)toast('تحريك حر — اضغط مرتين للرجوع')};
 // lines that touch or cross, so a base and everything drawn on it move as one
 const nearPt=(q,c)=>c.some((b,i)=>{if(!i)return false;const a=c[i-1],dx=b.x-a.x,dy=b.y-a.y,u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)<.05});
@@ -862,7 +862,7 @@ function renderSheet(){
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
   else if(mode==='seam'){const pc=curPiece();h=`<div class="ttl">Seam — زيادة الخياطة${pc?' — '+esc(pc.name):''}</div>`+(pc?`<div class="r">${fl('sv','الخياطة (سم)',sv)}</div><div class="hint">${sside?'تم تحديد ضلع واحد (بالأزرق) — اضغط وسط القطعة لتحديدها كاملة':'القطعة كاملة — اضغط على ضلع لتحديد ضلع واحد فقط'}</div>
       <div class="r">${sside?btn('seamside','✔ تطبيق على هذا الضلع','on'):btn('seam','✔ تطبيق على كل القطعة','on')}</div><div class="r">${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div>`:'<div class="hint">اضغط وسط القطعة للقطعة كاملة، أو على ضلع لضلع واحد</div>')}
-  else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror — التماثل${pc?' — '+esc(pc.name):''}</div>`+(pc&&sside?`<div class="r">${btn('mirrorgo','✔ تطبيق (خط متقطع)','on')}${btn('mirroropen','فتح القطعة Déplier')}</div><div class="r">${pc.mir?btn('mirrorclear','حذف التماثل'):''}${btn('mirrorcancel','إلغاء')}</div><div class="hint">الضلع الأزرق هو خط الطي — التماثل كيبان بخط متقطع للمعرفة فقط، و«فتح القطعة» كتحولو لقطعة كاملة</div>`:`<div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على القطعة، وبعدها على ضلع الطي'}</div>${pc&&pc.mir?`<div class="r">${btn('mirrorclear','حذف التماثل')}</div>`:''}`)}
+  else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror — ميرور${pc?' — '+esc(pc.name):''}</div>`+(pc&&sside?`<div class="r">${btn('mirrortog',(mirOpen?'☑':'☐')+' فتح القطعة (Déplier)',mirOpen?'on':'')}</div><div class="r">${btn('mirrorgo',mirOpen?'✔ تطبيق وفتح القطعة':'✔ تطبيق (خط متقطع)','on')}${pc.mir?btn('mirrorclear','حذف التماثل'):''}</div><div class="r">${btn('mirrorcancel','↺ تحديد آخر')}${btn('mirrorstop','✖ إلغاء الأيقونة')}</div><div class="hint">الضلع الأزرق هو خط الطي. بلا «فتح القطعة» كيتحط غير خط متقطع، والقطعة ما كتتبدلش</div>`:`<div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على القطعة، وبعدها على ضلع الطي'}</div><div class="r">${pc&&pc.mir?btn('mirrorclear','حذف التماثل'):''}${btn('mirrorstop','✖ إلغاء الأيقونة')}</div>`)}
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
   else if(mode==='draw'){
@@ -973,10 +973,13 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pclear'){cutSel=new Set();inner.clear();innerMode=0}
   else if(a==='ptool')pcTool=b.dataset.v;
   else if(a==='setlen'){if(lsel)setLength(val('nl'))}
-  else if(a==='mirrorgo'&&sside&&curPiece()&&LN(sside)){if(!mirRefl(sside))return toast('ضلع الطي لازم يكون مستقيماً');snapshot();curPiece().mir=sside;save();setMode('mv');toast('تم وضع التماثل بخط متقطع')}
-  else if(a==='mirroropen'&&sside&&curPiece()&&LN(sside)){const pc=curPiece(),n0=past.length;mirrorPiece(pc,LN(sside));if(past.length>n0){delete pc.mir;save();setMode('mv')}}
+  else if(a==='mirrortog')mirOpen=!mirOpen;
+  else if(a==='mirrorgo'&&sside&&curPiece()&&LN(sside)){const pc=curPiece();
+    if(mirOpen){const n0=past.length;mirrorPiece(pc,LN(sside));if(past.length>n0){delete pc.mir;save();sside=null;cutSel=new Set()}}
+    else{if(!mirRefl(sside))return toast('ضلع الطي لازم يكون مستقيماً');snapshot();pc.mir=sside;save();sside=null;cutSel=new Set();toast('تم وضع خط التماثل المتقطع')}}
+  else if(a==='mirrorstop')setMode('mv');
   else if(a==='mirrorclear'&&curPiece()){snapshot();delete curPiece().mir;save();render()}
-  else if(a==='mirrorcancel'){sside=null;render()}
+  else if(a==='mirrorcancel'){sside=null;cutSel=new Set();render()}
   else if(a==='seamside'&&sside&&LN(sside)){const n0=past.length;applySeam(LN(sside));if(past.length>n0)setMode('mv')}
   else if(a==='seam'){const n0=past.length;applySeam();if(past.length>n0)setMode('mv')}
   else if(a==='nmsave')saveName();
