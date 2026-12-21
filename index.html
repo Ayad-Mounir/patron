@@ -727,6 +727,7 @@ function saveName(){const t=$('nm').value.trim();if(!t)return toast('اكتب ا
   snapshot();if(pc)pc.name=t;else PC().push({id:doc.n++,name:t,ls:ids});save();toast('تم حفظ الاسم: '+t)}
 // ---- models ----
 const readModel=id=>{try{const d=JSON.parse(localStorage.getItem(mkey(id)));if(d&&d.pts&&d.lines)return d}catch(e){}return{pts:[],lines:[],n:1,pieces:[],pn:0}};
+const mdlFile=()=>String((curModel()||{}).name||'patron').replace(/[^\w\u0600-\u06FF .-]+/g,'_').trim()||'patron';
 const curModel=()=>meta.list.find(m=>m.id===meta.cur);
 const saveMeta=()=>{try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){toast('الذاكرة ممتلئة')}$('mname').textContent=curModel().name};
 function openModel(id){if(id!==meta.cur){save();meta.cur=id;KEY=mkey(id);doc=readModel(id);doc.pieces=doc.pieces||[];past=[];fut=[]}saveMeta();setMode('mv');cutSel=new Set();render();fit()}
@@ -1147,7 +1148,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
   names.forEach(n=>w(0,'INSERT',8,'1',2,n.replace(/[^A-Za-z0-9_-]/g,'_'),10,'0.00',20,'0.00'));
   w(0,'ENDSEC',0,'EOF');return{text:o.join('\r\n')+'\r\n',open}}
 function exportDxf(pieces){if(!pieces.length)return toast('لا توجد قطع — استعمل أيقونة «قطع» أولاً');const R=dxfOf(pieces);
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([R.text],{type:'application/dxf'}));a.download=(pieces.length===1?pieces[0].name.replace(/[^\w؀-ۿ-]+/g,'_'):'patron')+'.dxf';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([R.text],{type:'application/dxf'}));a.download=mdlFile()+'.dxf';a.click();
   toast(R.open.length?'تم التصدير — تنبيه: '+R.open.length+' قطع غير مغلقة: '+R.open.join(', '):'تم تصدير '+pieces.length+' قطعة DXF')}
 $('exp').onclick=()=>exportDxf(PC());
 // مولّد سجل قطعة AccuMark (DB5.1) — مبني على عينات R1/T1 من جربر. الوحدة: 0.0001 إنش
@@ -1222,7 +1223,7 @@ async function exportGbZip(pieces){if(!pieces.length)return toast('لا توجد
     const id=(0x1000+i*37+Math.floor(Math.random()*20)).toString(16).toUpperCase().slice(-4);files.push({n:'a'+id+'.tmp',d:r.bytes})});
   if(!files.length)return toast('محيط القطعة غير مغلق');
   files.push({n:'comments.txt',d:GB_CM},{n:'ver.5',d:new Uint8Array(0)});
-  const blob=await gbZipBuild(files,GB_ZC),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=(pieces.length===1?(pieces[0].name.replace(/[^A-Za-z0-9_-]/g,'')||'piece'):'patron')+'-gerber.zip';a.click();
+  const blob=await gbZipBuild(files,GB_ZC),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=mdlFile()+'.zip';a.click();
   toast('ZIP جربر: '+(files.length-2)+' قطعة'+(bad?' — '+bad+' غير مغلقة':''))}
 $('gbz').onclick=()=>exportGbZip(PC());
 
