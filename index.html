@@ -1124,9 +1124,9 @@ $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length
 
 // ---- DXF export (AAMA layers, millimetres, one block per piece, base pattern only) ----
 function loopsOf(ls){const rest=new Set(ls.filter(l=>!l.g&&!l.i)),loops=[],open=[];
-  while(rest.size){const first=rest.values().next().value;rest.delete(first);const used=[first],poly=[...pts(first)],turns=[first.a];let at=first.b;
-    while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)break;rest.delete(nx);used.push(nx);const c=pts(nx).slice();if(nx.b===at)c.reverse();turns.push(at);at=nx.a===at?nx.b:nx.a;poly.push(...c.slice(1))}
-    if(at===first.a&&poly.length>3){poly.pop();let a=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];a+=p.x*q.y-q.x*p.y});loops.push({poly,turns:turns.map(P),area:Math.abs(a/2)})}else open.push(...used)}
+  while(rest.size){const first=rest.values().next().value;rest.delete(first);const used=[first],poly=[...pts(first)],turns=[first.a],segs=[pts(first).slice()];let at=first.b;
+    while(at!==first.a){const nx=[...rest].find(l=>l.a===at||l.b===at);if(!nx)break;rest.delete(nx);used.push(nx);const c=pts(nx).slice();if(nx.b===at)c.reverse();segs.push(c.slice());turns.push(at);at=nx.a===at?nx.b:nx.a;poly.push(...c.slice(1))}
+    if(at===first.a&&poly.length>3){poly.pop();let a=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];a+=p.x*q.y-q.x*p.y});loops.push({poly,turns:turns.map(P),segs,area:Math.abs(a/2)})}else open.push(...used)}
   loops.sort((a,b)=>b.area-a.area);return{loops,open}}
 function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(a[i],a[i+1])},mm=v=>(Math.round(v*1000)/100).toFixed(2);
   const xy=p=>[10,mm(p.x),20,mm(p.y)],text=(p,t)=>w(0,'TEXT',8,'1',...xy(p),40,'10.00',1,t),point=(p,layer)=>w(0,'POINT',8,layer,...xy(p));
@@ -1172,8 +1172,8 @@ function gbPiece(tpl,o){
   for(const v of o.verts)vrec(v);
   const t50=Array.from(tpl.subarray(664,746));t50[40]=n+1;raw(t50);
   const pt=(v,k)=>{raw([0x10,0]);i32(v.x);i32(v.y);u16(v.id);raw([1,0,0,0,1,0,6,2,9,0x30+k])};
-  const eh=(k,c)=>{raw([0x0a,0]);u32(k);raw([c,0,2,0,3,0,0x0b,4]);u32(k);raw([0x0c,4,3,0,0,0,0x0d,8,1,0,0,0,2,0,0,0])};
-  for(let k=1;k<=n;k++){eh(k,1);pt(o.verts[k-1],0);pt(o.verts[k%n],1)}
+  const eh=(k,c,np=2)=>{raw([0x0a,0]);u32(k);raw([c,0]);u16(np);raw([3,0,0x0b,4]);u32(k);raw([0x0c,4]);u32(np+1);raw([0x0d,4*np]);for(let q=1;q<=np;q++)u32(q)};
+  for(let k=1;k<=n;k++){const md=(o.mids&&o.mids[k-1])||[];eh(k,1,2+md.length);pt(o.verts[k-1],0);for(const m of md){raw([0x10,0]);i32(m.x);i32(m.y);u16(0xffff);raw([1,0,0,0,0,0])}pt(o.verts[k%n],1)}
   eh(n+1,2);for(const p of g){raw([0x10,0]);i32(p.x);i32(p.y);u16(0xffff);raw([1,0,0,0,0,0])}
   const tail=Array.from(tpl.subarray(1128,1394));tail[4]=o.f2;for(let i=8;i<114;i++)tail[i]=0;nm.forEach((c,i)=>tail[8+i]=c);
   const ts=o.time||Math.floor(Date.now()/1000);for(const off of[114,118]){tail[off]=ts&255;tail[off+1]=(ts>>8)&255;tail[off+2]=(ts>>16)&255;tail[off+3]=(ts>>>24)&255}
@@ -1196,7 +1196,19 @@ async function gbZipBuild(files,comment){const parts=[],cen=[];let off=0;const e
   return new Blob([...parts,...cen,Uint8Array.from(t),cm],{type:'application/zip'})}
 
 function gbPieceOf(pc,idx){const ls=pc.ls.map(LN).filter(Boolean),R=loopsOf(ls).loops;if(!R.length)return null;
-  let L=R.reduce((a,b)=>(b.area||0)>(a.area||0)?b:a,R[0]).poly.slice();if(L.length>1&&Math.hypot(L[0].x-L[L.length-1].x,L[0].y-L[L.length-1].y)<1e-6)L.pop();
+  const big=R.reduce((a,b)=>(b.area||0)>(a.area||0)?b:a,R[0]);
+  if(big.segs&&big.segs.length>=3&&big.segs.length<=98){let S=big.segs.map(q=>q.slice()).filter(q=>q.length>1);
+    let ar=0;big.poly.forEach((p,i)=>{const q=big.poly[(i+1)%big.poly.length];ar+=p.x*q.y-q.x*p.y});if(ar<0)S=S.reverse().map(q=>q.slice().reverse());
+    const rdp=(c,e)=>{if(c.length<3)return c;const A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy||1e-12;let mi=0,md=-1;
+      for(let i=1;i<c.length-1;i++){const t=Math.max(0,Math.min(1,((c[i].x-A.x)*dx+(c[i].y-A.y)*dy)/L2)),d=Math.hypot(c[i].x-A.x-t*dx,c[i].y-A.y-t*dy);if(d>md){md=d;mi=i}}
+      return md<=e?[A,B]:[...rdp(c.slice(0,mi+1),e).slice(0,-1),...rdp(c.slice(mi),e)]};
+    S=S.map(q=>{let r=rdp(q,.004);if(r.length>42)r=rdp(q,.03);if(r.length>42)r=Array.from({length:42},(_,i)=>q[Math.round(i*(q.length-1)/41)]);return r});
+    const all=S.flat(),mx=Math.min(...all.map(p=>p.x)),my=Math.min(...all.map(p=>p.y)),K=10000/2.54,X=x=>Math.round((x-mx)*K)+120000,Y=y=>Math.round((y-my)*K)+120000;
+    const verts=S.map((q,i)=>({id:i+1,x:X(q[0].x),y:Y(q[0].y)})),mids=S.map(q=>q.slice(1,-1).map(p=>({x:X(p.x),y:Y(p.y)})));
+    const gl=ls.find(l=>l.g);let g;if(gl){const c=pts(gl);g=[c[0],c[c.length-1]]}else{const b=pcBox(pc),cx=(b.x0+b.x1)/2;g=[{x:cx,y:b.y0+b.h*.25},{x:cx,y:b.y0+b.h*.75}]}
+    const name=(pc.name||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,16)||'P'+(idx+1);
+    return{name,bytes:gbPiece(GB_TPL,{name,verts,mids,grain:g.map(p=>({x:X(p.x),y:Y(p.y)})),f1:verts.length,f2:1})}}
+  let L=big.poly.slice();if(L.length>1&&Math.hypot(L[0].x-L[L.length-1].x,L[0].y-L[L.length-1].y)<1e-6)L.pop();
   L=L.filter((p,i)=>{const q=L[(i+L.length-1)%L.length];return Math.hypot(p.x-q.x,p.y-q.y)>1e-4});
   if(L.length>98){const st=L.length/98;L=Array.from({length:98},(_,i)=>L[Math.floor(i*st)])}
   if(L.length<3)return null;let ar=0;L.forEach((p,i)=>{const q=L[(i+1)%L.length];ar+=p.x*q.y-q.x*p.y});if(ar<0)L.reverse();
