@@ -1520,7 +1520,10 @@ function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
 // كرانات + خط التماثل للماركر
-function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l;if(!l.nt||!l.nt.length)return;const c=cs[k],L=plen(c);l.nt.forEach(t=>{const d=(sd.rev?1-t:t)*L,p=along(c,d),q=along(c,Math.min(L,d+.05)),o=along(c,Math.max(0,d-.05)),tx=q.x-o.x,ty=q.y-o.y,n=Math.hypot(tx,ty)||1;let nx=-ty/n,ny=tx/n;
+function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l,o=l.s&&l.of?LN(l.of):null,own=l.nt||[],c=cs[k],L=plen(c);let ts=own.slice();
+    if(o&&o.nt&&o.nt.length){const oc=pts(o),OL=plen(oc),lc=pts(l);o.nt.forEach(t=>{ts.push(nearT(lc,along(oc,t*OL)))})}
+    if(!ts.length)return;
+    ts.forEach(t=>{const d=(sd.rev?1-t:t)*L,p=along(c,d),q=along(c,Math.min(L,d+.05)),o=along(c,Math.max(0,d-.05)),tx=q.x-o.x,ty=q.y-o.y,n=Math.hypot(tx,ty)||1;let nx=-ty/n,ny=tx/n;
     if(!mkInside({x:p.x+nx*.15,y:p.y+ny*.15},poly)){nx=-nx;ny=-ny}out.push([p,{x:p.x+nx*.5,y:p.y+ny*.5}])})});return out}
 function mkMirror(pc,sides,cs){if(!pc.mir)return[];const ax=LN(pc.mir);if(!ax)return[];const ai=sides.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);if(ai<0)return[];const c=cs[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2<1e-9)return[];
   const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}};return cs.filter((_,k)=>k!==ai).map(a=>a.map(R))}
