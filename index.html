@@ -210,7 +210,25 @@ const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pts&&d.lines)doc=d}catch(e){}
 doc.pieces=(doc.pieces||[]).filter(p=>p.ls);
 function ensureGrains(){let ch=false;try{for(const p of doc.pieces||[]){if(p.ls.some(i=>LN(i)&&LN(i).g))continue;if(p.ls.filter(i=>LN(i)&&!LN(i).g&&!LN(i).i&&!LN(i).s).length<3)continue;const n=p.ls.length;addGrain(p);if(p.ls.length>n)ch=true}}catch(e){}return ch}
-const save=()=>{ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
+// the seam allowance is part of the piece: it is re-derived from the original lines (and their sd) after ANY edit
+const RSG=new Map(),sewSig=pc=>pc.ls.map(i=>{const l=LN(i);if(!l||l.s||l.g||l.i)return'';const A=P(l.a),B=P(l.b);return l.id+':'+A.x+','+A.y+','+B.x+','+B.y+','+JSON.stringify(l.h||0)+JSON.stringify(l.v||0)+(l.sd||0)}).join('|');
+function reseam(pc){const O=outlineOf(pc);if(!O||O.extra)return false;const sides=O.sides,dists=sides.map(s=>s.l.sd||0);if(!dists.some(d=>d>0))return false;
+  let off;try{off=offsetSides(sides,dists)}catch(e){return false}if(!off||off.some(c=>!c||c.length<2))return false;
+  const n=sides.length,by=new Map(),used=id=>doc.lines.some(l=>!l.s&&(l.a===id||l.b===id)),near=(p,q)=>Math.abs(p.x-q.x)<6e-3&&Math.abs(p.y-q.y)<6e-3;
+  pc.ls.forEach(i=>{const l=LN(i);if(l&&l.s)by.set(l.of,l)});
+  const cid=[];for(let k=0;k<n;k++){const q=off[k][0],cand=[],prev=by.get(sides[(k+n-1)%n].l.id),cur=by.get(sides[k].l.id);if(prev)cand.push(prev.b);if(cur)cand.push(cur.a);
+    let id=null;for(const c of cand){const p=P(c);if(p&&near(p,q)){id=c;break}}
+    if(id==null)for(const c of cand){const p=P(c);if(p&&!used(c)){p.x=rd(q.x);p.y=rd(q.y);id=c;break}}
+    if(id==null){const e=doc.pts.find(p=>near(p,q));id=e?e.id:addPt(q.x,q.y).id}cid.push(id)}
+  sides.forEach((sd,k)=>{const a=cid[k],b=cid[(k+1)%n];if(a===b)return;let nl=by.get(sd.l.id);const c=off[k],A=P(a),B=P(b),e0=sd.c[0],e1=sd.c[sd.c.length-1];
+    const need=dists[k]>0||Math.hypot(A.x-e0.x,A.y-e0.y)>1e-3||Math.hypot(B.x-e1.x,B.y-e1.y)>1e-3;
+    if(!nl){if(!need)return;nl={id:doc.n++,a,b,s:1,of:sd.l.id};doc.lines.push(nl);pc.ls.push(nl.id)}else{nl.a=a;nl.b=b}
+    setV(nl,(sd.l.h||sd.l.v)?c.slice(1,-1):[])});
+  const ids=new Set(sides.map(s=>s.l.id)),gone=pc.ls.filter(i=>{const l=LN(i);return l&&l.s&&!ids.has(l.of)});
+  if(gone.length){const g=new Set(gone);doc.lines=doc.lines.filter(l=>!g.has(l.id));pc.ls=pc.ls.filter(i=>!g.has(i));clean()}
+  return true}
+function reseamAll(){let ch=false;try{for(const pc of PC()){if(!pc.ls.some(i=>LN(i)&&LN(i).s))continue;const sg=sewSig(pc);if(RSG.get(pc.id)===sg)continue;if(reseam(pc))ch=true;RSG.set(pc.id,sewSig(pc))}}catch(e){}return ch}
+const save=()=>{reseamAll();ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
 const snapshot=()=>{past.push(JSON.stringify(doc));if(past.length>100)past.shift();fut=[]};
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)};
 const P=id=>doc.pts.find(p=>p.id===id),LN=id=>doc.lines.find(l=>l.id===id);
@@ -329,7 +347,7 @@ function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
     const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
 let SOLO=false;
 function draw(){
-  if(hideSeam)origCut=findOrigCut();
+  reseamAll();if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
@@ -584,7 +602,7 @@ function alongAt(l,X,Y){const c=pts(l);let run=0,best=1e9,at=0;for(let i=1;i<c.l
 function wanted(l,X,Y){const L=llen(l);let d=alongAt(l,X,Y);let v=num(pdist);if(!isNaN(v)){if(punit==='%'){if(v<=0||v>=100){toast('النسبة بين 0 و 100');return null}v=L*v/100}if(v<=0||v>=L){toast('المسافة بين 0 و '+f(L));return null}d=d<L/2?v:L-v}else d=Math.round(d*10)/10;return d}
 function splitLine(l,d){const c=pts(l),L=plen(c);if(d<.05||d>L-.05)return toast('النقطة قريبة جداً من الطرف');snapshot();
   const q=along(c,d),n=addPt(q.x,q.y),head=[],tail=[];let run=0;for(let i=1;i<c.length-1;i++){run+=Math.hypot(c[i].x-c[i-1].x,c[i].y-c[i-1].y);if(run<d-.05)head.push(c[i]);else if(run>d+.05)tail.push(c[i])}
-  const nl={id:doc.n++,a:n.id,b:l.b},curved=!!(l.h||l.v),notes=(l.nt||[]).map(t=>t*L);if(l.g)nl.g=1;if(l.i)nl.i=l.i;dirty([l.id]);l.b=n.id;doc.lines.push(nl);
+  const nl={id:doc.n++,a:n.id,b:l.b},curved=!!(l.h||l.v),notes=(l.nt||[]).map(t=>t*L);if(l.sd)nl.sd=l.sd;if(l.g)nl.g=1;if(l.i)nl.i=l.i;dirty([l.id]);l.b=n.id;doc.lines.push(nl);
   setV(l,curved?head:[]);setV(nl,curved?tail:[]);l.nt=notes.filter(x=>x<d).map(x=>x/d);nl.nt=notes.filter(x=>x>=d).map(x=>(x-d)/(L-d));
   PC().forEach(p=>{const i=p.ls.indexOf(l.id);if(i>=0)p.ls.splice(i+1,0,nl.id)});psel={p:n.id};save();toast('تمت إضافة النقطة')}
 function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1);mid.splice(r.i,1);dirty([l.id]);setV(l,mid);save();return}
@@ -1360,8 +1378,11 @@ function atT(A,t){const m=A.length-1;let i=Math.floor(t);if(i<0)i=0;if(i>=m)i=m-
 const BT=()=>{for(const p of PC()){const G=gradeFor(p);if(G)return p.bt==null?G.base:p.bt}return 2};
 function drawSizes(){if(!SZ.on)return;const g=cv.getContext('2d'),sew=sewSet(),vis=SIZES.filter(z=>z.on);g.save();g.lineWidth=1;
   for(const pc of PC()){const G=gradeFor(pc);if(!G)continue;const{byP,byV}=G,bt=pc.bt==null?G.base:pc.bt;
-    for(const id of pc.ls){const l=LN(id);if(!l||l.g)continue;const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(o=>o?atT(o,bt):[0,0]);
-      for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;g.strokeStyle=z.c;g.setLineDash(sew.has(id)?[8,5]:[]);g.beginPath();c.forEach((q,i)=>{const e=O[i]?atT(O[i],z.t):null,d=e?[e[0]-Ob[i][0],e[1]-Ob[i][1]]:[0,0],X=view.ox+(q.x+d[0])*view.s,Y=view.oy-(q.y+d[1])*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}}}
+    for(const id of pc.ls){const l=LN(id);if(!l||l.g||l.s)continue;const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(o=>o?atT(o,bt):[0,0]);
+      for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;g.strokeStyle=z.c;g.setLineDash(sew.has(id)?[8,5]:[]);g.beginPath();c.forEach((q,i)=>{const e=O[i]?atT(O[i],z.t):null,d=e?[e[0]-Ob[i][0],e[1]-Ob[i][1]]:[0,0],X=view.ox+(q.x+d[0])*view.s,Y=view.oy-(q.y+d[1])*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}}
+    {const o=outlineOf(pc),dists=o&&!o.extra?o.sides.map(s=>s.l.sd||0):[];if(dists.some(d=>d>0)){const gp=(l,t)=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
+      for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;let cuts;try{cuts=offsetSides(o.sides.map(s=>{const c=gp(s.l,z.t);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists)}catch(e){continue}
+        g.strokeStyle=z.c;g.setLineDash([8,5]);g.beginPath();cuts.forEach(c=>c.forEach((q,i)=>{const X=view.ox+q.x*view.s,Y=view.oy-q.y*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)}));g.stroke()}}}}
   if(GE)for(const u of SEL){const q=P(u.id);if(!q)continue;g.beginPath();g.arc(view.ox+q.x*view.s,view.oy-q.y*view.s,10,0,7);g.fillStyle='#ffe066';g.fill();g.strokeStyle='#e8590c';g.lineWidth=3;g.stroke()}g.lineWidth=1;g.setLineDash([]);
   g.font='bold 13px sans-serif';g.textAlign='left';g.textBaseline='alphabetic';let lx=10;vis.filter(z=>Math.abs(z.t-BT())>1e-9).forEach(z=>{g.fillStyle=z.c;g.fillText(z.n,lx,20);lx+=g.measureText(z.n).width+14});g.restore()}
 
