@@ -1383,7 +1383,6 @@ function drawSizes(){if(!SZ.on)return;const g=cv.getContext('2d'),sew=sewSet(),v
     {const o=outlineOf(pc),dists=o&&!o.extra?o.sides.map(s=>s.l.sd||0):[];if(dists.some(d=>d>0)){const gp=(l,t)=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
       for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;let cuts;try{cuts=offsetSides(o.sides.map(s=>{const c=gp(s.l,z.t);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists)}catch(e){continue}
         g.strokeStyle=z.c;g.setLineDash([8,5]);g.beginPath();cuts.forEach(c=>c.forEach((q,i)=>{const X=view.ox+q.x*view.s,Y=view.oy-q.y*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)}));g.stroke()}}}}
-  if(GE){const seen=new Set();for(const pc of PC())for(const i of pc.ls){const l=LN(i);if(!l||l.g)continue;for(const id of[l.a,l.b]){if(seen.has(id))continue;seen.add(id);let r=null;try{r=ruleOf(pc,id)}catch(e){}if(!r)continue;const q=P(id),nz=r.cur.some(a=>a[0]||a[1]);g.beginPath();g.arc(view.ox+q.x*view.s,view.oy-q.y*view.s,nz?5:3.5,0,7);g.fillStyle=nz?'#2f9e44':'#adb5bd';g.fill();g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke()}}g.lineWidth=1}
   if(GE)for(const u of SEL){const q=P(u.id);if(!q)continue;g.beginPath();g.arc(view.ox+q.x*view.s,view.oy-q.y*view.s,10,0,7);g.fillStyle='#ffe066';g.fill();g.strokeStyle='#e8590c';g.lineWidth=3;g.stroke()}g.lineWidth=1;g.setLineDash([]);
   g.font='bold 13px sans-serif';g.textAlign='left';g.textBaseline='alphabetic';let lx=10;vis.filter(z=>Math.abs(z.t-BT())>1e-9).forEach(z=>{g.fillStyle=z.c;g.fillText(z.n,lx,20);lx+=g.measureText(z.n).width+14});g.restore()}
 
@@ -1492,19 +1491,17 @@ function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str
   let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
 for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
 // ---- لوحة التدريج: مقاس أساسي بضغطة + قاعدة لكل مقاس + حذف مباشر (التراجع ↶ متوفر) ----
-const gp=$('gp');let GON=false,GCLIP=null;
+const gp=$('gp');let GON=false;
 const gHide=()=>{pan.style.display='none';sbar.style.display='none'};
 selBar=function(){sbar.style.display='none';if(GON)gRender()};
 function gRender(){if(!GON)return;const bt=BT();
   let h='<div class="gh"><b>📏 التدريج</b><button data-g="x" style="min-width:44px;min-height:40px">✕</button></div>'
    +'<div class="gl">المقاس الأساسي — اضغط على مقاس لتغييره</div><div class="gc">'+SIZES.map((z,i)=>'<button data-g="b" data-i="'+i+'"'+(Math.abs(z.t-bt)<1e-9?' class="base"':'')+'>'+szEsc(z.n)+'</button>').join('')+'</div>';
-  if(!SEL.length)h+='<div class="gl" style="margin-top:10px">اضغط على نقطة (أو عدة نقاط) في الباترون لتحديد قاعدة التدريج<br>● أخضر = نقطة مدرّجة · ● رمادي = بقاعدة صفر</div>';
-  else{const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean),cur=R.length?R[0].cur:zero(),same=R.every(r=>JSON.stringify(r.cur)===JSON.stringify(cur));
-    const bi=Math.max(0,SIZES.findIndex(z=>Math.abs(z.t-bt)<1e-9)),cum=k=>{let x=0,y=0;if(k>bi)for(let j=bi;j<k;j++){x+=+cur[j][0]||0;y+=+cur[j][1]||0}else for(let j=k;j<bi;j++){x-=+cur[j][0]||0;y-=+cur[j][1]||0}return[x,y]},f=n=>{n=Math.round(n*100)/100;return(n>0?'+':'')+n};
-    h+='<div class="gl" style="margin-top:10px">'+(SEL.length>1?SEL.length+' نقاط'+(same?'':' (قواعدها مختلفة — الحفظ يوحّدها)'):szEsc(SEL[0].pc.name))+' — الخطوة بين مقاسين (سم)</div><table dir="ltr">'
-     +'<tr><th></th><th>X ↔</th><th>Y ↕</th><th>الإزاحة عن الأساسي</th></tr>'
-     +cur.map((q,i)=>{if(!SIZES[i+1])return'';const c=cum(i+1);return'<tr><td>'+szEsc(SIZES[i].n)+'→'+szEsc(SIZES[i+1].n)+'</td>'+q.map((n,j)=>'<td><input type="number" inputmode="decimal" step="any" data-r="'+i+'" data-c="'+j+'" value="'+(Math.round((+n||0)*1000)/1000)+'"></td>').join('')+'<td style="font-size:12px;color:#667">'+szEsc(SIZES[i+1].n)+': '+f(c[0])+' / '+f(c[1])+'</td></tr>'}).join('')+'</table>'
-     +'<div class="ga"><button data-g="s" class="pri">حفظ</button><button data-g="a">السطر الأول للكل</button><button data-g="fx">عكس X</button><button data-g="fy">عكس Y</button><button data-g="sw">X↔Y</button><button data-g="cp">نسخ</button><button data-g="ps">لصق'+(GCLIP?' ✓':'')+'</button><button data-g="pc">كل نقاط القطعة</button><button data-g="d" class="dng">حذف التدريج</button><button data-g="n">إلغاء</button></div>'}
+  if(!SEL.length)h+='<div class="gl" style="margin-top:10px">اضغط على نقطة (أو عدة نقاط) في الباترون لتحديد قاعدة التدريج</div>';
+  else{const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean),cur=R.length?R[0].cur:zero();
+    h+='<div class="gl" style="margin-top:10px">قاعدة التدريج (سم) — '+(SEL.length>1?SEL.length+' نقاط':szEsc(SEL[0].pc.name))+'</div><table>'
+     +cur.map((q,i)=>'<tr><td>'+(SIZES[i]?szEsc(SIZES[i].n):i)+'→'+(SIZES[i+1]?szEsc(SIZES[i+1].n):'')+'</td>'+q.map((n,j)=>'<td><input type="number" inputmode="decimal" step="any" data-r="'+i+'" data-c="'+j+'" value="'+(Math.round((+n||0)*1000)/1000)+'"></td>').join('')+'</tr>').join('')+'</table>'
+     +'<div class="ga"><button data-g="s" class="pri">حفظ</button><button data-g="a">السطر الأول للكل</button><button data-g="d" class="dng">حذف التدريج</button><button data-g="n">إلغاء</button></div>'}
   gp.innerHTML=h;gp.classList.add('open')}
 gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;
   if(a==='x')return gStop();
@@ -1513,10 +1510,6 @@ gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b
   const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean);if(!R.length)return;
   if(a==='d'){snapshot();R.forEach(r=>r.del());save();SEL=[];gRender();draw();toast('تم حذف التدريج');return}
   const I=[...gp.querySelectorAll('input')];
-  if(a==='fx'||a==='fy'||a==='sw'){I.forEach((el,i)=>{const c=i%2;if(a==='sw'){if(c===0){const o=I[i+1],t=el.value;el.value=o.value;o.value=t}}else if((a==='fx')===(c===0))el.value=+el.value?String(-el.value):el.value});return}
-  if(a==='cp'){GCLIP=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);gRender();return toast('تم نسخ القاعدة')}
-  if(a==='ps'){if(!GCLIP)return toast('انسخ قاعدة أولاً');snapshot();R.forEach(r=>r.set(GCLIP.map(q=>q.slice())));save();gRender();draw();return toast('تم اللصق')}
-  if(a==='pc'){const pc=SEL[0].pc,ids=new Set(SEL.map(x=>x.id));for(const i of pc.ls){const l=LN(i);if(!l||l.g)continue;for(const id of[l.a,l.b])if(!ids.has(id)&&ruleOf(pc,id)){ids.add(id);SEL.push({pc,id})}}gRender();draw();return toast(SEL.length+' نقطة محددة')}
   if(a==='a'){I.forEach((el,i)=>el.value=I[i%2].value);return}
   if(a==='s'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();SEL=[];gRender();draw();toast('تم الحفظ')}};
 async function gStart(){if(GON)return;GON=true;if(!GE)await geb.onclick();SEL=[];gHide();gRender();markGT()}
