@@ -469,10 +469,10 @@ function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(
   if(opt&&opt.stay){cutSel=new Set();save();fit();return true}
   cutSel=new Set(ls);pcTool='move';mode='name';group='Piece';sheetOpen=true;save();fit();setTimeout(()=>fitPc(curPiece()),80);toast('تم قص القطعة — اكتب اسمها')}
 function pcMoveIds(pc){const ids=new Set(pcPtIds(pc));let poly=null;try{const q=loopSeq(pc.ls);poly=q&&cornersOf(q).poly}catch(e){}
-  if(!poly||poly.length<3)return[...ids];const owned=new Set(PC().flatMap(p=>p.ls)),own=new Set(pcPtIds(pc));
+  if(!poly||poly.length<3)return[...ids];const owned=new Set(PC().flatMap(p=>p.ls)),other=new Set(PC().filter(q=>q!==pc).flatMap(q=>pcPtIds(q)));
   const near=(p)=>{for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L));if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<.06)return true}return false};
   const inside=p=>{if(near(p))return true;let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
-  for(const l of doc.lines){if(owned.has(l.id))continue;const A=P(l.a),B=P(l.b);if(!A||!B)continue;const m=[A,B,...(l.v?pts(l).slice(1,-1):[])];
+  for(const l of doc.lines){if(owned.has(l.id)||other.has(l.a)||other.has(l.b))continue;const A=P(l.a),B=P(l.b);if(!A||!B)continue;const m=[A,B,...(l.v?pts(l).slice(1,-1):[])];
     if(m.every(inside)){ids.add(l.a);ids.add(l.b)}}
   return[...ids]}
 function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add(l.a);ids.add(l.b)});return[...ids]}
