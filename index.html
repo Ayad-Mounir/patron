@@ -1422,7 +1422,7 @@ function openRule(){const R=SEL.map(x=>ruleOf(x.pc,x.id)),cur=R[0].cur;
   pan.style.display='block';pan.onclick=e=>{const a=e.target.dataset.a;if(!a)return;const I=[...pan.querySelectorAll('input')];
     if(a==='all')return I.forEach((el,i)=>el.value=I[i%2].value);
     if(a==='ok'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();draw()}pan.style.display='none'}}
-function pick(X,Y){let best=null,bd=24;for(const pc of PC())for(const i of pc.ls){const l=LN(i);if(!l||l.g)continue;for(const id of[l.a,l.b]){const q=P(id),D=Math.hypot(view.ox+q.x*view.s-X,view.oy-q.y*view.s-Y);if(D<bd){bd=D;best={pc,id}}}}
+function pick(X,Y){let best=null,bd=24;for(const pc of PC())for(const i of pc.ls){const l=LN(i);if(!l||l.g||l.s)continue;for(const id of[l.a,l.b]){const q=P(id),D=Math.hypot(view.ox+q.x*view.s-X,view.oy-q.y*view.s-Y);if(D<bd){bd=D;best={pc,id}}}}
   if(!best)return;const k=SEL.findIndex(x=>x.id===best.id);if(k>=0)SEL.splice(k,1);else if(ruleOf(best.pc,best.id))SEL.push(best);else toast('هذه النقطة بلا قاعدة في ملف جربر');selBar();draw()}
 for(const type of['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(type,e=>{if(!GE||(type==='pointerdown'?e.target!==cv:!GP.has(e.pointerId)))return;e.stopPropagation();
   const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top,old=GP.get(e.pointerId);
