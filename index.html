@@ -455,7 +455,7 @@ function pcBox(p){const all=p.ls.filter(LN).flatMap(i=>pts(LN(i)));if(!all.lengt
   const x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y));return{x0,y0,x1,y1,w:x1-x0,h:y1-y0}}
 function pcGeom(p){const b=pcBox(p),ls=p.ls.map(LN).filter(Boolean),m=q=>({x:q.x-b.x0,y:q.y-b.y0}),segs=ls.filter(l=>!l.g).map(l=>pts(l).map(m)),grains=ls.filter(l=>l.g).map(l=>{const c=pts(l);return[m(c[0]),m(c[c.length-1])]});return{name:p.name,w:b.w,h:b.h,segs,grains}}
 // default grain line (droit fil) for a piece that has none
-function addGrain(pc){if(!pc||pc.ls.some(i=>LN(i)&&LN(i).g))return;const b=pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;const len=Math.max(5,Math.round(Math.min(Math.max(b.w,b.h)*.5,40)*2)/2),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,v=b.h>=b.w,
+function addGrain(pc){if(!pc||pc.ls.some(i=>LN(i)&&LN(i).g))return;const b=pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;const len=Math.min(b.w*.9,Math.max(5,Math.round(Math.min(b.w*.5,40)*2)/2)),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,v=false,
   a=ptAt(rd(v?cx:cx-len/2),rd(v?cy-len/2:cy)),c=ptAt(rd(v?cx:cx+len/2),rd(v?cy+len/2:cy)),nl={id:doc.n++,a:a.id,b:c.id,g:1};doc.lines.push(nl);pc.ls.push(nl.id)}
 const rightEdge=()=>{let r=-Infinity;doc.lines.forEach(l=>pts(l).forEach(q=>{if(q.x>r)r=q.x}));return r+4};
 function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
