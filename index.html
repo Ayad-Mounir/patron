@@ -597,17 +597,21 @@ function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1
   PC().forEach(p=>p.ls=p.ls.filter(i=>i!==m.id));clean();psel=null;save()}
 // a hidden cut line shows its notches on the sew line
 const notchAt=l=>{const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
+// a notch always lives on the ORIGINAL line; with a seam it also shows (projected) on the seam / cut line
+function addNotch(l,d){if(l.s&&l.of&&LN(l.of)){const o=LN(l.of);(o.nt=o.nt||[]).push(nearT(pts(o),along(pts(l),d)))}else(l.nt=l.nt||[]).push(d/llen(l))}
+const notchAll=l=>{const out=notchAt(l).map(n=>({...n,l}));const k=!l.s&&l.nt&&l.nt.length&&doc.lines.find(k=>k.s&&k.of===l.id);
+  if(k&&!hidden(k)){const oc=pts(l),OL=plen(oc),kc=pts(k),KL=plen(kc);l.nt.forEach((t,i)=>{const d=nearT(kc,along(oc,t*OL))*KL;out.push({i,l,p:along(kc,d),q:along(kc,Math.min(KL,d+.05)),o:along(kc,Math.max(0,d-.05)),sw:1})})}return out};
 function ptTap(X,Y){if(mode==='notch'){
-    if(nsub==='del'){let best=null,bd=24;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save()}return}
-    const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();const L=llen(l),cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();
+    if(nsub==='del'){let best=null,bd=24;doc.lines.forEach(l=>notchAll(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save()}return}
+    const l=hitLn(X,Y);if(!l||l.g)return;const d=wanted(l,X,Y);if(d===null)return;snapshot();addNotch(l,d);save();
     const e=Math.min(d,L-d);toast('كرانة على '+f(e)+' سم ('+f(e/L*100)+'%) من الطرف');return}
   if(psub==='add'){const l=hitLn(X,Y);if(!l)return;const d=wanted(l,X,Y);if(d!==null)splitLine(l,d);return}
   const r=hitAny(X,Y);if(psub==='del'){if(r)deletePoint(r);return}if(!(r&&psel&&r.p&&r.p===psel.p)){ANC={p:[null,null]}}psel=r;sheetOpen=sheetOpen||!!r}
 function drawPds(v){
   // notches point to the inside of their piece
   const inside=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
-  for(const l of SOLO?[]:doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i)))),poly=seq&&cornersOf(seq).poly;
-    for(const n of notchAt(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}
+  for(const l of SOLO?[]:doc.lines){if(!l.nt||!l.nt.length)continue;const pc=PC().find(p=>p.ls.includes(l.id)),seq=pc&&(loopSeq(pc.ls.filter(i=>LN(i)&&!hidden(LN(i))))||loopSeq(pc.ls.filter(i=>LN(i)&&!LN(i).s))),poly=seq&&cornersOf(seq).poly;let ref=null;
+    for(const n of notchAll(l)){const dx=n.q.x-n.o.x,dy=n.q.y-n.o.y,L=Math.hypot(dx,dy)||1;let nx=-dy/L*.6,ny=dx/L*.6;if(n.sw){if(ref&&ref[n.i]&&nx*ref[n.i][0]+ny*ref[n.i][1]<0){nx=-nx;ny=-ny}}else{if(poly&&!inside({x:n.p.x+nx*.3,y:n.p.y+ny*.3},poly)){nx=-nx;ny=-ny}(ref=ref||{})[n.i]=[nx,ny]}
       g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.moveTo(sx(n.p.x),sy(n.p.y));g.lineTo(sx(n.p.x+nx),sy(n.p.y+ny));g.stroke()}}
   if(mode!=='point')return;if(psub!=='move'&&psub!=='add')for(const l of doc.lines)if(l.v&&!hidden(l))for(const q of pts(l).slice(1,-1)){g.fillStyle=v('acc');g.fillRect(sx(q.x)-3,sy(q.y)-3,6,6)}
   const q=psub==='move'&&ptPos(psel);if(q){g.strokeStyle=v('sel');g.lineWidth=3;g.beginPath();g.arc(sx(q.x),sy(q.y),11,0,7);g.stroke();
@@ -704,8 +708,7 @@ function applySeam(only,pcArg,noSnap){const pc=pcArg||curPiece(),d=num(sv);if(!p
     if(!dists[k]&&Math.hypot(ca.x-sa0.x,ca.y-sa0.y)<1e-3&&Math.hypot(cb.x-sb0.x,cb.y-sb0.y)<1e-3)return;
     const nl={id:doc.n++,a,b,s:1,of:s.l.id};doc.lines.push(nl);pc.ls.push(nl.id);
     const curved=s.l.h||s.l.v;setV(nl,curved?c.slice(1,-1):[]);
-    if(s.l.nt&&s.l.nt.length){const L=llen(s.l),nc=pts(nl),NL=plen(nc),sew=pts(s.l);nl.nt=s.l.nt.map(t=>{const q=along(sew,t*L);let best=1e9,at=0,run=0;
-      for(let i=1;i<nc.length;i++){const p=nc[i-1],dx=nc[i].x-p.x,dy=nc[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return at/NL});s.l.nt=[]}});
+    });
   cutSel=new Set(pc.ls);if(hideSeam)setHide(false);save();setTimeout(()=>fitPc(pc),80);if(!noSnap)toast(only?'تمت زيادة الخياطة على الضلع':'تمت زيادة الخياطة');return true}
 // ---- mirror piece: unfold a half piece around a straight outside edge ----
 function mirrorPiece(pc,axis){const all=pc.ls.map(LN).filter(Boolean);if(all.some(l=>l.s))return toast('احذف الخياطة أولاً ثم طبّق المرآة');
@@ -826,8 +829,8 @@ function cnSet(X,Y){const l=CN&&LN(CN.id);if(!l)return;const L=llen(l);CN.d=Math
 function cnVals(){const l=LN(CN.id),L=llen(l),d=CN.rev?L-CN.d:CN.d;return{L,d,p:d/L*100}}
 function cnSync(){if(!CN||!LN(CN.id))return;const{d,p}=cnVals(),set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};{const e=$('cd');if(e&&document.activeElement!==e&&!e.value)e.placeholder=f(d)}}
 function cnApply(){const l=CN&&LN(CN.id);if(!l)return toast('اضغط على الخط أولاً');const L=llen(l),d=CN.d;if(!(d>0&&d<L))return toast('المسافة بين 0 و '+f(L));snapshot();
-  const cut=hideSeam&&doc.lines.find(k=>k.s&&k.of===l.id);if(cut)(cut.nt=cut.nt||[]).push(nearT(pts(cut),along(pts(l),d)));else(l.nt=l.nt||[]).push(d/L);save();CN=null;render();toast('تمت إضافة الكرانة')}
-function cnDelAt(X,Y){let best=null,bd=26;doc.lines.forEach(l=>notchAt(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save();toast('تم حذف الكرانة')}}
+  addNotch(l,d);save();CN=null;render();toast('تمت إضافة الكرانة')}
+function cnDelAt(X,Y){let best=null,bd=26;doc.lines.forEach(l=>notchAll(l).forEach(n=>{const d=Math.hypot(sx(n.p.x)-X,sy(n.p.y)-Y);if(d<bd){bd=d;best={l,i:n.i}}}));if(best){snapshot();best.l.nt.splice(best.i,1);save();toast('تم حذف الكرانة')}}
 function drawCn(v){const l=CN&&LN(CN.id);if(!l)return;const c=pts(l);g.strokeStyle=v('sel');g.lineWidth=4;g.setLineDash([]);g.beginPath();c.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();
   const L=plen(c),p=along(c,CN.d),p2=along(c,Math.min(L,CN.d+.2)),p1=along(c,Math.max(0,CN.d-.2));let tx=sx(p2.x)-sx(p1.x),ty=sy(p2.y)-sy(p1.y);const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;const X=sx(p.x),Y=sy(p.y);
   g.lineWidth=3.5;g.beginPath();g.moveTo(X-ty*18,Y+tx*18);g.lineTo(X+ty*18,Y-tx*18);g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(X,Y,8,0,7);g.fill();g.stroke();
@@ -1155,7 +1158,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
       L.poly.filter(q=>!L.turns.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3)).forEach(q=>point(q,'3'))});
     R.open.forEach(l=>poly(pts(l),'8',false));
     for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
-    ls.forEach(l=>(l.nt||[]).forEach(t=>{const c=pts(l);point(along(c,t*plen(c)),'4')}));
+    ls.forEach(l=>{const k=!l.s&&(l.nt||[]).length&&ls.find(q=>q.s&&q.of===l.id);(l.nt||[]).forEach(t=>{const c=pts(l);let p=along(c,t*plen(c));if(k){const kc=pts(k);p=along(kc,nearT(kc,p)*plen(kc))}point(p,'4')})});
     ls.filter(l=>l.g).forEach(l=>{const c=pts(l);w(0,'LINE',8,'7',...xy(c[0]),11,mm(c[c.length-1].x),21,mm(c[c.length-1].y))});
     if(!R.loops.length||R.open.length)open.push(name);w(0,'ENDBLK',8,'1')});
   w(0,'ENDSEC',0,'SECTION',2,'ENTITIES');text({x:0,y:0},'ANSI/AAMA');text({x:0,y:-1.5},'Style Name: PATRON');text({x:0,y:-3},'Units: METRIC');
