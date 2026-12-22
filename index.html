@@ -1673,6 +1673,14 @@ function mkNestRun(seq,COLS,ROWS,gap){const occ=Array.from({length:ROWS},()=>new
     touched.forEach(row=>{const P=pre[row],O=occ[row];for(let c=0;c<COLS;c++)P[c+1]=P[c]+O[c]});
     fr=Math.max(fr,cx+mk.w+gap+1);right=Math.max(right,cx+mk.w);res.push({e,v,cx,cy})}
   return{res,len:right*NR}}
+// pieces glide from where they are to their place (one after another like Gerber's nesting)
+function mkAnimate(res,fast){return new Promise(done=>{const n=res.length,T=fast?380:Math.min(2600,700+n*70),per=fast?T:Math.min(750,T*.6),
+    st=res.map(({e,v,cx,cy})=>({it:e.it,x0:e.it.x,y0:e.it.y,r0:e.it.r,x1:cx*NR-v.mask.x0,y1:cy*NR-v.mask.y0,r1:v.r})),t0=performance.now();
+  const step=now=>{const t=now-t0;let fin=true;
+    st.forEach((q,i)=>{const d0=fast||n<2?0:i*(T-per)/(n-1),u=Math.min(1,Math.max(0,(t-d0)/per)),k=u<1?1-Math.pow(1-u,3):1;if(u<1)fin=false;
+      const dr=(((q.r1-q.r0)%360)+540)%360-180;q.it.x=q.x0+(q.x1-q.x0)*k;q.it.y=q.y0+(q.y1-q.y0)*k;q.it.r=q.r0+dr*k});
+    mkDraw();if(fin){st.forEach(q=>{q.it.x=q.x1;q.it.y=q.y1;q.it.r=mkNorm(q.r1)});done()}else requestAnimationFrame(step)};
+  requestAnimationFrame(step)})}
 async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return toast('لا توجد قطع للترتيب');
   const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
   $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
@@ -1681,10 +1689,15 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
     const rs=g.hasGrain?(S.r180===false?[it.r]:[it.r,it.r+180]):[it.r,it.r+90,it.r+180,it.r+270],vs=rs.map(r=>{const t2=Object.assign({},it,{x:0,y:0,r:mkNorm(r)}),w=mkWorld(t2);return{r:mkNorm(r),mask:mkMask(w.poly)}});
     seq.push({it,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
   const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
-  let best=null;
+  let best=null,shown=false;const take=async r=>{if(!r||(best&&r.len>=best.len-1e-6))return;best=r;await mkAnimate(r.res,shown);shown=true;$('mkinfo').textContent='الأفضل حتى الآن: طول '+f(r.len)+' سم'};
   for(let o=0;o<orders.length;o++){$('mkinfo').textContent='جاري الترتيب… ('+(o+1)+'/'+orders.length+')';await new Promise(r=>setTimeout(r,20));
-    const r=mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap);if(r&&(!best||r.len<best.len))best=r}
-  if(!best){mkCalc();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
+    await take(mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap))}
+  if(!best){mkChg();mkDraw();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
+  // keep trying shuffled orders for a few seconds: every better layout glides into place
+  const t0=performance.now();let tries=0;
+  while(performance.now()-t0<(D.effort||6000)&&tries<60){tries++;await new Promise(r=>setTimeout(r,15));
+    const k=seq.map(e=>({e,w:e.area*(1+(Math.random()-.5)*.9)})).sort((a,b)=>b.w-a.w).map(x=>x.e);
+    await take(mkNestRun(k,COLS,ROWS,gap))}
   best.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});
   mkChg();mkFit();mkDraw();toast('تم الترتيب — الطول '+f(MK.len)+' سم، الاستغلال '+f(MK.use)+'%')}
 // ---------- نافذة المواصفات ----------
