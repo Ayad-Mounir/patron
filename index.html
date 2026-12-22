@@ -1368,8 +1368,16 @@ async function loadSizes(){for(const pc of PC().filter(p=>p.gb)){const key=pc.gb
   const src=await loadZip(pc.gb.z);if(!src)continue;const x=zipDir(src.buf).es.find(e=>e.name===pc.gb.rec);if(x)SZ.c.set(key,await readEntry(x))}}
 // ---- المقاسات: القائمة الافتراضية + مقاسات مخصصة تُحسب بالاستيفاء/الاستقراء من قواعد التدرّج ----
 const SZX=['#f783ac','#63e6be','#a9e34b','#e599f7','#ffa8a8','#66d9e8'],SZK='patron-sizes';
+// ---- جداول المقاسات (مكتبة عامة لكل الموديلات: حروف / أرقام / مخصص) ----
+const STK='patron-sztables',STA='patron-sztable',STB=[{n:'Letters',s:SZN.slice(),b:1},{n:'Numbers',s:['36','38','40','42','44','46','48'],b:1}];
+let STU=(()=>{try{const a=JSON.parse(localStorage.getItem(STK)||'[]');return Array.isArray(a)?a.filter(t=>t&&typeof t.n==='string'&&Array.isArray(t.s)&&t.s.length>=3):[]}catch(e){return[]}})();
+const stAll=()=>STB.concat(STU);
+let STN=(()=>{try{return localStorage.getItem(STA)||'Letters'}catch(e){return'Letters'}})();
+const stCur=()=>stAll().find(t=>t.n===STN)||STB[0];
+const stSaveU=()=>{try{localStorage.setItem(STK,JSON.stringify(STU))}catch(e){}};
+const stCol=k=>SZC[k]||SZX[k%SZX.length];
 let SIZES=(()=>{let sv={};try{sv=JSON.parse(localStorage.getItem(SZK)||'{}')||{}}catch(e){}
-  const on=sv.on||{},def=SZN.map((n,k)=>({n,t:k,c:SZC[k],on:on[n]!==false,d:1})),
+  const on=sv.on||{},def=stCur().s.map((n,k)=>({n,t:k,c:stCol(k),on:on[n]!==false,d:1})),
     cu=(Array.isArray(sv.custom)?sv.custom:[]).filter(z=>z&&typeof z.n==='string'&&isFinite(z.t)).map(z=>({n:z.n,t:+z.t,c:z.c||SZX[0],on:z.on!==false}));
   return def.concat(cu).sort((p,q)=>p.t-q.t)})();
 const szSave=()=>{try{localStorage.setItem(SZK,JSON.stringify({on:Object.fromEntries(SIZES.filter(z=>z.d).map(z=>[z.n,z.on])),custom:SIZES.filter(z=>!z.d).map(({n,t,c,on})=>({n,t,c,on}))}))}catch(e){}};
@@ -1491,12 +1499,14 @@ function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str
   let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
 for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
 // ---- لوحة التدريج: مقاس أساسي بضغطة + قاعدة لكل مقاس + حذف مباشر (التراجع ↶ متوفر) ----
-const gp=$('gp');let GON=false;
+const gp=$('gp');let GON=false,GSTE=null;
 const gHide=()=>{pan.style.display='none';sbar.style.display='none'};
 selBar=function(){sbar.style.display='none';if(GON)gRender()};
 function gRender(){if(!GON)return;const bt=BT();
   let h='<div class="gh"><b>📏 التدريج</b><button data-g="x" style="min-width:44px;min-height:40px">✕</button></div>'
    +'<div class="gl">المقاس الأساسي — اضغط على مقاس لتغييره</div><div class="gc">'+SIZES.map((z,i)=>'<button data-g="b" data-i="'+i+'"'+(Math.abs(z.t-bt)<1e-9?' class="base"':'')+'>'+szEsc(z.n)+'</button>').join('')+'</div>';
+  h+='<div class="gl" style="margin-top:10px">جدول المقاسات (يُستعمل في كل الموديلات)</div><div class="ga"><select id="stsel" style="height:42px;font-size:16px;border-radius:10px;padding:0 8px">'+stAll().map(t=>'<option'+(t.n===STN?' selected':'')+'>'+szEsc(t.n)+'</option>').join('')+'</select><button data-g="stn">＋ جدول جديد</button><button data-g="ste">✎ تعديل</button><button data-g="std">🗑 حذف</button></div>'
+   +(GSTE?'<div class="szf" style="display:flex;flex-direction:column;gap:6px;margin:6px 0"><input id="stname" maxlength="20" placeholder="اسم الجدول (مثلاً Kids)" value="'+szEsc(GSTE.n)+'" style="height:42px;font-size:16px"><input id="stlist" placeholder="المقاسات مفصولة بفاصلة: XS,S,M,L أو 36,38,40" value="'+szEsc(GSTE.s)+'" style="height:42px;font-size:16px"><div class="ga"><input id="stf" type="number" inputmode="decimal" placeholder="من" style="width:70px;height:42px;font-size:16px"><input id="stt" type="number" inputmode="decimal" placeholder="إلى" style="width:70px;height:42px;font-size:16px"><input id="sts" type="number" inputmode="decimal" placeholder="خطوة" style="width:70px;height:42px;font-size:16px"><button data-g="stg">توليد أرقام</button></div><div class="ga"><button data-g="stsv" class="pri">حفظ وتطبيق</button><button data-g="stc">إلغاء</button></div></div>':'');
   if(!SEL.length)h+='<div class="gl" style="margin-top:10px">اضغط على نقطة (أو عدة نقاط) في الباترون لتحديد قاعدة التدريج</div>';
   else{const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean),cur=R.length?R[0].cur:zero();
     h+='<div class="gl" style="margin-top:10px">قاعدة التدريج (سم) — '+(SEL.length>1?SEL.length+' نقاط':szEsc(SEL[0].pc.name))+'</div><table>'
@@ -1505,6 +1515,15 @@ function gRender(){if(!GON)return;const bt=BT();
   gp.innerHTML=h;gp.classList.add('open')}
 gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;
   if(a==='x')return gStop();
+  if(a==='stn'){GSTE={n:'',s:'',old:null};return gRender()}
+  if(a==='ste'){const t=stCur();if(STB.includes(t))return toast('جدول أساسي — أنشئ جدولاً جديداً');GSTE={n:t.n,s:t.s.join(','),old:t.n};return gRender()}
+  if(a==='stc'){GSTE=null;return gRender()}
+  if(a==='std'){const t=stCur();if(STB.includes(t))return toast('الجداول الأساسية لا تُحذف');if(!confirm('حذف الجدول '+t.n+'؟'))return;STU=STU.filter(x=>x!==t);stSaveU();stApply('Letters');GSTE=null;return gRender()}
+  if(a==='stg'){const f=+$('stf').value,t=+$('stt').value,st=+$('sts').value||1;if(!isFinite(f)||!isFinite(t)||st<=0||t<f)return toast('أدخل: من ≤ إلى وخطوة موجبة');const o=[];for(let v=f;v<=t+1e-9&&o.length<20;v+=st)o.push(String(Math.round(v*100)/100));$('stlist').value=o.join(',');return}
+  if(a==='stsv'){const n=$('stname').value.trim(),L=[...new Set($('stlist').value.split(/[,،\s]+/).map(x=>x.trim()).filter(Boolean))];
+    if(!n)return toast('اكتب اسم الجدول');if(L.length<3)return toast('3 مقاسات على الأقل');if(L.length>20||L.some(x=>x.length>8))return toast('الحد: 20 مقاس، كل اسم 8 أحرف');
+    if(stAll().some(t=>t.n.toLowerCase()===n.toLowerCase()&&t.n!==GSTE.old))return toast('اسم الجدول موجود');
+    if(GSTE.old){const t=STU.find(x=>x.n===GSTE.old);if(t){t.n=n;t.s=L}}else STU.push({n,s:L});stSaveU();GSTE=null;stApply(n);return toast('تم تطبيق الجدول '+n)}
   if(a==='b'){const z=SIZES[+b.dataset.i];if(Math.abs(z.t-BT())<1e-9)return toast('هذا هو المقاس الأساسي الحالي');await setBase(z.t);SEL=[];gRender();draw();return}
   if(a==='n'){SEL=[];gRender();draw();return}
   const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean);if(!R.length)return;
@@ -1512,6 +1531,10 @@ gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b
   const I=[...gp.querySelectorAll('input')];
   if(a==='a'){I.forEach((el,i)=>el.value=I[i%2].value);return}
   if(a==='s'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();SEL=[];gRender();draw();toast('تم الحفظ')}};
+function stApply(name){if(name===STN&&SIZES.every(z=>z.d))return;STN=name;try{localStorage.setItem(STA,name)}catch(e){}
+  const sv=(()=>{try{return JSON.parse(localStorage.getItem(SZK)||'{}')||{}}catch(e){return{}}})(),on=sv.on||{};
+  SIZES=stCur().s.map((n,k)=>({n,t:k,c:stCol(k),on:on[n]!==false,d:1}));szSave();doc.szt=name;SEL=[];if(szp.classList.contains('open'))szRender(false);gRender();draw()}
+gp.onchange=e=>{if(e.target.id==='stsel')stApply(e.target.value)};
 async function gStart(){if(GON)return;GON=true;if(!GE)await geb.onclick();SEL=[];gHide();gRender();markGT()}
 function gStop(){GON=false;gp.classList.remove('open');if(GE)geb.onclick();SEL=[];gHide();markGT();draw()}
 function markGT(){const t=document.querySelector('#tabs [data-sec=grade]');t.classList.toggle('open',GON);t.classList.remove('act')}
