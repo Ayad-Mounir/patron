@@ -817,7 +817,7 @@ function drawTg(v){if(!TG)return;g.strokeStyle=TG.k==='x'?v('sel'):'#dc2626';g.l
     if(TG.k==='x'){const c=pts(l),m=along(c,plen(c)/2),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(n+1,X,Y)}})}
 function grInit(pc){const b=pcBox(pc);if(!b)return;const old=pc.ls.map(LN).find(l=>l&&l.g);
   if(old){const A=P(old.a),B=P(old.b);GR={pc:pc.id,cx:rd((A.x+B.x)/2),cy:rd((A.y+B.y)/2),len:rd(Math.hypot(B.x-A.x,B.y-A.y)),ang:rd(Math.atan2(B.y-A.y,B.x-A.x)*180/Math.PI)}}
-  else GR={pc:pc.id,cx:rd((b.x0+b.x1)/2),cy:rd((b.y0+b.y1)/2),len:Math.max(5,Math.round(Math.max(b.w,b.h)*.5*2)/2),ang:b.h>=b.w?90:0}}
+  else GR={pc:pc.id,cx:rd((b.x0+b.x1)/2),cy:rd((b.y0+b.y1)/2),len:Math.min(b.w*.9,Math.max(5,Math.round(Math.min(b.w*.5,40)*2)/2)),ang:0}}
 const grEnds=()=>{const t=GR.ang*Math.PI/180,ux=Math.cos(t),uy=Math.sin(t);return{S:{x:GR.cx-ux*GR.len/2,y:GR.cy-uy*GR.len/2},E:{x:GR.cx+ux*GR.len/2,y:GR.cy+uy*GR.len/2}}};
 function grTap(X,Y){const pc=pickPiece(X,Y);if(!pc)return;cutSel=new Set(pc.ls);if(!GR||GR.pc!==pc.id){grInit(pc);return}GR.cx=Math.round(wx(X)*2)/2;GR.cy=Math.round(wy(Y)*2)/2}
 function grSync(){if(!GR)return;const set=(id,v)=>{const e=$(id);if(e&&document.activeElement!==e)e.value=v};set('gl',f(GR.len));set('ga',f(GR.ang))}
