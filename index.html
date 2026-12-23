@@ -88,17 +88,17 @@ body.full{grid-template-columns:0 0 minmax(0,1fr) 0}
 }
 body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip,body.full #full{display:none!important}
 /* ---- sizes panel ---- */
-#gp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:75;max-height:48vh;overflow:auto;background:var(--bar);color:var(--ink);border-top:3px solid #7c3aed;padding:8px 10px;direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
+#gp{display:none;position:fixed;left:0;right:0;bottom:calc(var(--tabh) + env(safe-area-inset-bottom));z-index:75;max-height:34vh;overflow:auto;background:var(--bar);color:var(--ink);border-top:3px solid #7c3aed;padding:4px 10px 6px;direction:rtl;box-shadow:0 -4px 16px rgba(0,0,0,.25)}
 #gp.open{display:block}
-#gp .gh{display:flex;align-items:center;gap:8px;margin-bottom:6px}#gp .gh b{flex:1;font-size:15px}
+#gp .gh{display:flex;align-items:center;gap:6px;margin-bottom:4px}#gp .gh b{flex:1;font-size:14px;white-space:nowrap}#gp .gh button{min-width:40px;min-height:36px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--ink);font-size:16px}#gp .gh select{height:36px;font-size:14px;border-radius:10px;max-width:110px;background:var(--bg);color:var(--ink);border:1px solid var(--edge)}
 #gp .gl{font-size:12px;color:var(--mute);margin:6px 0 4px}
-#gp .gc{display:flex;flex-wrap:wrap;gap:6px}
-#gp .gc button{min-height:44px;min-width:52px;padding:0 12px;border:2px solid var(--edge);border-radius:12px;background:transparent;color:var(--ink);font-size:15px}
+#gp .gc{display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;padding-bottom:2px}
+#gp .gc button{min-height:34px;min-width:46px;flex:0 0 auto;padding:0 10px;border:2px solid var(--edge);border-radius:10px;background:transparent;color:var(--ink);font-size:15px}
 #gp .gc button.base{background:#7c3aed;border-color:#7c3aed;color:#fff;font-weight:700}
 #gp table{width:100%;border-collapse:collapse;direction:ltr;text-align:center}#gp td{padding:2px}
 #gp td:first-child{font-size:13px;color:var(--mute);width:70px}
-#gp input{width:100%;min-height:42px;font-size:16px;text-align:center;border:1px solid var(--edge);border-radius:10px;background:var(--bg);color:var(--ink)}
-#gp .ga{display:flex;gap:6px;margin-top:8px}#gp .ga button{flex:1;min-height:46px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-size:14px}
+#gp input{width:100%;min-height:34px;font-size:15px;text-align:center;border:1px solid var(--edge);border-radius:10px;background:var(--bg);color:var(--ink)}
+#gp .ga{display:flex;gap:6px;margin-top:5px}#gp .ga button{flex:1;min-height:38px;border-radius:12px;border:1px solid var(--edge);background:transparent;color:var(--ink);font-size:14px}
 #gp .ga .pri{background:#7c3aed;border-color:#7c3aed;color:#fff}#gp .ga .dng{color:#dc2626;border-color:#dc2626}
 @media (orientation:landscape) and (max-height:560px){#gp{bottom:0;right:62px;left:52px}}
 #mk{display:none;position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);flex-direction:column;direction:rtl}
@@ -1510,15 +1510,16 @@ function patchBase(d,b){const out=d.slice(),str=String.fromCharCode(...d),s0=str
   let h=hdr+2;while(d[h]===0)h++;new DataView(out.buffer).setUint16(h+4,b,true);return out}
 for(const id of['undo','redo'])$(id).addEventListener('click',()=>setTimeout(()=>{if(szp.classList.contains('open'))szRender(!!szp.querySelector('.szf'));draw()},0));
 // ---- لوحة التدريج: مقاس أساسي بضغطة + قاعدة لكل مقاس + حذف مباشر (التراجع ↶ متوفر) ----
-const gp=$('gp');let GON=false,GSTE=null;
+const gp=$('gp');let GON=false,GSTE=null,GCOL=false,GSTM=false;
 const gHide=()=>{pan.style.display='none';sbar.style.display='none'};
 selBar=function(){sbar.style.display='none';if(GON)gRender()};
 function gRender(){if(!GON)return;const bt=BT();
-  let h='<div class="gh"><b>📏 التدريج</b><button data-g="x" style="min-width:44px;min-height:40px">✕</button></div>'
-   +'<div class="gl">المقاس الأساسي — اضغط على مقاس لتغييره</div><div class="gc">'+SIZES.map((z,i)=>'<button data-g="b" data-i="'+i+'"'+(Math.abs(z.t-bt)<1e-9?' class="base"':'')+'>'+szEsc(z.n)+'</button>').join('')+'</div>';
-  h+='<div class="gl" style="margin-top:10px">جدول المقاسات (يُستعمل في كل الموديلات)</div><div class="ga"><select id="stsel" style="height:42px;font-size:16px;border-radius:10px;padding:0 8px">'+stAll().map(t=>'<option'+(t.n===STN?' selected':'')+'>'+szEsc(t.n)+'</option>').join('')+'</select><button data-g="stn">＋ جدول جديد</button><button data-g="ste">✎ تعديل</button><button data-g="std">🗑 حذف</button></div>'
+  let h='<div class="gh"><b>📏 التدريج</b><select id="stsel">'+stAll().map(t=>'<option'+(t.n===STN?' selected':'')+'>'+szEsc(t.n)+'</option>').join('')+'</select><button data-g="stm" aria-label="جداول المقاسات">⚙</button><button data-g="col" aria-label="طي">'+(GCOL?'⌃':'⌄')+'</button><button data-g="x">✕</button></div>';
+  if(GCOL){gp.innerHTML=h;gp.classList.add('open');return}
+  h+='<div class="gc">'+SIZES.map((z,i)=>'<button data-g="b" data-i="'+i+'"'+(Math.abs(z.t-bt)<1e-9?' class="base"':'')+'>'+szEsc(z.n)+'</button>').join('')+'</div>';
+  if(GSTM||GSTE)h+='<div class="ga"><button data-g="stn">＋ جدول جديد</button><button data-g="ste">✎ تعديل</button><button data-g="std">🗑 حذف</button></div>'
    +(GSTE?'<div class="szf" style="display:flex;flex-direction:column;gap:6px;margin:6px 0"><input id="stname" maxlength="20" placeholder="اسم الجدول (مثلاً Kids)" value="'+szEsc(GSTE.n)+'" style="height:42px;font-size:16px"><input id="stlist" placeholder="المقاسات مفصولة بفاصلة: XS,S,M,L أو 36,38,40" value="'+szEsc(GSTE.s)+'" style="height:42px;font-size:16px"><div class="ga"><input id="stf" type="number" inputmode="decimal" placeholder="من" style="width:70px;height:42px;font-size:16px"><input id="stt" type="number" inputmode="decimal" placeholder="إلى" style="width:70px;height:42px;font-size:16px"><input id="sts" type="number" inputmode="decimal" placeholder="خطوة" style="width:70px;height:42px;font-size:16px"><button data-g="stg">توليد أرقام</button></div><div class="ga"><button data-g="stsv" class="pri">حفظ وتطبيق</button><button data-g="stc">إلغاء</button></div></div>':'');
-  if(!SEL.length)h+='<div class="gl" style="margin-top:10px">اضغط على نقطة (أو عدة نقاط) في الباترون لتحديد قاعدة التدريج</div>';
+  if(!SEL.length)h+='<div class="gl">اضغط على نقطة لتحديد قاعدة التدريج · اسحب قطعة لتحريكها</div>';
   else{const R=SEL.map(x=>ruleOf(x.pc,x.id)).filter(Boolean),cur=R.length?R[0].cur:zero();
     h+='<div class="gl" style="margin-top:10px">قاعدة التدريج (سم) — '+(SEL.length>1?SEL.length+' نقاط':szEsc(SEL[0].pc.name))+'</div><table>'
      +cur.map((q,i)=>'<tr><td>'+(SIZES[i]?szEsc(SIZES[i].n):i)+'→'+(SIZES[i+1]?szEsc(SIZES[i+1].n):'')+'</td>'+q.map((n,j)=>'<td><input type="number" inputmode="decimal" step="any" data-r="'+i+'" data-c="'+j+'" value="'+(Math.round((+n||0)*1000)/1000)+'"></td>').join('')+'</tr>').join('')+'</table>'
@@ -1526,6 +1527,8 @@ function gRender(){if(!GON)return;const bt=BT();
   gp.innerHTML=h;gp.classList.add('open')}
 gp.onclick=async e=>{const b=e.target.closest('[data-g]');if(!b)return;const a=b.dataset.g;
   if(a==='x')return gStop();
+  if(a==='col'){GCOL=!GCOL;return gRender()}
+  if(a==='stm'){GSTM=!GSTM;return gRender()}
   if(a==='stn'){GSTE={n:'',s:'',old:null};return gRender()}
   if(a==='ste'){const t=stCur();if(STB.includes(t))return toast('جدول أساسي — أنشئ جدولاً جديداً');GSTE={n:t.n,s:t.s.join(','),old:t.n};return gRender()}
   if(a==='stc'){GSTE=null;return gRender()}
