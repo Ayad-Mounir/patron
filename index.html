@@ -1326,16 +1326,22 @@ HTMLAnchorElement.prototype.click=function(){if(SHR&&this.download&&String(this.
 const shm=document.createElement('div');shm.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(var(--tabh,64px) + 16px);z-index:300;background:var(--bar);color:var(--ink);border:2px solid #7c3aed;border-radius:16px;padding:10px;display:none;direction:rtl;box-shadow:0 6px 24px #0006';document.body.append(shm);
 const shmBtn=(a,t,c)=>'<button data-sh="'+a+'" style="width:100%;min-height:46px;margin:3px 0;border-radius:12px;border:1px solid var(--edge);background:'+(c||'transparent')+';color:'+(c?'#fff':'var(--ink)')+';font-size:15px">'+t+'</button>';
 function shmShow(){shm.innerHTML='<b style="display:block;margin-bottom:4px">📤 مشاركة (تلغرام / جيميل…)</b>'+shmBtn('zip','ZIP — الملف الأصلي المعدّل')+shmBtn('gbz','ZIP✚ — جربر جديد لكل القطع')+shmBtn('dxf','DXF')+shmBtn('x','إلغاء');shm.style.display='block'}
-async function shareFile(f){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name});SHP=null;shm.style.display='none';return}catch(e){if(e.name==='AbortError'){shm.style.display='none';return}
-    SHP=f;shm.innerHTML='<b style="display:block;margin-bottom:4px">'+szEsc(f.name)+' جاهز</b>'+shmBtn('go','📤 اضغط للمشاركة','#7c3aed')+shmBtn('x','إلغاء');return}}
-  shm.style.display='none';const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;origClick.call(a);toast('المشاركة غير مدعومة في هذا المتصفح — تم التنزيل')}
+async function shareFile(f,retry){
+  const dl=why=>{shm.style.display='none';const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;origClick.call(a);toast(why)};
+  if(!(navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})))return dl('المشاركة غير مدعومة في هذا المتصفح — تم التنزيل');
+  try{await navigator.share({files:[f]});SHP=null;shm.style.display='none';return}
+  catch(e){if(e.name==='AbortError'){shm.style.display='none';return}
+    if(!retry){SHP=f;shm.innerHTML='<b style="display:block;margin-bottom:4px">'+szEsc(f.name)+' جاهز</b>'+shmBtn('go','📤 اضغط للمشاركة','#7c3aed')+shmBtn('x','إلغاء');return}
+    // فشل مرتين: نجرب بدون عنوان/نوع عام، ثم ننزّل الملف
+    if(retry===1){const g=new File([f],f.name,{type:'application/octet-stream'});if(navigator.canShare(({files:[g]}))){try{await navigator.share({files:[g]});SHP=null;shm.style.display='none';return}catch(e2){if(e2.name==='AbortError'){shm.style.display='none';return}e=e2}}}
+    SHP=null;dl('تعذّرت المشاركة ('+e.name+') — تم تنزيل الملف، شاركه من مجلد التنزيلات')}}
 async function shareExport(run){shm.innerHTML='<b>جارٍ التحضير…</b>';const a=await new Promise(res=>{SHR=res;Promise.resolve().then(run).then(()=>setTimeout(()=>{if(SHR){SHR=null;res(null)}},400),()=>{SHR=null;res(null)})});
   if(!a){shm.style.display='none';return}
   const blob=await (await fetch(a.href)).blob();let f=new File([blob],a.download,{type:blob.type||'application/zip'});
   if(!(navigator.canShare&&navigator.canShare({files:[f]})))f=new File([blob],a.download,{type:'application/octet-stream'});await shareFile(f)}
 shm.onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
   if(a==='x'){shm.style.display='none';return}
-  if(a==='go'&&SHP)return shareFile(SHP);
+  if(a==='go'&&SHP)return shareFile(SHP,1);
   if(a==='zip')return shareExport(exportZip);if(a==='gbz')return shareExport(()=>exportGbZip(PC()));if(a==='dxf')return shareExport(()=>$('exp').onclick())};
 $('shb').onclick=()=>shm.style.display==='block'?shm.style.display='none':shmShow();
 
