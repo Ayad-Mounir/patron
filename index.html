@@ -241,7 +241,7 @@ function adoptNew(){const w=doc.an;doc.an=doc.n;if(w==null)return false;const nw
   const inside=(poly,p)=>{if(near(poly,p))return true;let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
   for(const l of nw){if(owned.has(l.id))continue;const A=P(l.a),B=P(l.b);if(!A||!B)continue;const m=[A,B,{x:(A.x+B.x)/2,y:(A.y+B.y)/2},...(l.v?pts(l).slice(1,-1):[])];
     const hit=polys.find(o=>m.every(p=>inside(o.poly,p))&&!polys.some(q=>q!==o&&(q.ids.has(l.a)&&!o.ids.has(l.a)||q.ids.has(l.b)&&!o.ids.has(l.b))));
-    if(hit){hit.pc.ls.push(l.id);l.i=1;owned.add(l.id);ch=true}}
+    if(hit){hit.pc.ls.push(l.id);l.i=3;owned.add(l.id);ch=true}}
   return ch}
 const save=()=>{try{adoptNew()}catch(e){}reseamAll();ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
 const snapshot=()=>{past.push(JSON.stringify(doc));if(past.length>100)past.shift();fut=[]};
@@ -371,7 +371,7 @@ function draw(){
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
   const sew=sewSet(),fold=new Set(PC().map(p=>p.mir).filter(Boolean));doc.lines.forEach(l=>{if(l.s&&fold.has(l.of))fold.add(l.id)});
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it=l.i||inner.get(l.id);if(l.g)g.lineWidth=1;if((sew.has(l.id)&&!it)||fold.has(l.id))g.setLineDash([10,6]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it0=l.i||inner.get(l.id),it=it0===3?0:it0;if(l.g)g.lineWidth=1;if((sew.has(l.id)&&!it)||fold.has(l.id))g.setLineDash([10,6]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
@@ -1191,7 +1191,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
     R.loops.forEach((L,k)=>{const layer=k?'14':'1';poly(L.poly,layer,true);L.turns.forEach(p=>point(p,'2'));
       L.poly.filter(q=>!L.turns.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3)).forEach(q=>point(q,'3'))});
     R.open.forEach(l=>poly(pts(l),'8',false));
-    for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
+    for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type||(type===1&&l.i===3)).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
     ls.forEach(l=>{const k=!l.s&&(l.nt||[]).length&&ls.find(q=>q.s&&q.of===l.id);(l.nt||[]).forEach(t=>{const c=pts(l);let p=along(c,t*plen(c));if(k){const kc=pts(k);p=along(kc,nearT(kc,p)*plen(kc))}point(p,'4')})});
     ls.filter(l=>l.g).forEach(l=>{const c=pts(l);w(0,'LINE',8,'7',...xy(c[0]),11,mm(c[c.length-1].x),21,mm(c[c.length-1].y))});
     if(!R.loops.length||R.open.length)open.push(name);w(0,'ENDBLK',8,'1')});
@@ -1465,7 +1465,7 @@ function innerFill(pc,byP,byV){const o=outlineOf(pc);if(!o)return;const loop=[],
     return out};
   for(const i of pc.ls){const l=LN(i);if(!l||l.s)continue;
     for(const e of['a','b'])if(!byP.has(l[e])&&!byV.has(l[e])){const q=P(l[e]),r=q&&offAt(q);if(r)byP.set(l[e],r)}
-    if(l.v)pts(l).slice(1,-1).forEach((q,j)=>{const key=l.id+':'+j;if(!byV.has(key)){const r=offAt(q);if(r)byV.set(key,r)}})}
+    pts(l).slice(1,-1).forEach((q,j)=>{const key=l.id+':'+j;if(!byV.has(key)){const r=offAt(q);if(r)byV.set(key,r)}})}
 }
 function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return null;const loop=[],ids=[];
   for(const s of o.sides){const a=s.rev?s.l.b:s.l.a;s.c.slice(0,-1).forEach((q,i)=>{loop.push(q);ids.push(i?s.l.id+':'+((s.rev?s.c.length-1-i:i)-1):a)})}
