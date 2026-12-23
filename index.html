@@ -234,6 +234,7 @@ function reseam(pc){const O=outlineOf(pc);if(!O||O.extra)return false;const side
   return true}
 function reseamAll(){let ch=false;try{for(const pc of PC()){if(!pc.ls.some(i=>LN(i)&&LN(i).s))continue;const sg=sewSig(pc);if(RSG.get(pc.id)===sg)continue;if(reseam(pc))ch=true;RSG.set(pc.id,sewSig(pc))}}catch(e){}return ch}
 // خط يُرسم داخل قطعة يصبح جزءاً منها (خط داخلي) كما في جربر: يتحرك ويدور ويتدرّج ويُصدَّر معها
+function migInner(){if(doc.mg3)return;doc.mg3=1;let ch=false;for(const pc of PC()){if(pc.gb)continue;for(const i of pc.ls){const l=LN(i);if(l&&l.i===1&&!l.g&&!l.s&&l.id!==pc.mir){l.i=3;ch=true}}}if(ch)try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}}
 function adoptNew(){const w=doc.an;doc.an=doc.n;if(w==null)return false;const nw=doc.lines.filter(l=>l.id>=w&&!l.g&&!l.s);if(!nw.length)return false;
   const owned=new Set(PC().flatMap(p=>p.ls));let ch=false;const polys=[];
   for(const pc of PC()){let poly=null;try{const q=loopSeq(pc.ls.filter(i=>{const l=LN(i);return l&&!l.s}));poly=q&&cornersOf(q).poly}catch(e){}if(poly&&poly.length>=3)polys.push({pc,poly,ids:new Set(pcPtIds(pc))})}
@@ -362,7 +363,7 @@ function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
     const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
 let SOLO=false;
 function draw(){
-  reseamAll();if(hideSeam)origCut=findOrigCut();
+  migInner();reseamAll();if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
