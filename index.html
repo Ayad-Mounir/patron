@@ -1448,16 +1448,12 @@ const GM=new Map();
 function noRules(pc){if(!pc.gb)return false;const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return false;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);if(!GM.has(k))GM.set(k,gradeMap(d,ov));const M=GM.get(k);return !M||!pc.gb.map.some(r=>M.G.pr.has(r.X+','+r.Y))}
 function gradeFor(pc){if(!pc.gb||noRules(pc))return freshGrade(pc);const key=pc.gb.z+'|'+pc.gb.rec,d=SZ.c.get(key);if(!d)return null;const ov=(doc.gr||{})[key],k=key+JSON.stringify(ov||0);
   if(!GM.has(k))GM.set(k,gradeMap(d,ov));const M=GM.get(k);if(!M)return null;const byP=new Map(),byV=new Map();
-  for(const r of pc.gb.map){const o=M.out.get(r.X+','+r.Y);if(o)r.p?byP.set(r.p,o):byV.set(r.l+':'+r.i,o)}return{n:M.n,base:M.base,byP,byV,M,key}}
+  for(const r of pc.gb.map){const o=M.out.get(r.X+','+r.Y);if(o)r.p?byP.set(r.p,o):byV.set(r.l+':'+r.i,o)}try{innerFill(pc,byP,byV)}catch(e){}return{n:M.n,base:M.base,byP,byV,M,key}}
 // قطعة جديدة: القيم محفوظة على النقطة نفسها، وبقية النقاط بالتناسب
 const offs=R=>Array.from({length:7},(_,k)=>{let x=0,y=0;for(let j=2;j<k;j++){x+=R[j][0];y+=R[j][1]}for(let j=k;j<2;j++){x-=R[j][0];y-=R[j][1]}return[x,y]});
-function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return null;const loop=[],ids=[];
-  for(const s of o.sides){const a=s.rev?s.l.b:s.l.a;s.c.slice(0,-1).forEach((q,i)=>{loop.push(q);ids.push(i?s.l.id+':'+((s.rev?s.c.length-1-i:i)-1):a)})}
-  const m=loop.length,hit=ids.map((id,i)=>gp[id]?i:-1).filter(i=>i>=0),byP=new Map(),byV=new Map();if(!hit.length)return null;
-  hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=offs(gp[ids[a]]),B=offs(gp[ids[b]]),path=[a];for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);
-    let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
-    path.forEach((i,j)=>{const t=L?c[j]/L:0,v=A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]);typeof ids[i]==='string'?byV.set(ids[i],v):byP.set(ids[i],v)})})
-  // نقاط الخطوط الداخلية: تدريج بالتناسب مع محيط القطعة (إحداثيات القيمة المتوسطة)
+function innerFill(pc,byP,byV){const o=outlineOf(pc);if(!o)return;const loop=[],ids=[];
+  for(const sd of o.sides){const a=sd.rev?sd.l.b:sd.l.a;sd.c.slice(0,-1).forEach((q,i)=>{loop.push(q);ids.push(i?sd.l.id+':'+((sd.rev?sd.c.length-1-i:i)-1):a)})}
+  const m=loop.length;if(m<3||ids.some(id=>!(typeof id==='string'?byV.has(id):byP.has(id))))return;
   const offAt=P0=>{let k=-1,bd=1e-4;for(let i=0;i<m;i++){const a=loop[i],b=loop[(i+1)%m],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-12,t=Math.max(0,Math.min(1,((P0.x-a.x)*dx+(P0.y-a.y)*dy)/L)),d=Math.hypot(P0.x-a.x-t*dx,P0.y-a.y-t*dy);if(d<bd){bd=d;k=i;var tt=t}}
     const V=i=>{const id=ids[i];return typeof id==='string'?byV.get(id):byP.get(id)};
     if(k>=0){const A=V(k),B=V((k+1)%m);if(A&&B)return A.map((q,j)=>[q[0]+(B[j][0]-q[0])*tt,q[1]+(B[j][1]-q[1])*tt])}
@@ -1470,6 +1466,14 @@ function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return
   for(const i of pc.ls){const l=LN(i);if(!l||l.s)continue;
     for(const e of['a','b'])if(!byP.has(l[e])&&!byV.has(l[e])){const q=P(l[e]),r=q&&offAt(q);if(r)byP.set(l[e],r)}
     if(l.v)pts(l).slice(1,-1).forEach((q,j)=>{const key=l.id+':'+j;if(!byV.has(key)){const r=offAt(q);if(r)byV.set(key,r)}})}
+}
+function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return null;const loop=[],ids=[];
+  for(const s of o.sides){const a=s.rev?s.l.b:s.l.a;s.c.slice(0,-1).forEach((q,i)=>{loop.push(q);ids.push(i?s.l.id+':'+((s.rev?s.c.length-1-i:i)-1):a)})}
+  const m=loop.length,hit=ids.map((id,i)=>gp[id]?i:-1).filter(i=>i>=0),byP=new Map(),byV=new Map();if(!hit.length)return null;
+  hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=offs(gp[ids[a]]),B=offs(gp[ids[b]]),path=[a];for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);
+    let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
+    path.forEach((i,j)=>{const t=L?c[j]/L:0,v=A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]);typeof ids[i]==='string'?byV.set(ids[i],v):byP.set(ids[i],v)})})
+  innerFill(pc,byP,byV);
   return{n:7,base:2,byP,byV}}
 let GE=false,gd=null,SEL=[];
 const geb=document.createElement('button');geb.textContent='تدريج';geb.className=$('zipx').className;szb.after(geb);
