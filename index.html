@@ -151,7 +151,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="hsb" aria-label="إخفاء/إظهار الخياطة">🧵</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
 </header>
 <div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
@@ -524,7 +524,8 @@ function findOrigCut(){const out=new Set();for(const pc of PC()){const rest=new 
     if(i&&i.a>.6*o.a&&i.b.x0>=o.b.x0-.05&&i.b.x1<=o.b.x1+.05&&i.b.y0>=o.b.y0-.05&&i.b.y1<=o.b.y1+.05)o.comp.forEach(l=>out.add(l.id))}
   return out}
 const hidden=l=>hideSeam&&(!!l.s||origCut.has(l.id));
-function setHide(v){origCut=findOrigCut();if(v&&!origCut.size&&!doc.lines.some(l=>l.s))return toast('لا يوجد خط خياطة لإخفائه');hideSeam=v;try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
+function setHide(v){origCut=findOrigCut();if(v&&!origCut.size&&!doc.lines.some(l=>l.s))return toast('لا يوجد خط خياطة لإخفائه');hideSeam=v;hsMark();try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
+const hsMark=()=>{const b=$('hsb');if(!b)return;b.style.background=hideSeam?'#ffe066':'';b.style.opacity=hideSeam?'1':'.6';b.title=hideSeam?'الخياطة مخفية — اضغط للإظهار':'الخياطة ظاهرة — اضغط للإخفاء'};
 function nearT(c,q){let best=1e9,at=0,run=0;for(let i=1;i<c.length;i++){const p=c[i-1],dx=c[i].x-p.x,dy=c[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return run?at/run:0}
 const rel=(A,B,q)=>{const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy,x=q.x-A.x,y=q.y-A.y;return[(x*dx+y*dy)/L2,(y*dx-x*dy)/L2]};
 const setV=(l,mid)=>{const A=P(l.a),B=P(l.b);delete l.h;if(mid.length&&Math.hypot(B.x-A.x,B.y-A.y)>1e-3)l.v=mid.map(q=>rel(A,B,q));else delete l.v};
@@ -678,7 +679,7 @@ const MENUS={Delete:[['Delete Line','حذف خط','dline'],['Delete Point','حذ
   Point:[['Add Point','إضافة نقطة','point','add'],['Move Point','تحريك نقطة','point','move'],['Delete Point','حذف نقطة','point','del']],
   Notch:[['Add Notch','إضافة كرانة','notch','add'],['Delete Notch','حذف كرانة','notch','del']],
   Line:[['2 Point / Curve','رسم خط أو منحنى','draw'],['Offset Even','خط موازٍ','par'],['Modify Length','تغيير الطول','len'],['Clip','قص عند التقاطع','trim'],['Delete Line','حذف خط','del']],
-  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Hide / Show Seam','إخفاء أو إظهار الخياطة','hs'],['Delete Piece','حذف قطعة','del']],
+  Piece:[['Rename Piece','تسمية القطعة','name'],['Rectangle','مستطيل','rect'],['Extract','استخراج قطعة','piece','ex'],['Move / Rotate / Flip','تحريك وتدوير وقلب','piece'],['Mirror Piece','فتح القطعة بالمرآة','mirror'],['Seam','زيادة الخياطة','seam'],['Delete Piece','حذف قطعة','del']],
   Measure:[['Line Length','طول خط','meas','line'],['2 Point Distance','المسافة بين نقطتين','meas','dist'],['Perimeter / Area','المحيط والمساحة','meas','piece']]};
 const MICON={'Add Point':'bpt','Move Point':'bpt','Delete Point':'dpt','Add Notch':'bnt','Delete Notch':'dnt','2 Point / Curve':'l2','Offset Even':'off','Modify Length':'len','Clip':'clip','Delete Line':'dln','Rename Piece':'bpc','Rectangle':'brect','Extract':'bpc','Move / Rotate / Flip':'bmv','Mirror Piece':'cmir','Seam':'bcor','Hide / Show Seam':'off','Delete Piece':'dpc','Line Length':'bme','2 Point Distance':'bme','Perimeter / Area':'bme'};
 let xName='',CN=null,LM=null,GR=null,TG=null,poMove=false,PO=null,poD=5,RC=null,rcName='',rcAnchor=null,exm=false,group='Piece',openG=null,msub='line',mres='',mpts=[],lsel=null,sv='1',sside=null;
@@ -891,7 +892,7 @@ function renderSheet(){
     +(nsub==='add'?`<div class="r">${fl('pd',punit==='%'?'النسبة من أقرب طرف % (اختياري)':'المسافة من أقرب طرف بالسم (اختياري)',pdist)}${btn('punit','سم',punit==='cm'?'on':'','cm')}${btn('punit','%',punit==='%'?'on':'','%')}</div><div class="hint">اضغط على ضلع القطعة</div>`:`<div class="hint">اضغط على الكرانة</div>`);
   else if(mode==='len'){const l=lsel&&LN(lsel.id);h=`<div class="ttl">Modify Length — تغيير الطول</div>`+(l?`<div class="r">${fl('nl','الطول الجديد (سم)',f(llen(l)))}${btn('setlen','تطبيق','on')}</div><div class="hint">الطرف المحاط بدائرة هو اللي غادي يتحرك</div>`:'<div class="hint">اضغط على الخط قرب الطرف المراد تحريكه</div>')}
   else if(mode==='seam'){const sp=seamSel(),pc=sp.length===1?sp[0]:null;h=`<div class="ttl">Seam — زيادة الخياطة${sp.length?' — '+(sp.length===1?esc(sp[0].name):sp.length+' قطع'):''}</div>`+(sp.length?`<div class="r">${fl('sv','الخياطة (سم)',sv)}</div><div class="hint">${sside?'تم تحديد ضلع واحد (بالأزرق) — اضغط وسط القطعة لتحديدها كاملة':sp.length>1?'اضغط على قطعة أخرى لإضافتها أو إزالتها من التحديد':'اضغط على قطعة أخرى لإضافتها، أو على ضلع لضلع واحد فقط'}${pc&&pc.mir?' — خط الطي ما كيتزادش عليه الخياطة':''}</div>
-      <div class="r">${sside?btn('seamside','✔ تطبيق على هذا الضلع','on'):btn('seam','✔ تطبيق'+(sp.length>1?' على '+sp.length+' قطع':' على كل القطعة'),'on')}</div><div class="r">${btn('seamclr','↺ تحديد آخر')}${btn('hideseam',hideSeam?'إظهار الخياطة':'إخفاء الخياطة',hideSeam?'on':'')}${btn('noseam','حذف الخياطة')}</div><div class="r">${btn('seamstop','✖ إلغاء الأيقونة')}</div>`:`<div class="hint">اضغط على قطعة (أو أكثر) للتحديد، أو على ضلع لضلع واحد</div><div class="r">${btn('seamstop','✖ إلغاء الأيقونة')}</div>`)}
+      <div class="r">${sside?btn('seamside','✔ تطبيق على هذا الضلع','on'):btn('seam','✔ تطبيق'+(sp.length>1?' على '+sp.length+' قطع':' على كل القطعة'),'on')}</div><div class="r">${btn('seamclr','↺ تحديد آخر')}${btn('noseam','حذف الخياطة')}</div><div class="r">${btn('seamstop','✖ إلغاء الأيقونة')}</div>`:`<div class="hint">اضغط على قطعة (أو أكثر) للتحديد، أو على ضلع لضلع واحد</div><div class="r">${btn('seamstop','✖ إلغاء الأيقونة')}</div>`)}
   else if(mode==='mirror'){const pc=curPiece();h=`<div class="ttl">Mirror — ميرور${pc?' — '+esc(pc.name):''}</div>`+(pc&&sside?`<div class="r">${btn('mirrortog',(mirOpen?'☑':'☐')+' فتح القطعة (Déplier)',mirOpen?'on':'')}</div><div class="r">${btn('mirrorgo',mirOpen?'✔ تطبيق وفتح القطعة':'✔ تطبيق (خط متقطع)','on')}${pc.mir?btn('mirrorclear','حذف التماثل'):''}</div><div class="r">${btn('mirrorcancel','↺ تحديد آخر')}${btn('mirrorstop','✖ إلغاء الأيقونة')}</div><div class="hint">الضلع الأزرق هو خط الطي. بلا «فتح القطعة» كيتحط غير خط متقطع، والقطعة ما كتتبدلش</div>`:`<div class="hint">${pc?'اضغط على الضلع المستقيم اللي هو خط الطي':'اضغط على القطعة، وبعدها على ضلع الطي'}</div><div class="r">${pc&&pc.mir?btn('mirrorclear','حذف التماثل'):''}${btn('mirrorstop','✖ إلغاء الأيقونة')}</div>`)}
   else if(mode==='name'){const pc=curPiece(),has=[...cutSel].some(LN);h=`<div class="ttl">Rename Piece — تسمية القطعة</div>`+(has?`<div class="r">${fl('nm','اسم القطعة',pc?pc.name.replace(/"/g,'&quot;'):'')}${btn('nmsave','حفظ','on')}</div><div class="hint">لتسمية قطعة أخرى اضغط عليها</div>`:'<div class="hint">اضغط على القطعة</div>')}
   else if(mode==='meas')h=`<div class="ttl">Measure — ${msub==='line'?'طول خط':msub==='dist'?'المسافة بين نقطتين':'المحيط والمساحة'}</div><div class="hint">${mres?'<b>'+esc(mres)+'</b>':msub==='line'?'اضغط على خط':msub==='dist'?'اضغط على النقطة الأولى ثم الثانية':'اضغط على قطعة'}</div>`;
@@ -1059,7 +1060,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
   fixPerp();draw();if(re)render();else sync()};
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='par'&&PO&&e.target&&e.target.id==='of'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=par]');if(bt)bt.click()}if(e.key==='Enter'&&mode==='cran'&&CN&&e.target&&e.target.id==='cd'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=cnok]');if(bt)bt.click()}});
-$('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;
+$('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;$('hsb').onclick=()=>{setHide(!hideSeam);render()};hsMark();
 $('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
 
 // ---- touch / mouse (pan, pinch zoom, tap to select) ----
