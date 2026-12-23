@@ -1334,7 +1334,7 @@ async function shareFile(f,retry){
     if(!retry){SHP=f;shm.innerHTML='<b style="display:block;margin-bottom:4px">'+szEsc(f.name)+' جاهز</b>'+shmBtn('go','📤 اضغط للمشاركة','#7c3aed')+shmBtn('x','إلغاء');return}
     // فشل مرتين: نجرب بدون عنوان/نوع عام، ثم ننزّل الملف
     if(retry===1){const g=new File([f],f.name,{type:'application/octet-stream'});if(navigator.canShare(({files:[g]}))){try{await navigator.share({files:[g]});SHP=null;shm.style.display='none';return}catch(e2){if(e2.name==='AbortError'){shm.style.display='none';return}e=e2}}}
-    SHP=null;dl('تعذّرت المشاركة ('+e.name+') — تم تنزيل الملف، شاركه من مجلد التنزيلات')}}
+    SHP=f;shm.innerHTML='<b style="display:block;margin-bottom:4px">متصفح كروم يمنع مشاركة ملفات '+szEsc(f.name.split('.').pop().toUpperCase())+' مباشرة ('+e.name+')</b>'+shmBtn('dl','⬇ تنزيل الملف (ثم شاركه من «الملفات»)','#7c3aed')+shmBtn('txt','📤 مشاركة بامتداد .txt مؤقت (احذف .txt بعد الاستلام)')+shmBtn('x','إلغاء')}}
 async function shareExport(run){shm.innerHTML='<b>جارٍ التحضير…</b>';const a=await new Promise(res=>{SHR=res;Promise.resolve().then(run).then(()=>setTimeout(()=>{if(SHR){SHR=null;res(null)}},400),()=>{SHR=null;res(null)})});
   if(!a){shm.style.display='none';return}
   const blob=await (await fetch(a.href)).blob();let f=new File([blob],a.download,{type:blob.type||'application/zip'});
@@ -1342,6 +1342,8 @@ async function shareExport(run){shm.innerHTML='<b>جارٍ التحضير…</b>
 shm.onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
   if(a==='x'){shm.style.display='none';return}
   if(a==='go'&&SHP)return shareFile(SHP,1);
+  if(a==='dl'&&SHP){const f=SHP;SHP=null;shm.style.display='none';const u=URL.createObjectURL(f),k=document.createElement('a');k.href=u;k.download=f.name;origClick.call(k);return toast('تم التنزيل — افتح «الملفات» ← التنزيلات ← مشاركة')}
+  if(a==='txt'&&SHP){const f=new File([SHP],SHP.name+'.txt',{type:'text/plain'});SHP=null;return navigator.share({files:[f]}).then(()=>{shm.style.display='none'}).catch(e=>{shm.style.display='none';if(e.name!=='AbortError')toast('تعذّر أيضاً ('+e.name+') — استعمل التنزيل')})}
   if(a==='zip')return shareExport(exportZip);if(a==='gbz')return shareExport(()=>exportGbZip(PC()));if(a==='dxf')return shareExport(()=>$('exp').onclick())};
 $('shb').onclick=()=>shm.style.display==='block'?shm.style.display='none':shmShow();
 
