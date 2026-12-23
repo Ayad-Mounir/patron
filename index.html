@@ -1392,9 +1392,9 @@ function atT(A,t){const m=A.length-1;let i=Math.floor(t);if(i<0)i=0;if(i>=m)i=m-
 const BT=()=>{for(const p of PC()){const G=gradeFor(p);if(G)return p.bt==null?G.base:p.bt}return 2};
 function drawSizes(){if(!SZ.on)return;const g=cv.getContext('2d'),sew=sewSet(),vis=SIZES.filter(z=>z.on);g.save();g.lineWidth=1;
   for(const pc of PC()){const G=gradeFor(pc);if(!G)continue;const{byP,byV}=G,bt=pc.bt==null?G.base:pc.bt;
-    for(const id of pc.ls){const l=LN(id);if(!l||l.g||l.s)continue;const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(o=>o?atT(o,bt):[0,0]);
+    for(const id of pc.ls){const l=LN(id);if(!l||l.g||l.s||hidden(l))continue;const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(o=>o?atT(o,bt):[0,0]);
       for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;g.strokeStyle=z.c;g.setLineDash(sew.has(id)?[8,5]:[]);g.beginPath();c.forEach((q,i)=>{const e=O[i]?atT(O[i],z.t):null,d=e?[e[0]-Ob[i][0],e[1]-Ob[i][1]]:[0,0],X=view.ox+(q.x+d[0])*view.s,Y=view.oy-(q.y+d[1])*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}}
-    {const o=outlineOf(pc),dists=o&&!o.extra?o.sides.map(s=>s.l.sd||0):[];if(dists.some(d=>d>0)){const gp=(l,t)=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
+    {const o=outlineOf(pc),dists=o&&!o.extra?o.sides.map(s=>s.l.sd||0):[];if(!hideSeam&&dists.some(d=>d>0)){const gp=(l,t)=>{const c=pts(l),O=c.map((q,i)=>i===0?byP.get(l.a):i===c.length-1?byP.get(l.b):byV.get(l.id+':'+(i-1))),Ob=O.map(x=>x?atT(x,bt):[0,0]);return c.map((q,i)=>{const e=O[i]?atT(O[i],t):null;return e?{x:q.x+e[0]-Ob[i][0],y:q.y+e[1]-Ob[i][1]}:{x:q.x,y:q.y}})};
       for(const z of vis){if(Math.abs(z.t-bt)<1e-9)continue;let cuts;try{cuts=offsetSides(o.sides.map(s=>{const c=gp(s.l,z.t);if(s.rev)c.reverse();return{l:s.l,c,rev:s.rev}}),dists)}catch(e){continue}
         g.strokeStyle=z.c;g.setLineDash([8,5]);g.beginPath();cuts.forEach(c=>c.forEach((q,i)=>{const X=view.ox+q.x*view.s,Y=view.oy-q.y*view.s;i?g.lineTo(X,Y):g.moveTo(X,Y)}));g.stroke()}}}}
   if(GE)for(const u of SEL){const q=P(u.id);if(!q)continue;g.beginPath();g.arc(view.ox+q.x*view.s,view.oy-q.y*view.s,10,0,7);g.fillStyle='#ffe066';g.fill();g.strokeStyle='#e8590c';g.lineWidth=3;g.stroke()}g.lineWidth=1;g.setLineDash([]);
@@ -1442,13 +1442,15 @@ function pick(X,Y){let best=null,bd=24;for(const pc of PC())for(const i of pc.ls
   if(!best)return;const k=SEL.findIndex(x=>x.id===best.id);if(k>=0)SEL.splice(k,1);else if(ruleOf(best.pc,best.id))SEL.push(best);else toast('هذه النقطة بلا قاعدة في ملف جربر');selBar();draw()}
 for(const type of['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(type,e=>{if(!GE||(type==='pointerdown'?e.target!==cv:!GP.has(e.pointerId)))return;e.stopPropagation();
   const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top,old=GP.get(e.pointerId);
-  if(type==='pointerdown'){if(!GP.size)gd={X,Y,m:false};else gd.m=true;GP.set(e.pointerId,{X,Y});return}
+  if(type==='pointerdown'){if(!GP.size){gd={X,Y,m:false,pc:(()=>{try{return pickPiece(X,Y)}catch(er){return null}})(),mv:null}}else{gd.m=true;gd.pc=null;if(gd.mv){gd.mv=null}}GP.set(e.pointerId,{X,Y});return}
   if(type==='pointermove'){if(Math.hypot(X-gd.X,Y-gd.Y)>8)gd.m=true;if(!gd.m)return;
     const o=[...GP.entries()].find(x=>x[0]!==e.pointerId);
+    if(!o&&gd.pc){if(!gd.mv){snapshot();gd.mv={w0:{x:wx(gd.X),y:wy(gd.Y)},pts:pcMoveIds(gd.pc).map(id=>{const q=P(id);return{id,x:q.x,y:q.y}})}}
+      const dx=wx(X)-gd.mv.w0.x,dy=wy(Y)-gd.mv.w0.y;gd.mv.pts.forEach(o=>{const q=P(o.id);q.x=rd(o.x+dx);q.y=rd(o.y+dy)});GP.set(e.pointerId,{X,Y});draw();return}
     if(o){const q=o[1],d0=Math.hypot(old.X-q.X,old.Y-q.Y),d1=Math.hypot(X-q.X,Y-q.Y),cx=(old.X+q.X)/2,cy=(old.Y+q.Y)/2,ns=Math.min(120,Math.max(.5,view.s*(d0?d1/d0:1))),f=ns/view.s;
       view.ox=(X+q.X)/2-(cx-view.ox)*f;view.oy=(Y+q.Y)/2-(cy-view.oy)*f;view.s=ns}else{view.ox+=X-old.X;view.oy+=Y-old.Y}
     GP.set(e.pointerId,{X,Y});draw();return}
-  GP.delete(e.pointerId);if(type==='pointerup'&&!GP.size&&!gd.m)pick(X,Y)},true);
+  GP.delete(e.pointerId);if(!GP.size&&gd.mv){gd.mv=null;save();draw();return}if(type==='pointerup'&&!GP.size&&!gd.m)pick(X,Y)},true);
 // كتابة القيم المعدلة داخل سجل القطعة
 function patchRules(d,ov){const out=d.slice(),v=new DataView(out.buffer),G=gradeOf(d);for(const id in ov){const o=G.at.get(+id);if(o!==undefined)ov[id].forEach((q,i)=>{v.setInt32(o+i*8,Math.round(q[0]*1e4/2.54),true);v.setInt32(o+i*8+4,Math.round(q[1]*1e4/2.54),true)})}return out}
 
