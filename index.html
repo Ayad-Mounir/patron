@@ -1464,8 +1464,11 @@ function innerFill(pc,byP,byV){const o=outlineOf(pc);if(!o)return;const loop=[],
     if(!isFinite(sw)||Math.abs(sw)<1e-9)return null;let out=null;
     for(let i=0;i<m;i++){const v=V(i);if(!v)return null;if(!out)out=v.map(()=>[0,0]);v.forEach((q,j)=>{out[j][0]+=q[0]*wt[i]/sw;out[j][1]+=q[1]*wt[i]/sw})}
     return out};
+  const gpr=(doc.gr||{}).p||{},inLoop=new Set(ids.filter(x=>typeof x!=='string')),ownR=id=>!inLoop.has(id)&&gpr[id]?offs(gpr[id]):null;
   for(const i of pc.ls){const l=LN(i);if(!l||l.s)continue;
-    for(const e of['a','b'])if(!byP.has(l[e])&&!byV.has(l[e])){const q=P(l[e]),r=q&&offAt(q);if(r)byP.set(l[e],r)}
+    for(const e of['a','b']){const id=l[e],u=ownR(id);if(u)byP.set(id,u);else if(!byP.has(id)&&!byV.has(id)){const q=P(id),r=q&&offAt(q);if(r)byP.set(id,r)}}
+    const ua=ownR(l.a),ub=ownR(l.b);if(ua&&ub){const c=pts(l);let L=0;const cum=c.map((q,j)=>j?L+=Math.hypot(q.x-c[j-1].x,q.y-c[j-1].y):0);
+      c.slice(1,-1).forEach((q,j)=>{const t=L?cum[j+1]/L:0;byV.set(l.id+':'+j,ua.map((u,k)=>[u[0]+(ub[k][0]-u[0])*t,u[1]+(ub[k][1]-u[1])*t]))});continue}
     pts(l).slice(1,-1).forEach((q,j)=>{const key=l.id+':'+j;if(!byV.has(key)){const r=offAt(q);if(r)byV.set(key,r)}})}
 }
 function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return null;const loop=[],ids=[];
@@ -1482,6 +1485,7 @@ const pan=document.createElement('div');pan.style.cssText='position:fixed;left:0
 geb.onclick=async()=>{GE=!GE;SEL=[];GP.clear();selBar();pan.style.display='none';geb.style.background=GE?'#ffe066':'';if(GE){await loadSizes();SZ.on=true;toast('اضغط على نقطة لتعديل تدريجها')}draw()};
 const GP=new Map(),zero=()=>Array.from({length:6},()=>[0,0]);
 function ruleOf(pc,id){if(!pc.gb||noRules(pc))return{cur:((doc.gr||{}).p||{})[id]||zero(),set:v=>{((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=v},del:()=>{if(doc.gr&&doc.gr.p)delete doc.gr.p[id]}};
+  if(!pc.gb.map.some(r=>r.p===id))return{cur:((doc.gr||{}).p||{})[id]||zero(),set:v=>{((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=v},del:()=>{if(doc.gr&&doc.gr.p)delete doc.gr.p[id]}};
   const G=gradeFor(pc),r=G&&pc.gb.map.find(r=>r.p===id&&G.M.G.pr.has(r.X+','+r.Y));if(!r)return null;const rid=G.M.G.pr.get(r.X+','+r.Y),set=v=>{((doc.gr=doc.gr||{})[G.key]=doc.gr[G.key]||{})[rid]=v};
   return{rid,cur:G.M.G.rules.get(rid),set,del:()=>set(zero())}}
 const sbar=document.createElement('div');sbar.style.cssText='position:fixed;left:8px;right:8px;z-index:60;display:none;gap:6px;justify-content:center;direction:rtl';document.body.append(sbar);
@@ -1494,7 +1498,9 @@ function openRule(){const R=SEL.map(x=>ruleOf(x.pc,x.id)),cur=R[0].cur;
     if(a==='all')return I.forEach((el,i)=>el.value=I[i%2].value);
     if(a==='ok'){snapshot();const v=Array.from({length:6},(_,i)=>[+I[2*i].value||0,+I[2*i+1].value||0]);R.forEach(r=>r.set(v));save();draw()}pan.style.display='none'}}
 function pick(X,Y){let best=null,bd=24;for(const pc of PC())for(const i of pc.ls){const l=LN(i);if(!l||l.g||l.s)continue;for(const id of[l.a,l.b]){const q=P(id),D=Math.hypot(view.ox+q.x*view.s-X,view.oy-q.y*view.s-Y);if(D<bd){bd=D;best={pc,id}}}}
-  if(!best)return;const k=SEL.findIndex(x=>x.id===best.id);if(k>=0)SEL.splice(k,1);else if(ruleOf(best.pc,best.id))SEL.push(best);else toast('هذه النقطة بلا قاعدة في ملف جربر');selBar();draw()}
+  if(!best){const l=hitLn(X,Y),own=l&&!l.g&&!l.s&&PC().find(p=>p.ls.includes(l.id));
+    if(own){const both=[l.a,l.b].map(id=>({pc:own,id})).filter(x=>ruleOf(x.pc,x.id));if(both.length){const all=both.every(x=>SEL.some(y=>y.id===x.id));if(all)SEL=SEL.filter(y=>!both.some(x=>x.id===y.id));else both.forEach(x=>{if(!SEL.some(y=>y.id===x.id))SEL.push(x)});selBar();draw();toast(all?'أُلغي تحديد الخط':'تم تحديد الخط — عدّل قاعدته من اللوحة')}}return}
+  const k=SEL.findIndex(x=>x.id===best.id);if(k>=0)SEL.splice(k,1);else if(ruleOf(best.pc,best.id))SEL.push(best);else toast('هذه النقطة بلا قاعدة في ملف جربر');selBar();draw()}
 for(const type of['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(type,e=>{if(!GE||(type==='pointerdown'?e.target!==cv:!GP.has(e.pointerId)))return;e.stopPropagation();
   const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top,old=GP.get(e.pointerId);
   if(type==='pointerdown'){if(!GP.size){gd={X,Y,m:false,pc:(()=>{if(!GMV)return null;try{return pickPiece(X,Y)}catch(er){return null}})(),mv:null}}else{gd.m=true;gd.pc=null;if(gd.mv){gd.mv=null}}GP.set(e.pointerId,{X,Y});return}
