@@ -233,7 +233,17 @@ function reseam(pc){const O=outlineOf(pc);if(!O||O.extra)return false;const side
   if(gone.length){const g=new Set(gone);doc.lines=doc.lines.filter(l=>!g.has(l.id));pc.ls=pc.ls.filter(i=>!g.has(i));clean()}
   return true}
 function reseamAll(){let ch=false;try{for(const pc of PC()){if(!pc.ls.some(i=>LN(i)&&LN(i).s))continue;const sg=sewSig(pc);if(RSG.get(pc.id)===sg)continue;if(reseam(pc))ch=true;RSG.set(pc.id,sewSig(pc))}}catch(e){}return ch}
-const save=()=>{reseamAll();ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
+// خط يُرسم داخل قطعة يصبح جزءاً منها (خط داخلي) كما في جربر: يتحرك ويدور ويتدرّج ويُصدَّر معها
+function adoptNew(){const w=doc.an;doc.an=doc.n;if(w==null)return false;const nw=doc.lines.filter(l=>l.id>=w&&!l.g&&!l.s);if(!nw.length)return false;
+  const owned=new Set(PC().flatMap(p=>p.ls));let ch=false;const polys=[];
+  for(const pc of PC()){let poly=null;try{const q=loopSeq(pc.ls.filter(i=>{const l=LN(i);return l&&!l.s}));poly=q&&cornersOf(q).poly}catch(e){}if(poly&&poly.length>=3)polys.push({pc,poly,ids:new Set(pcPtIds(pc))})}
+  const near=(poly,p)=>{for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L));if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<.06)return true}return false};
+  const inside=(poly,p)=>{if(near(poly,p))return true;let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+  for(const l of nw){if(owned.has(l.id))continue;const A=P(l.a),B=P(l.b);if(!A||!B)continue;const m=[A,B,{x:(A.x+B.x)/2,y:(A.y+B.y)/2},...(l.v?pts(l).slice(1,-1):[])];
+    const hit=polys.find(o=>m.every(p=>inside(o.poly,p))&&!polys.some(q=>q!==o&&(q.ids.has(l.a)&&!o.ids.has(l.a)||q.ids.has(l.b)&&!o.ids.has(l.b))));
+    if(hit){hit.pc.ls.push(l.id);l.i=1;owned.add(l.id);ch=true}}
+  return ch}
+const save=()=>{try{adoptNew()}catch(e){}reseamAll();ensureGrains();try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}};
 const snapshot=()=>{past.push(JSON.stringify(doc));if(past.length>100)past.shift();fut=[]};
 const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,1800)};
 const P=id=>doc.pts.find(p=>p.id===id),LN=id=>doc.lines.find(l=>l.id===id);
