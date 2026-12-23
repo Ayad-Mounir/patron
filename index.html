@@ -1457,6 +1457,19 @@ function freshGrade(pc){const gp=(doc.gr||{}).p||{},o=outlineOf(pc);if(!o)return
   hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=offs(gp[ids[a]]),B=offs(gp[ids[b]]),path=[a];for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);
     let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
     path.forEach((i,j)=>{const t=L?c[j]/L:0,v=A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]);typeof ids[i]==='string'?byV.set(ids[i],v):byP.set(ids[i],v)})})
+  // نقاط الخطوط الداخلية: تدريج بالتناسب مع محيط القطعة (إحداثيات القيمة المتوسطة)
+  const offAt=P0=>{let k=-1,bd=1e-4;for(let i=0;i<m;i++){const a=loop[i],b=loop[(i+1)%m],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-12,t=Math.max(0,Math.min(1,((P0.x-a.x)*dx+(P0.y-a.y)*dy)/L)),d=Math.hypot(P0.x-a.x-t*dx,P0.y-a.y-t*dy);if(d<bd){bd=d;k=i;var tt=t}}
+    const V=i=>{const id=ids[i];return typeof id==='string'?byV.get(id):byP.get(id)};
+    if(k>=0){const A=V(k),B=V((k+1)%m);if(A&&B)return A.map((q,j)=>[q[0]+(B[j][0]-q[0])*tt,q[1]+(B[j][1]-q[1])*tt])}
+    const wt=[];let sw=0;for(let i=0;i<m;i++){const a=loop[i],b=loop[(i+1)%m],c=loop[(i+m-1)%m],ra=Math.hypot(a.x-P0.x,a.y-P0.y);if(ra<1e-6)return V(i)||null;
+      const ang=(u,v)=>{const x1=u.x-P0.x,y1=u.y-P0.y,x2=v.x-P0.x,y2=v.y-P0.y;return Math.atan2(x1*y2-y1*x2,x1*x2+y1*y2)};
+      const w=(Math.tan(ang(a,b)/2)+Math.tan(ang(c,a)/2))/ra;wt.push(w);sw+=w}
+    if(!isFinite(sw)||Math.abs(sw)<1e-9)return null;let out=null;
+    for(let i=0;i<m;i++){const v=V(i);if(!v)return null;if(!out)out=v.map(()=>[0,0]);v.forEach((q,j)=>{out[j][0]+=q[0]*wt[i]/sw;out[j][1]+=q[1]*wt[i]/sw})}
+    return out};
+  for(const i of pc.ls){const l=LN(i);if(!l||l.s)continue;
+    for(const e of['a','b'])if(!byP.has(l[e])&&!byV.has(l[e])){const q=P(l[e]),r=q&&offAt(q);if(r)byP.set(l[e],r)}
+    if(l.v)pts(l).slice(1,-1).forEach((q,j)=>{const key=l.id+':'+j;if(!byV.has(key)){const r=offAt(q);if(r)byV.set(key,r)}})}
   return{n:7,base:2,byP,byV}}
 let GE=false,gd=null,SEL=[];
 const geb=document.createElement('button');geb.textContent='تدريج';geb.className=$('zipx').className;szb.after(geb);
