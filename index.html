@@ -151,7 +151,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="hsb" aria-label="إخفاء/إظهار الخياطة">🧵</button><button id="gvb" aria-label="إخفاء/إظهار التدريج">📏</button><button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="shb" aria-label="مشاركة">📤</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
 </header>
 <div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
@@ -1319,6 +1319,25 @@ async function exportZip(){try{const mine=PC().filter(p=>p.gb);if(!mine.length)r
   const a=document.createElement('a');a.href=URL.createObjectURL(await zipBuild(dir,changed));a.download=src.name.replace(/\.zip$/i,'')+'-MOD.zip';a.click();
   toast('ZIP — القطع المعدلة: '+done.join(', '))}catch(e){toast('تعذر التصدير: '+e.message)}}
 $('zipx').onclick=exportZip;
+
+// ---- مشاركة الملف (تلغرام / جيميل ...) عبر قائمة المشاركة في الهاتف ----
+let SHR=null,SHP=null;const origClick=HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click=function(){if(SHR&&this.download&&String(this.href).startsWith('blob:')){const f=SHR;SHR=null;return f(this)}return origClick.call(this)};
+const shm=document.createElement('div');shm.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(var(--tabh,64px) + 16px);z-index:300;background:var(--bar);color:var(--ink);border:2px solid #7c3aed;border-radius:16px;padding:10px;display:none;direction:rtl;box-shadow:0 6px 24px #0006';document.body.append(shm);
+const shmBtn=(a,t,c)=>'<button data-sh="'+a+'" style="width:100%;min-height:46px;margin:3px 0;border-radius:12px;border:1px solid var(--edge);background:'+(c||'transparent')+';color:'+(c?'#fff':'var(--ink)')+';font-size:15px">'+t+'</button>';
+function shmShow(){shm.innerHTML='<b style="display:block;margin-bottom:4px">📤 مشاركة (تلغرام / جيميل…)</b>'+shmBtn('zip','ZIP — الملف الأصلي المعدّل')+shmBtn('gbz','ZIP✚ — جربر جديد لكل القطع')+shmBtn('dxf','DXF')+shmBtn('x','إلغاء');shm.style.display='block'}
+async function shareFile(f){if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:f.name});SHP=null;shm.style.display='none';return}catch(e){if(e.name==='AbortError'){shm.style.display='none';return}
+    SHP=f;shm.innerHTML='<b style="display:block;margin-bottom:4px">'+szEsc(f.name)+' جاهز</b>'+shmBtn('go','📤 اضغط للمشاركة','#7c3aed')+shmBtn('x','إلغاء');return}}
+  shm.style.display='none';const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;origClick.call(a);toast('المشاركة غير مدعومة في هذا المتصفح — تم التنزيل')}
+async function shareExport(run){shm.innerHTML='<b>جارٍ التحضير…</b>';const a=await new Promise(res=>{SHR=res;Promise.resolve().then(run).then(()=>setTimeout(()=>{if(SHR){SHR=null;res(null)}},400),()=>{SHR=null;res(null)})});
+  if(!a){shm.style.display='none';return}
+  const blob=await (await fetch(a.href)).blob();let f=new File([blob],a.download,{type:blob.type||'application/zip'});
+  if(!(navigator.canShare&&navigator.canShare({files:[f]})))f=new File([blob],a.download,{type:'application/octet-stream'});await shareFile(f)}
+shm.onclick=e=>{const b=e.target.closest('[data-sh]');if(!b)return;const a=b.dataset.sh;
+  if(a==='x'){shm.style.display='none';return}
+  if(a==='go'&&SHP)return shareFile(SHP);
+  if(a==='zip')return shareExport(exportZip);if(a==='gbz')return shareExport(()=>exportGbZip(PC()));if(a==='dxf')return shareExport(()=>$('exp').onclick())};
+$('shb').onclick=()=>shm.style.display==='block'?shm.style.display='none':shmShow();
 
 $('full').onclick=()=>document.body.classList.toggle('full');
 matchMedia('(orientation:landscape)').addEventListener('change',()=>{document.body.classList.remove('full');setTimeout(fit,150)});
