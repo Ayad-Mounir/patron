@@ -150,7 +150,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
   <b id="mname" role="button">باترون</b>
   <button id="mdl" aria-label="الموديلات">📁</button>
   <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
-  <button id="hsb" aria-label="إخفاء/إظهار الخياطة">🧵</button><button id="undo">↶</button><button id="redo">↷</button>
+  <button id="hsb" aria-label="إخفاء/إظهار الخياطة">🧵</button><button id="gvb" aria-label="إخفاء/إظهار التدريج">📏</button><button id="undo">↶</button><button id="redo">↷</button>
   <button id="fit">⊙</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
 </header>
 <div id="models"></div>
@@ -1396,6 +1396,9 @@ function drawSizes(){if(!SZ.on)return;const g=cv.getContext('2d'),sew=sewSet(),v
   g.font='bold 13px sans-serif';g.textAlign='left';g.textBaseline='alphabetic';let lx=10;vis.filter(z=>Math.abs(z.t-BT())>1e-9).forEach(z=>{g.fillStyle=z.c;g.fillText(z.n,lx,20);lx+=g.measureText(z.n).width+14});g.restore()}
 
 const drawBase=draw;draw=function(){drawBase.apply(this,arguments);drawSizes()};
+const gvMark=()=>{const b=$('gvb');if(!b)return;b.style.background=SZ.on?'#ffe066':'';b.style.opacity=SZ.on?'1':'.6';b.title=SZ.on?'التدريج ظاهر — اضغط للإخفاء':'التدريج مخفي — اضغط للإظهار'};
+const drawBase2=draw;draw=function(){gvMark();drawBase2.apply(this,arguments)};
+$('gvb').onclick=async()=>{SZ.on=!SZ.on;if(SZ.on){try{await loadSizes()}catch(e){toast('تعذر قراءة المقاسات: '+e.message)}}draw()};
 const szb=document.createElement('button');szb.textContent='مقاسات';szb.className=$('zipx').className;$('zipx').after(szb);
 szb.onclick=async()=>{SZ.on=!SZ.on;if(SZ.on){try{await loadSizes()}catch(e){toast('تعذر قراءة المقاسات: '+e.message)}if(![...SZ.c.values()].some(Boolean))toast('لا توجد مقاسات — افتح ملف جربر من جديد')}draw()};
 
@@ -1536,7 +1539,7 @@ function stApply(name){if(name===STN&&SIZES.every(z=>z.d))return;STN=name;try{lo
   const sv=(()=>{try{return JSON.parse(localStorage.getItem(SZK)||'{}')||{}}catch(e){return{}}})(),on=sv.on||{};
   SIZES=stCur().s.map((n,k)=>({n,t:k,c:stCol(k),on:on[n]!==false,d:1}));szSave();doc.szt=name;SEL=[];if(szp.classList.contains('open'))szRender(false);gRender();draw()}
 gp.onchange=e=>{if(e.target.id==='stsel')stApply(e.target.value)};
-async function gStart(){if(GON)return;GON=true;if(!GE)await geb.onclick();SEL=[];gHide();gRender();markGT()}
+async function gStart(){if(GON)return;GON=true;if(!GE)await geb.onclick();SZ.on=true;try{await loadSizes()}catch(e){}draw();SEL=[];gHide();gRender();markGT()}
 function gStop(){GON=false;gp.classList.remove('open');if(GE)geb.onclick();SEL=[];gHide();markGT();draw()}
 function markGT(){const t=document.querySelector('#tabs [data-sec=grade]');t.classList.toggle('open',GON);t.classList.remove('act')}
 document.querySelector('#tabs [data-sec=grade]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');GON?gStop():gStart()},true);
