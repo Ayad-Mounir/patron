@@ -209,7 +209,12 @@ let mode='mv',D=null,from='a',pend=null,sel=null,drag=null,pinch=null,tt,RW=20,R
 const ptrs=new Map();let cutSel=new Set(),cutRes=null,pcInfo=null,pcTool='move',pcAng=90;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.pts&&d.lines)doc=d}catch(e){}
 doc.pieces=(doc.pieces||[]).filter(p=>p.ls);
-function ensureGrains(){let ch=false;try{for(const p of doc.pieces||[]){if(p.ls.some(i=>LN(i)&&LN(i).g))continue;if(p.ls.filter(i=>LN(i)&&!LN(i).g&&!LN(i).i&&!LN(i).s).length<3)continue;const n=p.ls.length;addGrain(p);if(p.ls.length>n)ch=true}}catch(e){}return ch}
+function healGrain(p){const g=p.ls.map(LN).find(l=>l&&l.g);if(!g)return false;const o=p.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s);if(o.length<3)return false;
+  const all=o.flatMap(l=>pts(l)),x0=Math.min(...all.map(q=>q.x)),x1=Math.max(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),y1=Math.max(...all.map(q=>q.y)),A=P(g.a),B=P(g.b),mx=(A.x+B.x)/2,my=(A.y+B.y)/2;
+  if(mx>=x0&&mx<=x1&&my>=y0&&my<=y1)return false;const dx=rd((x0+x1)/2-mx),dy=rd((y0+y1)/2-my);if(!isFinite(dx)||!isFinite(dy))return false;
+  const own=new Set(doc.lines.filter(l=>l!==g&&(l.a===g.a||l.b===g.a||l.a===g.b||l.b===g.b)).length?[]:[g.a,g.b]);if(!own.size)return false;
+  own.forEach(id=>{const q=P(id);q.x=rd(q.x+dx);q.y=rd(q.y+dy)});return true}
+function ensureGrains(){let ch=false;try{for(const p of doc.pieces||[]){if(healGrain(p))ch=true;if(p.ls.some(i=>LN(i)&&LN(i).g))continue;if(p.ls.filter(i=>LN(i)&&!LN(i).g&&!LN(i).i&&!LN(i).s).length<3)continue;const n=p.ls.length;addGrain(p);if(p.ls.length>n)ch=true}}catch(e){}return ch}
 // the seam allowance is part of the piece: it is re-derived from the original lines (and their sd) after ANY edit
 const RSG=new Map(),sewSig=pc=>pc.ls.map(i=>{const l=LN(i);if(!l||l.s||l.g||l.i)return'';const A=P(l.a),B=P(l.b);return l.id+':'+A.x+','+A.y+','+B.x+','+B.y+','+JSON.stringify(l.h||0)+JSON.stringify(l.v||0)+(l.sd||0)}).join('|');
 function reseam(pc){const O=outlineOf(pc);if(!O||O.extra)return false;const sides=O.sides,dists=sides.map(s=>s.l.sd||0);if(!dists.some(d=>d>0))return false;
