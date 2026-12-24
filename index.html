@@ -1260,6 +1260,20 @@ async function gbZipBuild(files,comment){const parts=[],cen=[];let off=0;const e
   let cl=0;for(const p of cen)cl+=p.length;const cm=enc.encode(comment||''),t=[];w(t,0x06054b50,4);w(t,0,2);w(t,0,2);w(t,files.length,2);w(t,files.length,2);w(t,cl,4);w(t,off,4);w(t,cm.length,2);
   return new Blob([...parts,...cen,Uint8Array.from(t),cm],{type:'application/zip'})}
 
+// سجلات الموديل في AccuMark: جدول المقاسات (نوع 23) وتعريف الموديل (نوع 12) — مبنيان على ملف Z_097_FALDA_PLISI من جربر
+const GB_RT=Uint8Array.from(atob('WEdHVCBJWFBPUlQgREI1LjEAWFhMWFMtTS1YWFhMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAACoz1sAIIALIsDoGQD57YRwKA6ScPjoGQDM6BkAD+4XAAAAOAAAAJAAAAAAAAAAAAAAAAcABQACAAEAAAACAAAAWFMBAAEAUwEAAQBNAQABAEwCAAEAWEwDAAEAWFhMBAAAAFhYWExYUy1NLVhYWEwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHUIqax1CKmsAAAAABQAAAAAABTXlZAAAAAAAAENSRUFUSVZBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDUkVBVElWQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),c=>c.charCodeAt(0)),GB_MT=Uint8Array.from(atob('WEdHVCBJWFBPUlQgREI1LjEARkFMWl8wOTdfRkFMREFfUExJU0kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAACoz1sAIIALIsDoGQD57YRwKA6ScPjoGQDM6BkAD+4MAAAAIgEAAJAAAAAAAAAAAAAAAAIAAAABAAMAAAAAAAAAAAAAAAAAPSsAAA4AWl8wOTdfRE9WTy1ET1MAAQEAAAAAAQEAAQBUPSsAAAoAWl8wOTdfU01UQQABAAAAAAABAQABAFQGAAAAAAAAAE9QVEkgMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAEADoAAAAEABAAAAAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABKaWxsRmFicmljIFRhYmxlLmNzdkJsb3VzZQEABAAAAAAABQASAAEAAAAAAAAAAAABAAEAAAAAAAEABAAAAAEABQASAAMAAAAAAAAAAAABAAEAAAAAAAAAAABaXzA5N19GQUxEQV9QTElTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAy2Aqa8tgKmsAAAAABQAAAAAAy2AqawAAAAAAAENSRUFUSVZBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDUkVBVElWQQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),c=>c.charCodeAt(0));
+function gbRecHead(tpl,name){const o=Array.from(tpl);for(let i=18;i<88;i++)o[i]=0;Array.from(new TextEncoder().encode(name)).slice(0,30).forEach((c,i)=>o[21+i]=c);return o}
+function gbStamp(o,offs){const ts=Math.floor(Date.now()/1000);for(const p of offs){o[p]=ts&255;o[p+1]=(ts>>8)&255;o[p+2]=(ts>>16)&255;o[p+3]=(ts>>>24)&255}}
+function gbSetLen(o){const L=o.length-396;o[126]=L&255;o[127]=(L>>8)&255;o[128]=(L>>16)&255;o[129]=(L>>>24)&255}
+function gbRuleTable(name,sizes,base){const n=sizes.length,o=gbRecHead(GB_RT,name).slice(0,142);
+  o.push(n,0,n-base,0,base,0,1,0,0,0,2,0,0,0);
+  sizes.forEach((z,i)=>{for(const c of new TextEncoder().encode(z))o.push(c);if(i<n-1){o.push(Math.max(1,i-base+1),0,i<n-2?1:0,0)}});
+  const at=o.length,tail=Array.from(GB_RT.subarray(194));for(let i=0;i<106;i++)tail[i]=0;Array.from(new TextEncoder().encode(name)).slice(0,30).forEach((c,i)=>tail[i]=c);
+  tail.forEach(c=>o.push(c));gbStamp(o,[at+106,at+110]);gbSetLen(o);return Uint8Array.from(o)}
+function gbModelRec(name,pieces){const o=gbRecHead(GB_MT,name).slice(0,162);o[142]=pieces.length&255;o[143]=pieces.length>>8;
+  pieces.forEach((p,i)=>{const nm=Array.from(new TextEncoder().encode(p)).slice(0,30);o.push(0x3d,0x2b,0,0,nm.length&255,0,...nm,0,1,i?0:1,0,0,0,0,1,1,0,1,0,0x54)});
+  const at=o.length,tail=Array.from(GB_MT.subarray(224));const q=204;for(let i=0;i<32;i++)tail[q+i]=0;Array.from(new TextEncoder().encode(name)).slice(0,30).forEach((c,i)=>tail[q+i]=c);
+  tail.forEach(c=>o.push(c));gbStamp(o,[at+310,at+314,at+328]);gbSetLen(o);return Uint8Array.from(o)}
 function gbPieceOf(pc,idx){const ls=pc.ls.map(LN).filter(Boolean),R=loopsOf(ls).loops;if(!R.length)return null;
   const big=R.reduce((a,b)=>(b.area||0)>(a.area||0)?b:a,R[0]);
   if(big.segs&&big.segs.length>=3&&big.segs.length<=98){let S=big.segs.map(q=>q.slice()).filter(q=>q.length>1);
@@ -1286,9 +1300,12 @@ async function exportGbZip(pieces){if(!pieces.length)return toast('لا توجد
   pieces.forEach((pc,i)=>{const r=gbPieceOf(pc,i);if(!r){bad++;return}let n=r.name,k=1;while(names.has(n))n=r.name.slice(0,13)+'-'+(k++);names.add(n);
     const id=(0x1000+i*37+Math.floor(Math.random()*20)).toString(16).toUpperCase().slice(-4);files.push({n:'a'+id+'.tmp',d:r.bytes})});
   if(!files.length)return toast('محيط القطعة غير مغلق');
+  {const nm=[...names],mn=(mdlFile()||'MODEL').replace(/[^A-Za-z0-9_-]/g,'').slice(0,20)||'MODEL',t=stCur(),bi=Math.min(2,t.s.length-1),tn=(t.s[0]+'-'+t.s[bi]+'-'+t.s[t.s.length-1]).replace(/[^A-Za-z0-9_-]/g,'').slice(0,20);
+   const rid=k=>'a'+(0x2000+k*17+Math.floor(Math.random()*10)).toString(16).toUpperCase().slice(-4)+'.tmp';
+   files.push({n:rid(1),d:gbRuleTable(tn,t.s,bi)},{n:rid(2),d:gbModelRec(mn,nm)})}
   files.push({n:'comments.txt',d:GB_CM},{n:'ver.5',d:new Uint8Array(0)});
   const blob=await gbZipBuild(files,GB_ZC),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=mdlFile()+'.zip';a.click();
-  toast('ZIP جربر: '+(files.length-2)+' قطعة'+(bad?' — '+bad+' غير مغلقة':''))}
+  toast('ZIP جربر: '+(files.length-4)+' قطعة + جدول مقاسات + موديل'+(bad?' — '+bad+' غير مغلقة':''))}
 $('gbz').onclick=()=>exportGbZip(PC());
 
 // ---- native Gerber ZIP export: the original archive is kept and only the edited coordinates are rewritten ----
