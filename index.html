@@ -800,7 +800,7 @@ function showModels(on){const el=$('models');el.style.display=on?'flex':'none';i
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
   +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
   +(()=>{const R=doc.mrec||[];if(!R.length)return'';const ks=[...new Set(R.map(r=>r.t))].sort((a,b)=>a-b);
-    return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><div style="flex:1;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}</div></div>`).join('')+'</div>').join('')})()}
+    return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><div style="flex:1;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}${r.w?` — عرض <bdi>${r.w}</bdi> سم · طول أقصى <bdi>${r.l}</bdi> سم · مستعمل <bdi>${r.u}</bdi>`:''}</div></div>`).join('')+'</div>').join('')})()}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close')showModels(false);
   else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
@@ -1173,6 +1173,7 @@ const GB_KIND={2:'ملاحظات (Annotation)',6:'قيود (Contraintes)',9:'م�
 function gerberInfo(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))!=='XGGT')return null;const t=d[122]|d[123]<<8;if(!GB_KIND[t])return null;
   let a=18;while(a<24&&!(d[a]>=32&&d[a]<127&&d[a+1]>=32&&d[a+1]<127&&d[a+2]>=32))a++;let nm='';{let i=21;while(i<88&&d[i]>=32&&d[i]<127)nm+=String.fromCharCode(d[i++])}
   const r={t,n:nm};
+  if(t===9&&d.length>470){try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),cm=o=>Math.round(v.getFloat64(o,true)*2.54*10)/10,w=cm(396),u=cm(404),l=cm(454);if(w>10&&w<500&&l>10&&l<5000){r.w=w;r.u=u;r.l=l}}catch(e){}}
   if(t===23){try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),n=v.getUint16(142,true),base=v.getUint16(146,true);let i=156;const s=[];
       for(let k=0;k<n&&i<d.length;k++){let z='';while(i<d.length&&d[i]>=48&&d[i]<=122)z+=String.fromCharCode(d[i++]);s.push(z);i+=4}
       const pre=nm.split(/[^A-Za-z0-9]/)[0],L=s[n-1]||'';if(pre&&L.length>pre.length&&L.endsWith(pre))s[n-1]=L.slice(0,-pre.length);if(s.length===n&&s.every(z=>z&&z.length<8))r.s=s,r.b=base}catch(e){}}
