@@ -232,7 +232,7 @@ function reseam(pc){const O=outlineOf(pc);if(!O||O.extra)return false;const side
   const ids=new Set(sides.map(s=>s.l.id)),gone=pc.ls.filter(i=>{const l=LN(i);return l&&l.s&&!ids.has(l.of)});
   if(gone.length){const g=new Set(gone);doc.lines=doc.lines.filter(l=>!g.has(l.id));pc.ls=pc.ls.filter(i=>!g.has(i));clean()}
   return true}
-function reseamAll(){let ch=false;try{for(const pc of PC()){if(!pc.ls.some(i=>LN(i)&&LN(i).s))continue;const sg=sewSig(pc);if(RSG.get(pc.id)===sg)continue;if(reseam(pc))ch=true;RSG.set(pc.id,sewSig(pc))}}catch(e){}return ch}
+function reseamAll(){let ch=false;try{for(const pc of PC()){if(!pc.ls.some(i=>{const l=LN(i);return l&&(l.s||l.sd>0)}))continue;const sg=sewSig(pc);if(RSG.get(pc.id)===sg)continue;if(reseam(pc))ch=true;RSG.set(pc.id,sewSig(pc))}}catch(e){}return ch}
 // خط يُرسم داخل قطعة يصبح جزءاً منها (خط داخلي) كما في جربر: يتحرك ويدور ويتدرّج ويُصدَّر معها
 function migInner(){if(doc.mg3)return;doc.mg3=1;let ch=false;for(const pc of PC()){if(pc.gb)continue;for(const i of pc.ls){const l=LN(i);if(l&&l.i===1&&!l.g&&!l.s&&l.id!==pc.mir){l.i=3;ch=true}}}if(ch)try{localStorage.setItem(KEY,JSON.stringify(doc))}catch(e){}}
 function adoptNew(){const w=doc.an;doc.an=doc.n;if(w==null)return false;const nw=doc.lines.filter(l=>l.id>=w&&!l.g&&!l.s);if(!nw.length)return false;
@@ -474,10 +474,19 @@ function pcGeom(p){const b=pcBox(p),ls=p.ls.map(LN).filter(Boolean),m=q=>({x:q.x
 function addGrain(pc){if(!pc||pc.ls.some(i=>LN(i)&&LN(i).g))return;const b=pcBox(pc);if(!b||!(b.w>0)||!(b.h>0))return;const len=Math.min(b.w*.9,Math.max(5,Math.round(Math.min(b.w*.5,40)*2)/2)),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,v=false,
   a=ptAt(rd(v?cx:cx-len/2),rd(v?cy-len/2:cy)),c=ptAt(rd(v?cx:cx+len/2),rd(v?cy+len/2:cy)),nl={id:doc.n++,a:a.id,b:c.id,g:1};doc.lines.push(nl);pc.ls.push(nl.id)}
 const rightEdge=()=>{let r=-Infinity;doc.lines.forEach(l=>pts(l).forEach(q=>{if(q.x>r)r=q.x}));return r+4};
+// نقل التدريج من القطعة الأصلية إلى قطعة مستخرجة/منسوخة: كل نقطة تأخذ قاعدتها (خطوات بين المقاسات)
+const stepsOf=o=>o&&o.length===7?Array.from({length:6},(_,k)=>[o[k+1][0]-o[k][0],o[k+1][1]-o[k][1]]):null;
+function srcGrade(spc){let G=null;try{G=gradeFor(spc)}catch(e){}if(!G)return null;const cand=[];
+  for(const i of spc.ls){const l=LN(i);if(!l||l.g||l.s)continue;for(const id of[l.a,l.b]){const o=G.byP.get(id);if(o)cand.push({q:P(id),o})}}
+  return{at:(x,y)=>{let b=null,bd=1e9;for(const c of cand){const d=Math.hypot(c.q.x-x,c.q.y-y);if(d<bd){bd=d;b=c}}return b?b.o:null},byId:id=>G.byP.get(id)||null}}
+function putRule(id,st){if(!st||!st.some(q=>Math.abs(q[0])>1e-9||Math.abs(q[1])>1e-9))return;((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=st.map(q=>[Math.round(q[0]*1e4)/1e4,Math.round(q[1]*1e4)/1e4])}
 function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
-  const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[];
+  const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[],SGC=new Map();
   R.seq.forEach((e,xi)=>{const a=np(e.a),b=np(e.b);if(a===b)return;const nl={id:doc.n++,a,b};doc.lines.push(nl);
     const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id);
+    const sl0=LN(ids[xi]);if(sl0&&!sl0.s&&sl0.sd)nl.sd=sl0.sd;
+    {const sp=PC().find(p=>p.ls.includes(ids[xi])),SG=sp&&(SGC.has(sp)?SGC.get(sp):(SGC.set(sp,srcGrade(sp)),SGC.get(sp)));
+      if(SG)for(const q of[e.a,e.b]){const nid=np(q);if(!(((doc.gr||{}).p||{})[nid]))putRule(nid,stepsOf(SG.at(q.x,q.y)))}}
     const sl=LN(ids[xi]);if(sl&&sl.nt&&sl.nt.length){const c=pts(nl),L=plen(c);notchAt(sl).forEach(n=>{const q={x:n.p.x+dx,y:n.p.y},t=nearT(c,q),m=along(c,t*L);if(Math.hypot(m.x-q.x,m.y-q.y)<.08&&t>.002&&t<.998)(nl.nt=nl.nt||[]).push(t)})}});
   for(const[i,type]of inner){const l=LN(i);if(!l)continue;const A=P(l.a),B=P(l.b),nl={id:doc.n++,a:ptAt(A.x+dx,A.y).id,b:ptAt(B.x+dx,B.y).id,i:type};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);ls.push(nl.id)}
   doc.pn=(doc.pn||0)+1;{const np={id:doc.n++,name:(opt&&opt.name)||'قطعة '+doc.pn,ls};PC().push(np);addGrain(np)}
@@ -495,7 +504,9 @@ function pcPtIds(pc){const ids=new Set();pc.ls.forEach(i=>{const l=LN(i);ids.add
 function pcXform(pc,fn,fh){snapshot();pcMoveIds(pc).forEach(id=>{const p=P(id),q=fn(p);p.x=rd(q.x);p.y=rd(q.y)});
   pc.ls.forEach(i=>{const l=LN(i);if(l.h){const h=fh(l.h);l.h={x:rd(h.x),y:rd(h.y)}}});save()}
 function dupPiece(pc){snapshot();const b=pcBox(pc),dx=rightEdge()-b.x0,map=new Map(),np=id=>{if(!map.has(id)){const q=P(id);map.set(id,ptAt(q.x+dx,q.y).id)}return map.get(id)},ls=[];
+  const SG=srcGrade(pc);
   for(const i of pc.ls){const l=LN(i),nl={id:doc.n++,a:np(l.a),b:np(l.b)};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);if(l.g)nl.g=1;if(l.i)nl.i=l.i;if(l.nt)nl.nt=[...l.nt];if(l.sa!==undefined)nl.sa=l.sa;if(l.s)nl.s=1;doc.lines.push(nl);ls.push(nl.id)}
+  if(SG)map.forEach((nid,oid)=>putRule(nid,stepsOf(SG.byId(oid))));
   doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name+' نسخة',ls});cutSel=new Set(ls);save();fit()}
 // touch hit-test for the selected piece: vertices / edge handles (edit) or the whole piece (move)
 function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
