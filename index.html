@@ -798,7 +798,9 @@ function showModels(on){const el=$('models');el.style.display=on?'flex':'none';i
   el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الموديلات</h3><button data-x="close">✕ إغلاق</button></div>
   <div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
-  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')}
+  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
+  +(()=>{const R=doc.mrec||[];if(!R.length)return'';const ks=[...new Set(R.map(r=>r.t))].sort((a,b)=>a-b);
+    return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><div style="flex:1;padding:8px 10px;border:1px solid #ddd;border-radius:8px;background:#fff"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}</div></div>`).join('')+'</div>').join('')})()}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close')showModels(false);
   else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
@@ -1166,19 +1168,28 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   let foldSeg=null;if(u16(142)===2){let bl=0;for(const s of segs)if(s.t===1&&s.pt.length===2){const L=Math.hypot(s.pt[0].x-s.pt[1].x,s.pt[0].y-s.pt[1].y);if(L>bl){bl=L;foldSeg=s}}}
   return{name,segs:segs.map(s=>({fold:s===foldSeg,pt:s.pt,t:closed?s.t:0,grain:s.t!==1&&s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
 // ماركر جاهز في ملف جربر (سجل نوع 12): اسم + قائمة قطع وكمياتها (بدون إحداثيات الترتيب)
+// سجلات الموديل غير القطع (جدول مقاسات، ماركر، كرانات، قيود...) — للعرض في شاشة الموديل
+const GB_KIND={2:'ملاحظات (Annotation)',6:'قيود (Contraintes)',9:'ماركر (Placement)',12:'موديل (Modele)',13:'تعريف ماركر (Def plct)',14:'إعدادات P-Cutter',15:'إعدادات P-Layrule',16:'إعدادات Marker-Plot',17:'جدول الكرانات (P-Notch)',18:'إعدادات Piece-Plot',19:'إعدادات User-Environ',23:'جدول مقاسات (Table regle)'};
+function gerberInfo(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))!=='XGGT')return null;const t=d[122]|d[123]<<8;if(!GB_KIND[t])return null;
+  let a=18;while(a<24&&!(d[a]>=32&&d[a]<127&&d[a+1]>=32&&d[a+1]<127&&d[a+2]>=32))a++;let nm='';{let i=21;while(i<88&&d[i]>=32&&d[i]<127)nm+=String.fromCharCode(d[i++])}
+  const r={t,n:nm};
+  if(t===23){try{const v=new DataView(d.buffer,d.byteOffset,d.byteLength),n=v.getUint16(142,true),base=v.getUint16(146,true);let i=156;const s=[];
+      for(let k=0;k<n&&i<d.length;k++){let z='';while(i<d.length&&d[i]>=48&&d[i]<=122)z+=String.fromCharCode(d[i++]);s.push(z);i+=4}
+      const pre=nm.split(/[^A-Za-z0-9]/)[0],L=s[n-1]||'';if(pre&&L.length>pre.length&&L.endsWith(pre))s[n-1]=L.slice(0,-pre.length);if(s.length===n&&s.every(z=>z&&z.length<8))r.s=s,r.b=base}catch(e){}}
+  return r}
 function gerberMarker(d){if(d.length<200||String.fromCharCode(...d.subarray(0,4))!=='XGGT'||d[122]!==12||d[123]!==0)return null;
   let ne=21;while(ne<88&&d[ne]!==0)ne++;const name=String.fromCharCode(...d.subarray(21,ne)).trim(),items=[];let i=126;
   for(;i+8<d.length;i++)if(d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0)break;
   while(i+8<d.length&&d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0){const n=d[i+4]|d[i+5]<<8;if(!n||n>40)break;const nm=String.fromCharCode(...d.subarray(i+6,i+6+n)),q=d[i+7+n];items.push({n:nm,q:q||1});i+=7+n;let k=i;while(k+4<d.length&&!(d[k]===0x3d&&d[k+1]===0x2b&&d[k+2]===0&&d[k+3]===0)&&k-i<30)k++;if(d[k]===0x3d&&d[k+1]===0x2b)i=k;else break}
   return items.length?{name,items}:null}
-async function importGerber(files){try{const found=[],mkDefs=[];for(const file of files){const buf=await file.arrayBuffer();
+async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
-      for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m)}}}
+      for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m);const r=gerberInfo(u8);if(r)recs.push(r)}}}
     else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
   if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
   const title=files[0].name.replace(/\.(zip|tmp)$/i,'').replace(/^[0-9a-f]{8}-/,'');
   {let t=mName(title);if(!/[A-Za-z]/.test(t))t='MODEL-'+t;t=t.replace(/-$/,'');let b=t,q=2;while(meta.list.some(k=>k.name.toLowerCase()===t.toLowerCase()))t=b.slice(0,26)+'-'+(q++);if(doc.lines.length)newModel(t);else if(/^MODEL-\d+$/.test(curModel().name)){curModel().name=t;saveMeta()}}
-  showModels(false);snapshot();if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
+  showModels(false);snapshot();if(recs.length){doc.mrec=(doc.mrec||[]).filter(k=>!recs.some(r=>r.t===k.t&&r.n===k.n)).concat(recs);for(const r of recs)if(r.s&&!stAll().some(z=>z.n===r.n)){STU.push({n:r.n,s:r.s,b:r.b});stSaveU()}}if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
     let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
