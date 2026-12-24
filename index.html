@@ -1144,7 +1144,7 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   const v=new DataView(d.buffer,d.byteOffset,d.byteLength),u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true),hs=[];
   for(let i=124;i+14<d.length;i++)if(d[i]===11&&d[i+1]===4&&d[i+6]===12&&d[i+7]===4&&d[i+12]===13)hs.push(i);
   const groups=[[]];
-  hs.forEach((h,k)=>{const id=u32(h+2),T=d[h-6],L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
+  hs.forEach((h,k)=>{const id=d[h-12]===10&&d[h-11]===0?u32(h-10):u32(h+2),T=d[h-6],L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
     if(!mark(i))for(let j=i;j+18<=end;j++)if(mark(j)){const s=Math.abs(v.getInt32(j+2,true))+Math.abs(v.getInt32(j+6,true));if(s>100&&s<3e7&&(u16(j+10)===65535||(u16(j+10)>0&&u16(j+10)<4))){i=j;break}}
     let count=0;while(i+18<=end&&count<L/4+1&&mark(i)){const x=v.getInt32(i+2,true),y=v.getInt32(i+6,true),n=u16(i+10);count++;
       if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e7&&Math.abs(y)<3e7)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n,X:x,Y:y});
@@ -1405,18 +1405,22 @@ function gradeOf(d,ov){const v=new DataView(d.buffer,d.byteOffset,d.byteLength),
   for(const id in ov||{})if(rules.has(+id))rules.set(+id,ov[id]);
   const pr=new Map();for(let i=124;i+22<=d.length;i++){if(d[i+14]!==2||d[i+15]!==0||d[i+16]!==4||d[i+17]!==6)continue;
     const id=v.getInt32(i+18,true);if(rules.has(id))pr.set(v.getInt32(i,true)+','+v.getInt32(i+4,true),id)}
+  for(let i=124;i+16<=d.length;i++){if(d[i+8]!==0||d[i+9]!==0||d[i+10]!==1||d[i+11]!==0||d[i+14]!==0||d[i+15]!==0)continue;const id=v.getInt32(i+12,true);if(!rules.has(id))continue;const k=v.getInt32(i,true)+','+v.getInt32(i+4,true);if(!pr.has(k)&&Math.abs(v.getInt32(i,true))<3e7&&Math.abs(v.getInt32(i+4,true))<3e7)pr.set(k,id)}
   const off=id=>Array.from({length:n},(_,k)=>{let x=0,y=0;const R=rules.get(id);for(let j=base;j<k;j++){x+=R[j][0];y+=R[j][1]}for(let j=k;j<base;j++){x-=R[j][0];y-=R[j][1]}return[x,y]});
   return{n,base,rules,pr,off,at}}
 // النقاط التي بلا قاعدة تأخذ قيمة متناسبة مع بعدها عن نقطتي التدرّج المجاورتين
 function gradeMap(d,ov){const G=gradeOf(d,ov),g=G&&gerberPiece(d);if(!g)return null;const out=new Map(),K=p=>p.X+','+p.Y;
-  const rest=g.segs.filter(s=>!s.grain).map(s=>s.pt.slice());
-  while(rest.length){const loop=rest.shift();for(;;){const e=K(loop[loop.length-1]),i=rest.findIndex(s=>K(s[0])===e||K(s[s.length-1])===e);if(i<0)break;
+  const rest=g.segs.filter(s=>!s.grain).map(s=>{const p=s.pt.slice();p.t=s.t;return p}).sort((a,b)=>(a.t===1?0:1)-(b.t===1?0:1)),cutPts=[],endK=new Set(),Z=Array.from({length:G.n},()=>[0,0]);rest.forEach(p=>{endK.add(K(p[0]));endK.add(K(p[p.length-1]))});const has=p=>G.pr.has(K(p))||endK.has(K(p)),offp=p=>G.pr.has(K(p))?G.off(G.pr.get(K(p))):Z;
+  while(rest.length){const loop=rest.shift(),isCut=loop.t===1;for(;;){const e=K(loop[loop.length-1]),i=rest.findIndex(s=>K(s[0])===e||K(s[s.length-1])===e);if(i<0)break;
       const s=rest.splice(i,1)[0];if(K(s[0])!==e)s.reverse();loop.push(...s.slice(1))}
     if(K(loop[0])===K(loop[loop.length-1]))loop.pop();
-    const m=loop.length,hit=loop.map((p,i)=>G.pr.has(K(p))?i:-1).filter(i=>i>=0);if(!hit.length)continue;
-    hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=G.off(G.pr.get(K(loop[a]))),B=G.off(G.pr.get(K(loop[b]))),path=[a];
+    const m=loop.length,hit=loop.map((p,i)=>has(p)?i:-1).filter(i=>i>=0);if(!hit.length)continue;
+    if(!isCut&&cutPts.length){const near=p=>{let b=null,bd=3;for(const c of cutPts){const d=Math.hypot(c.x-p.x,c.y-p.y);if(d<bd){bd=d;b=c}}return b};
+      if(loop.every(p=>G.pr.has(K(p))||near(p))){loop.forEach(p=>{if(G.pr.has(K(p)))out.set(K(p),G.off(G.pr.get(K(p))));else out.set(K(p),out.get(K(near(p)))||out.get(K(near(p))))});continue}}
+    hit.forEach((a,h)=>{const b=hit[(h+1)%hit.length],A=offp(loop[a]),B=offp(loop[b]),path=[a];
       for(let i=(a+1)%m;i!==b;i=(i+1)%m)path.push(i);path.push(b);let L=0;const c=path.map((i,j)=>j?L+=Math.hypot(loop[i].x-loop[path[j-1]].x,loop[i].y-loop[path[j-1]].y):0);
-      path.forEach((i,j)=>{const t=L?c[j]/L:0;out.set(K(loop[i]),A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]))})})}
+      path.forEach((i,j)=>{const t=L?c[j]/L:0;out.set(K(loop[i]),A.map((q,k)=>[q[0]+(B[k][0]-q[0])*t,q[1]+(B[k][1]-q[1])*t]))})})
+    if(isCut)loop.forEach(p=>cutPts.push(p))}
   return{n:G.n,base:G.base,out,ruled:G.pr.size,G}}
 const SZ={on:false,c:new Map()},SZN=['XS','S','M','L','XL','XXL','XXXL'],SZC=['#ff6b6b','#ffa94d','#ffffff','#ffe066','#8ce99a','#74c0fc','#da77f2'];
 async function loadSizes(){for(const pc of PC().filter(p=>p.gb)){const key=pc.gb.z+'|'+pc.gb.rec;if(SZ.c.has(key))continue;
