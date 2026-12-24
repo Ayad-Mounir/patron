@@ -1205,6 +1205,7 @@ function dxfOf(pieces){const o=[],w=(...a)=>{for(let i=0;i<a.length;i+=2)o.push(
     R.open.forEach(l=>poly(pts(l),'8',false));
     for(const[type,layer]of[[1,'8'],[2,'11']]){const part=ls.filter(l=>l.i===type||(type===1&&l.i===3)).map(l=>({...l,i:0})),Q=loopsOf(part);Q.loops.forEach(L=>poly(L.poly,layer,true));Q.open.forEach(l=>poly(pts(l),layer,false))}
     ls.forEach(l=>{const k=!l.s&&(l.nt||[]).length&&ls.find(q=>q.s&&q.of===l.id);(l.nt||[]).forEach(t=>{const c=pts(l);let p=along(c,t*plen(c));if(k){const kc=pts(k);p=along(kc,nearT(kc,p)*plen(kc))}point(p,'4')})});
+    ls.filter(l=>!l.g&&!l.s&&!l.i&&l.i!==3).forEach(l=>{const c=pts(l),L=plen(c),m=along(c,.5*L),t=String(Math.round(L*100)/100);w(0,'TEXT',8,'15',...xy(m),40,'3.00',1,t)});
     ls.filter(l=>l.g).forEach(l=>{const c=pts(l);w(0,'LINE',8,'7',...xy(c[0]),11,mm(c[c.length-1].x),21,mm(c[c.length-1].y))});
     if(!R.loops.length||R.open.length)open.push(name);w(0,'ENDBLK',8,'1')});
   w(0,'ENDSEC',0,'SECTION',2,'ENTITIES');text({x:0,y:0},'ANSI/AAMA');text({x:0,y:-1.5},'Style Name: PATRON');text({x:0,y:-3},'Units: METRIC');
