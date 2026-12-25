@@ -1169,7 +1169,7 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   for(const s of segs){const n=s.pt.length;if(n>2&&isEnd(s.pt[n-2],s)&&!isEnd(s.pt[n-1],s))s.pt.pop()}
   const name=String.fromCharCode(...d.subarray(21,88)).split('\0')[0].replace(/[^\x20-\x7e]/g,'').trim();
   const cut=segs.filter(s=>s.t===1&&s.pt.length>1);let closed=cut.length>2;if(closed){const ends=cut.flatMap(s=>[s.pt[0],s.pt[s.pt.length-1]]);closed=ends.every(q=>ends.filter(r=>same(q,r)).length===2)}
-  let foldSeg=null;if(u16(142)===2){let bl=0;for(const s of segs)if(s.t===1&&s.pt.length===2){const L=Math.hypot(s.pt[0].x-s.pt[1].x,s.pt[0].y-s.pt[1].y);if(L>bl){bl=L;foldSeg=s}}}
+  let foldSeg=null;if(u16(142)===2){let bl=0;for(const s of segs)if(s.t===1&&s.pt.length===2){const L=Math.hypot(s.pt[0].x-s.pt[1].x,s.pt[0].y-s.pt[1].y);if(L>bl-.02){bl=Math.max(bl,L);foldSeg=s}}}
   return{name,segs:segs.map(s=>({fold:s===foldSeg,pt:s.pt,t:closed?s.t:0,grain:s.t!==1&&s.pt.length===2&&s.pt[0].n===65535&&s.pt[1].n===65535}))}}
 // ماركر جاهز في ملف جربر (سجل نوع 12): اسم + قائمة قطع وكمياتها (بدون إحداثيات الترتيب)
 // سجلات الموديل غير القطع (جدول مقاسات، ماركر، كرانات، قيود...) — للعرض في شاشة الموديل
