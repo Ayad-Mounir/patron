@@ -1159,7 +1159,7 @@ function gerberPiece(d){if(d.length<130||String.fromCharCode(...d.subarray(0,4))
   hs.forEach((h,k)=>{const id=d[h-12]===10&&d[h-11]===0?u32(h-10):u32(h+2),T=d[h-6],L=d[h+13],end=k+1<hs.length?hs[k+1]:d.length,pt=[];let i=h+14+L;const mark=j=>d[j]===16&&d[j+1]===0;
     if(!mark(i))for(let j=i;j+18<=end;j++)if(mark(j)){const s=Math.abs(v.getInt32(j+2,true))+Math.abs(v.getInt32(j+6,true));if(s>100&&s<3e7&&(u16(j+10)===65535||(u16(j+10)>0&&u16(j+10)<4))){i=j;break}}
     let count=0;while(i+18<=end&&count<L/4+1&&mark(i)){const x=v.getInt32(i+2,true),y=v.getInt32(i+6,true),n=u16(i+10);count++;
-      if(!(x===0&&y===0&&n===0)&&Math.abs(x)<3e7&&Math.abs(y)<3e7)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n,X:x,Y:y});
+      if(!(Math.abs(x)+Math.abs(y)<100&&n===0)&&Math.abs(x)<3e7&&Math.abs(y)<3e7)pt.push({x:x*2.54/1e4,y:y*2.54/1e4,n,X:x,Y:y});
       i+=18;while(i<end&&!mark(i)&&!(d[i]===10&&d[i+1]===0))i++}
     let g=groups[groups.length-1];if(g.length&&id<=g[g.length-1].id)groups.push(g=[]);g.push({id,pt,t:T,k:u32(h+2)})});
   const size=g=>g.reduce((s,x)=>s+x.pt.length,0),cl=g=>{const c=g.filter(s=>s.t===1),e=c.flatMap(s=>[s.pt[0],s.pt[s.pt.length-1]]),sm=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<.02;return c.length>2&&e.every(q=>e.filter(r=>sm(q,r)).length===2)?1:0},
