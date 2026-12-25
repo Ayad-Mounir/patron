@@ -1197,6 +1197,19 @@ function gerberMarker(d){if(d.length<200||String.fromCharCode(...d.subarray(0,4)
   for(;i+8<d.length;i++)if(d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0)break;
   while(i+8<d.length&&d[i]===0x3d&&d[i+1]===0x2b&&d[i+2]===0&&d[i+3]===0){const n=d[i+4]|d[i+5]<<8;if(!n||n>40)break;const nm=String.fromCharCode(...d.subarray(i+6,i+6+n)),q=d[i+7+n];items.push({n:nm,q:q||1});i+=7+n;let k=i;while(k+4<d.length&&!(d[k]===0x3d&&d[k+1]===0x2b&&d[k+2]===0&&d[k+3]===0)&&k-i<30)k++;if(d[k]===0x3d&&d[k+1]===0x2b)i=k;else break}
   return items.length?{name,items}:null}
+// قطعة BASE الأصلية: خطوط النوع 2 التي تلمس محيط القطعة (وليست خياطة) تصبح خطوطاً أساسية عادية ويُقسَّم المحيط عند نقط التقائها ليصح الاستخراج
+function gbBaseLines(pc){const ls=pc.ls.map(LN).filter(Boolean),cut=()=>pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s);
+  const dSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy||1e-12,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L2));return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)};
+  const dCut=p=>{let d=1e9;for(const k of cut()){const c=pts(k);for(let i=1;i<c.length;i++)d=Math.min(d,dSeg(p,c[i-1],c[i]))}return d};
+  const hug=l=>{const c=pts(l),L=plen(c),m=Math.max(4,Math.min(16,Math.ceil(L)));for(let k=0;k<=m;k++)if(dCut(along(c,L*k/m))>3)return false;return true};
+  const cand=ls.filter(l=>l.i===1&&!l.g&&!l.s&&!hug(l)&&(dCut(P(l.a))<.05||dCut(P(l.b))<.05));
+  if(!cand.length)return 0;
+  const attach=(id)=>{const p=P(id);for(const k of cut()){if(k.a===id||k.b===id)return id;if(k.v||k.h)continue;const A=P(k.a),B=P(k.b),L=Math.hypot(B.x-A.x,B.y-A.y);if(L<.2)continue;
+      if(dSeg(p,A,B)<.05){const t=((p.x-A.x)*(B.x-A.x)+(p.y-A.y)*(B.y-A.y))/(L*L),d=t*L;if(d<.05||d>L-.05)continue;
+        const n=ptAt(p.x,p.y),nl={id:doc.n++,a:n.id,b:k.b};if(k.sd)nl.sd=k.sd;if(k.nt&&k.nt.length){const nt=k.nt.map(x=>x*L);nl.nt=nt.filter(x=>x>=d).map(x=>(x-d)/(L-d));k.nt=nt.filter(x=>x<d).map(x=>x/d)}
+        k.b=n.id;doc.lines.push(nl);const i=pc.ls.indexOf(k.id);pc.ls.splice(i+1,0,nl.id);return n.id}}
+    return id};
+  for(const l of cand){l.i=0;l.a=attach(l.a);l.b=attach(l.b)}return cand.length}
 async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
       for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m);const r=gerberInfo(u8);if(r)recs.push(r)}}}
@@ -1213,7 +1226,7 @@ async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(cons
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
     for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
-    doc.pn=(doc.pn||0)+1;PC().push({id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined});x+=w+8;rowH=Math.max(rowH,h)}
+    doc.pn=(doc.pn||0)+1;{const npc={id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined};PC().push(npc);try{gbBaseLines(npc)}catch(e){}}x+=w+8;rowH=Math.max(rowH,h)}
   mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
 $('opn').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
