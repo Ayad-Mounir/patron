@@ -799,7 +799,7 @@ function showModels(on){const el=$('models');el.style.display=on?'flex':'none';i
   <div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
   +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
-  +(()=>{const R=doc.mrec||[];if(!R.length)return'';const ks=[...new Set(R.map(r=>r.t))].sort((a,b)=>a-b);
+  +(()=>{const R=doc.mrec||[];const ks=[...new Set(R.map(r=>r.t))].filter(t=>t===23||t===9).sort((a,b)=>a-b);if(!ks.length)return'';
     return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><button data-x="rec" data-k="${R.indexOf(r)}" style="flex:1;text-align:start;padding:8px 10px"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}${r.w?` — عرض <bdi>${r.w}</bdi> سم · طول أقصى <bdi>${r.l}</bdi> سم · مستعمل <bdi>${r.u}</bdi>`:''}</button></div>`).join('')+'</div>').join('')})()}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close')showModels(false);
