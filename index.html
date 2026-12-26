@@ -1845,7 +1845,7 @@ function mkMask(poly){const xs=poly.map(q=>q.x),ys=poly.map(q=>q.y),x0=Math.min(
   const order=[],seen=new Set(),add=k=>{k=Math.max(0,Math.min(h-1,k));if(!seen.has(k)){seen.add(k);order.push(k)}};add(h>>1);add(0);add(h-1);add(h>>2);add(h*3>>2);for(let k=0;k<h;k++)add(k);
   return{x0,y0,w,h,rows,order}}
 const mkDir=S=>S.dir||(S.r180===false?'one':'pc');
-function mkNestRun(seq,COLS,ROWS,gap){const gd={};const occ=Array.from({length:ROWS},()=>new Uint8Array(COLS)),pre=Array.from({length:ROWS},()=>new Uint16Array(COLS+1));let fr=0,right=0;const res=[];
+function mkNestRun(seq,COLS,ROWS,gap,gd){gd=gd||{};const occ=Array.from({length:ROWS},()=>new Uint8Array(COLS)),pre=Array.from({length:ROWS},()=>new Uint16Array(COLS+1));let fr=0,right=0;const res=[];
   for(const e of seq){let best=null;
     for(const v of e.vs){if(e.gid&&gd[e.gid]!=null&&v.f!==gd[e.gid])continue;const mk=v.mask;if(mk.h>ROWS)continue;
       let found=null;for(let cx=0;cx<=fr&&!found;cx++){if(cx+mk.w>COLS)break;for(let cy=0;cy+mk.h<=ROWS;cy++){let ok=true;const o=mk.order;
@@ -1861,14 +1861,15 @@ function mkNestRun(seq,COLS,ROWS,gap){const gd={};const occ=Array.from({length:R
 async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return toast('لا توجد قطع للترتيب');
   const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
   $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
-  const seq=[];let tot=0;
+  const seq=[],GD={};let tot=0;
   for(const it of items){const g=mkGeomOf(it);if(!g)continue;tot+=g.area;
     const DM=mkDir(S),rs=DM==='one'?[it.r]:(g.hasGrain||DM==='size'||DM==='bundle')?[it.r,it.r+180]:[it.r,it.r+90,it.r+180,it.r+270],vs=rs.map((r,fi)=>{const t2=Object.assign({},it,{x:0,y:0,r:mkNorm(r)}),w=mkWorld(t2);return{r:mkNorm(r),f:fi,mask:mkMask(w.poly)}}),gid=DM==='size'?'s'+it.t:DM==='bundle'?(it.bg||'s'+it.t):null;
+    if(gid&&GD[gid]==null)GD[gid]=Object.keys(GD).length%2;
     seq.push({it,gid,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
   const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
   let best=null;
   for(let o=0;o<orders.length;o++){$('mkinfo').textContent='جاري الترتيب… ('+(o+1)+'/'+orders.length+')';await new Promise(r=>setTimeout(r,20));
-    const r=mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap);if(r&&(!best||r.len<best.len))best=r}
+    const r=mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap,Object.assign({},GD));if(r&&(!best||r.len<best.len))best=r}
   if(!best){mkCalc();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
   best.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});
   mkChg();mkFit();mkDraw();toast('تم الترتيب — الطول '+f(MK.len)+' سم، الاستغلال '+f(MK.use)+'%')}
@@ -1879,7 +1880,7 @@ function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('ل
    +((doc.mkdefs||[]).length?'<div class="gl" style="margin-top:8px">ماركرات جاهزة من ملف جربر (تملأ القطع والكميات)</div><div class="ga" style="flex-wrap:wrap">'+doc.mkdefs.map((m,i)=>'<button data-a="mdef" data-i="'+i+'">'+esc(m.name)+' ('+m.items.length+')</button>').join('')+'</div>':'')
    +'<div class="gl" style="margin-top:8px">القطع (عدد النسخ في الطقم الواحد)</div>'
    +ps.map((p,i)=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});return'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="pr" data-i="'+i+'" id="pr'+i+'" style="font-size:13px;min-width:70px;'+(e.pair?'background:#7c3aed;color:#fff':'')+'">↔ زوج</button><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">'+e.q+'</b><button data-a="p" data-i="'+i+'">+</button></div>'}).join('')
-   +'<label class="mkp">اتجاه القطع <select id="mkdir" style="min-height:40px;font-size:15px;flex:1">'+[['one','كل القطع باتجاه واحد'],['pc','180° لكل قطعة'],['size','اتجاه لكل مقاس'],['bundle','اتجاه لكل باكي (طقم)']].map(o=>'<option value="'+o[0]+'"'+(mkDir(S)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'
+   +'<label class="mkp">اتجاه القطع <select id="mkdir" style="min-height:40px;font-size:15px;flex:1">'+[['one','كل القطع باتجاه واحد'],['pc','180° لكل قطعة'],['size','طاية لفوق وطاية لتحت — لكل مقاس'],['bundle','طاية لفوق وطاية لتحت — لكل باكي (طقم)']].map(o=>'<option value="'+o[0]+'"'+(mkDir(S)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'
    +'<label class="mkp">المسافة بين القطع <input id="mkgap" type="number" step="0.1" value="'+(D.gap==null?.5:D.gap)+'" style="width:64px;min-height:36px;font-size:16px;text-align:center"> سم</label>'
    +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="ok">إضافة بدون ترتيب</button></div>';
   box.classList.add('open')}
