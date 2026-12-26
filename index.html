@@ -2014,12 +2014,14 @@ function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length
     if(k<0){let bd=1e9;const c=p[0];roots.forEach((r,j)=>{const b=bbc(closed[r]),d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;k=j}})}
     groups[k].segs.push(p)});
   L2.forEach(l=>{const g=groups.find(g=>mkInside(l,g.outline));if(!g)return;if(!g.name)g.name=l.t;else if(!g.size&&l.t.length<=6)g.size=l.t});
+  // خط الدروا في: أطول مسار مستقيم من نقطتين (≥6 سم) داخل القطعة
+  groups.forEach(g=>{let bi=-1,bl=5.99;g.segs.forEach((sg,k)=>{if(sg.length===2){const L=Math.hypot(sg[1].x-sg[0].x,sg[1].y-sg[0].y);if(L>bl){bl=L;bi=k}}});if(bi>=0){g.grain=g.segs[bi];g.segs.splice(bi,1)}});
   const items=groups.map((g,n)=>{let pl=g.outline.slice(0,-1).length>2&&Math.hypot(g.outline[0].x-g.outline.at(-1).x,g.outline[0].y-g.outline.at(-1).y)<.15?g.outline.slice(0,-1):g.outline,
     segs=[g.outline].concat(g.segs),ps=pl.concat(segs.flat()),x0=Math.min(...ps.map(q=>q.x)),y0=Math.min(...ps.map(q=>q.y)),x1=Math.max(...ps.map(q=>q.x)),y1=Math.max(...ps.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
     const sp=mkSpikes(pl);if(sp.nt.length){pl=sp.poly;segs[0]=pl.concat([pl[0]])}
-    const raw={imp:1,name:(g.name||('قطعة '+(n+1)))+(g.size?' '+g.size:''),w:x1-x0,h:y1-y0,poly:pl.map(m),nt:sp.nt.map(a=>a.map(m)),segs:segs.map(s=>s.map(m)),grains:[],ga:0,area:area(pl),hasGrain:false};
+    const raw={imp:1,name:(g.name||('قطعة '+(n+1)))+(g.size?' '+g.size:''),w:x1-x0,h:y1-y0,poly:pl.map(m),nt:sp.nt.map(a=>a.map(m)),segs:segs.map(s=>s.map(m)),grains:g.grain?[g.grain.map(m)]:[],ga:g.grain?Math.atan2(g.grain[1].y-g.grain[0].y,g.grain[1].x-g.grain[0].x):0,area:area(pl),hasGrain:!!g.grain};
     return{raw,pid:-1,x:x0+raw.w/2,y:y0+raw.h/2,r:0,m:false}});
-  const D=mkData();mkSnap();D.items=items;D.fw=frameH>10?Math.round(frameH*10)/10:Math.max(10,Math.ceil(Math.max(...all.map(q=>q.y))-my2+1));$('mkfw').value=D.fw;MK.sel=-1;$('mkadd').classList.remove('open');
+  const D=mkData();mkSnap();D.items=items;mkSpec().dir='one';D.fw=frameH>10?Math.round(frameH*10)/10:Math.max(10,Math.ceil(Math.max(...all.map(q=>q.y))-my2+1));$('mkfw').value=D.fw;MK.sel=-1;$('mkadd').classList.remove('open');
   mkChg();mkFit();mkDraw();toast('تم فتح الماركر: '+items.length+' قطعة، عرض '+D.fw+' سم')}
 $('mkopen').onclick=()=>$('mkplt').click();
 const mkMagUI=()=>{$('mkmag').style.background=mkData().mag===false?'transparent':'#7c3aed';$('mkmag').style.color=mkData().mag===false?'':'#fff'};
@@ -2041,6 +2043,7 @@ function mkToDraw(it,quiet){if(!it.raw){if(quiet)return null;mkClose();const pc=
   for(let k=0;k<cor.length;k++){const s0=cor[k],e0=cor[(k+1)%cor.length],ch=[];for(let i=s0;;i=(i+1)%n){ch.push(P0[i]);if(i===e0&&ch.length>1)break;if(ch.length>n+1)break}const id=mkLn(ch,0);if(id)ids.push(id)}
   (w.nts||[]).forEach(nt=>{const A=T(nt[0]),C=T(nt[nt.length-1]),M={x:(A.x+C.x)/2,y:(A.y+C.y)/2};let bl=null,bd=1e9;ids.forEach(id=>{const l=LN(id);if(l.i)return;const c=pts(l),t=nearT(c,M),q=along(c,t*plen(c)),dd=Math.hypot(q.x-M.x,q.y-M.y);if(dd<bd){bd=dd;bl={l,t}}});if(bl&&bd<.5&&bl.t>.002&&bl.t<.998)(bl.l.nt=bl.l.nt||[]).push(bl.t)});
   w.segs.slice(1).forEach(sg=>{if(sg.length<2)return;const id=mkLn(sg.map(T),3);if(id)ids.push(id)});
+  (w.grains||[]).forEach(gr=>{const A=ptAt(T(gr[0]).x,T(gr[0]).y),B=ptAt(T(gr[1]).x,T(gr[1]).y);if(A===B)return;const l={id:doc.n++,a:A.id,b:B.id,g:1};doc.lines.push(l);ids.push(l.id)});
   if(ids.length<3){return quiet?null:toast('تعذر بناء القطعة')}
   const pc={id:doc.n++,name:nm2,ls:ids};PC().push(pc);if(quiet)return pc;save();mkClose();setMode('mv');cutSel=new Set(ids);render();setTimeout(()=>{fitPc(pc);toast('تم فتح «'+nm2+'» في الرسم — '+ids.length+' خط')},80)}
 function mkToDrawMany(list){snapshot();const made=[];list.forEach(it=>{const pc=mkToDraw(it,true);if(pc)made.push(pc)});
