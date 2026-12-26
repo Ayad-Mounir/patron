@@ -149,9 +149,9 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 <header>
   <b id="mname" role="button">باترون</b>
   <button id="mdl" aria-label="الموديلات">📁</button>
-  <button id="opn" aria-label="فتح ملف جربر">📂</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
+  <button id="sav" aria-label="حفظ">💾</button><input type="file" id="file" accept=".zip,.tmp" multiple hidden>
   <button id="hsb" aria-label="إخفاء/إظهار الخياطة">🧵</button><button id="gvb" aria-label="إخفاء/إظهار التدريج">📏</button><button id="undo">↶</button><button id="redo">↷</button>
-  <button id="fit">⊙</button><button id="shb" aria-label="مشاركة">📤</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button><button id="clr">🗑</button>
+  <button id="fit">⊙</button><button id="shb" aria-label="مشاركة">📤</button><button id="exp">DXF</button><button id="zipx">ZIP</button><button id="gbz">ZIP✚</button>
 </header>
 <div id="models"></div>
 <div id="cw"><canvas id="c"></canvas></div>
@@ -808,6 +808,7 @@ function notchShape(p,nx,ny,tx,ty,type,len){len=len||.5;const A=(a,b)=>({x:p.x+n
 const ntyNow=()=>doc.nty||'slit';
 function showModels(on){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;const q=t=>String(esc(t)).replace(/"/g,'&quot;');
   el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الموديلات</h3><button data-x="close">✕ إغلاق</button></div>
+  <div class="row"><button data-x="save" class="on">💾 حفظ التعديلات</button><button data-x="opn">📂 فتح ملف جربر</button></div>
   <div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
   +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
@@ -816,6 +817,8 @@ function showModels(on){const el=$('models');el.style.display=on?'flex':'none';i
     return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><button data-x="rec" data-k="${R.indexOf(r)}" style="flex:1;text-align:start;padding:8px 10px"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}${r.w?` — عرض <bdi>${r.w}</bdi> سم · طول أقصى <bdi>${r.l}</bdi> سم · مستعمل <bdi>${r.u}</bdi>`:''}</button></div>`).join('')+'</div>').join('')})()}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close')showModels(false);
+  else if(x==='save'){save();toast('تم الحفظ ✔ — «'+curModel().name+'»')}
+  else if(x==='opn'){showModels(false);$('file').click()}
   else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
   else if(x==='open'){openModel(id);showModels(false)}
   else if(x==='nty'){doc.nty=b.dataset.t;MK.gc&&MK.gc.clear();save();showModels(true);toast('نوع الكرانات: '+b.dataset.t)}
@@ -1114,7 +1117,7 @@ $('sheet').onchange=e=>{if(mode==='piece'&&e.target.id==='pn'){const pc=curPiece
 const hist=(from,to)=>{if(!from.length)return;to.push(JSON.stringify(doc));doc=JSON.parse(from.pop());sel=null;pend=null;D=null;psel=null;save();render()};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&mode==='par'&&PO&&e.target&&e.target.id==='of'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=par]');if(bt)bt.click()}if(e.key==='Enter'&&mode==='cran'&&CN&&e.target&&e.target.id==='cd'){e.preventDefault();e.target.blur();const bt=document.querySelector('[data-a=cnok]');if(bt)bt.click()}});
 $('undo').onclick=()=>hist(past,fut);$('redo').onclick=()=>hist(fut,past);$('fit').onclick=fit;$('hsb').onclick=()=>{setHide(!hideSeam);render()};hsMark();
-$('clr').onclick=()=>{if(!doc.pts.length||!confirm('مسح كل شيء؟'))return;snapshot();doc={pts:[],lines:[],n:1,pieces:[],pn:0};sel=null;save();render()};
+$('sav').onclick=()=>{save();const b=$('sav');b.textContent='✔';setTimeout(()=>b.textContent='💾',1200);toast('تم الحفظ ✔ — «'+curModel().name+'»')};
 
 // ---- touch / mouse (pan, pinch zoom, tap to select) ----
 const xy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -1232,7 +1235,7 @@ async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(cons
     for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
     doc.pn=(doc.pn||0)+1;{const npc={id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined};PC().push(npc);try{gbBaseLines(npc)}catch(e){}}x+=w+8;rowH=Math.max(rowH,h)}
   mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
-$('opn').onclick=()=>$('file').click();
+
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
 
 // ---- DXF export (AAMA layers, millimetres, one block per piece, base pattern only) ----
