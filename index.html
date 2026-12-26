@@ -182,7 +182,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
     <button id="mkmag" title="مغناطيس">🧲</button><button id="mkopen">📂 PLT</button><input type="file" id="mkplt" accept=".plt,.hpgl,.hgl,.txt,.prn" hidden><button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
   <div id="mkinfo"></div>
   <canvas id="mkc"></canvas>
-  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
+  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="todraw">✂ للرسم</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
   <div id="mkadd"></div>
 </div>
 
@@ -1787,7 +1787,7 @@ function mkFit(){mkSize();const D=mkData(),L=Math.max(MK.len||0,60)+10;MK.view.s
 // ---------- تغييرات ----------
 const mkSnap=()=>{MK.undo.push(JSON.stringify(mkData()));if(MK.undo.length>60)MK.undo.shift()};
 const mkChg=()=>{mkCalc();save();mkDraw();mkBtns()};
-function mkBtns(){const on=MK.sel>=0&&MK.sel<mkData().items.length;document.querySelectorAll('#mkbar [data-k]').forEach(b=>{if(['r180','r90','mir','dup','del'].includes(b.dataset.k))b.disabled=!on})}
+function mkBtns(){const on=MK.sel>=0&&MK.sel<mkData().items.length;document.querySelectorAll('#mkbar [data-k]').forEach(b=>{if(['r180','r90','mir','dup','del','todraw'].includes(b.dataset.k))b.disabled=!on})}
 function mkNorm(r){return((r%360)+360)%360}
 function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   if(k==='fit'){mkFit();mkDraw();return}
@@ -1796,6 +1796,7 @@ function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   if(k==='auto'){mkSnap();return mkNest(D.items)}
   if(k==='plt')return mkPlt();
   if(!it)return toast('اختر قطعة أولاً');
+  if(k==='todraw')return mkToDraw(it);
   mkSnap();
   if(k==='r180')it.r=mkNorm(it.r+180);
   else if(k==='r90')it.r=mkNorm(it.r+90);
@@ -2004,6 +2005,21 @@ $('mkmag').onclick=()=>{const D=mkData();D.mag=D.mag===false;mkMagUI();save();to
 $('mkplt').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const buf=await f.arrayBuffer();mkImport(new TextDecoder('latin1').decode(buf),f.name)};
 // ---------- فتح/إغلاق ----------
 async function mkOpen(){try{await loadSizes()}catch(e){}const D=mkData();MK.open=true;MK.sel=-1;MK.undo=[];MK.gc.clear();$('mk').classList.add('open');document.body.classList.add('mkon');$('mkfw').value=D.fw;mkSize();mkCalc();mkFit();mkDraw();mkBtns();markMK();mkMagUI();if(!D.items.length)mkShowAdd()}
+// ---------- فتح قطعة من ماركر PLT في منطقة الرسم ----------
+function mkToDraw(it){if(!it.raw){mkClose();const pc=mkPc(it);if(pc){setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}return toast('هذه القطعة موجودة أصلاً في الرسم')}
+  const w=mkWorld(it);if(!w||w.poly.length<3)return toast('القطعة غير صالحة');
+  const nm=String(it.raw.name||'PIECE').replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'')||'PIECE',nm2=(PC().some(p=>p.name===nm)?nm+'-'+(PC().length+1):nm);
+  snapshot();const mx=doc.pts.length?Math.max(...doc.pts.map(p=>p.x))+10:0,ox=mx-w.bb.x0,oy=-w.bb.y0,T=q=>({x:q.x+ox,y:q.y+oy});
+  const ang=(a,b,c)=>{const u1=b.x-a.x,v1=b.y-a.y,u2=c.x-b.x,v2=c.y-b.y,n=Math.hypot(u1,v1)*Math.hypot(u2,v2);if(n<1e-9)return 0;return Math.abs(Math.atan2(u1*v2-v1*u2,u1*u2+v1*v2))};
+  const mkLn=(c,type)=>{c=mkDP(c,.02);if(c.length<2)return null;const A=ptAt(c[0].x,c[0].y),B=ptAt(c[c.length-1].x,c[c.length-1].y);if(A===B)return null;const l={id:doc.n++,a:A.id,b:B.id};if(type)l.i=type;
+    if(c.length>2){const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2>1e-6)l.v=c.slice(1,-1).map(q=>{const px=q.x-A.x,py=q.y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]})}
+    doc.lines.push(l);return l.id};
+  const ids=[],P0=w.poly.map(T),n=P0.length,cor=[];for(let i=0;i<n;i++)if(ang(P0[(i+n-1)%n],P0[i],P0[(i+1)%n])>.45)cor.push(i);
+  if(cor.length<2){cor.length=0;cor.push(0,n>>1)}
+  for(let k=0;k<cor.length;k++){const s0=cor[k],e0=cor[(k+1)%cor.length],ch=[];for(let i=s0;;i=(i+1)%n){ch.push(P0[i]);if(i===e0&&ch.length>1)break;if(ch.length>n+1)break}const id=mkLn(ch,0);if(id)ids.push(id)}
+  w.segs.slice(1).forEach(sg=>{if(sg.length<2)return;const id=mkLn(sg.map(T),3);if(id)ids.push(id)});
+  if(ids.length<3){return toast('تعذر بناء القطعة')}
+  const pc={id:doc.n++,name:nm2,ls:ids};PC().push(pc);save();mkClose();setMode('mv');cutSel=new Set(ids);render();setTimeout(()=>{fitPc(pc);toast('تم فتح «'+nm2+'» في الرسم — '+ids.length+' خط')},80)}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
 function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
 document.querySelector('#tabs [data-sec=marker]').addEventListener('click',e=>{e.stopImmediatePropagation();setSec('');if(GON)gStop();MK.open?mkClose():mkOpen();markMK()},true);
