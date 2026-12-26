@@ -445,9 +445,9 @@ function loopSeq(ids){const ls=[...ids].map(LN).filter(l=>l&&!l.g&&!l.i);if(ls.l
     const area=cornersOf(seq).area;if(!best||area>best.area)best={area,seq}}
   return best&&best.seq}
 // the lines in the order they were tapped: each one is trimmed between its crossing with the previous and the next line
-function chain(ids){const gs=ids.map(LN).filter(Boolean).map(lineG),n=gs.length;
+function chain(ids){const gs=ids.map(LN).filter(Boolean).map(l=>{const g=lineG(l);if(l.v&&l.v.length){g.pl=pts(l);g.m=g.pl.length-1}return g}),n=gs.length;
   if(n<2)return{err:'اختر خطين على الأقل بالتسلسل حول القطعة'};
-  gs.forEach(g=>{g.v=[];for(let i=0;i<=g.m;i++)g.v.push(g.m===1?(i?g.B:g.A):bz(g.A,g.Q,g.B,i/g.m))});
+  gs.forEach(g=>{if(g.pl){g.v=g.pl.slice();return}g.v=[];for(let i=0;i<=g.m;i++)g.v.push(g.m===1?(i?g.B:g.A):bz(g.A,g.Q,g.B,i/g.m))});
   const cr=(a,b)=>a.x*b.y-a.y*b.x,E=1e-7,cl=u=>Math.min(1,Math.max(0,u));
   const inter=(gi,gj)=>{const o=[];
     for(let a=0;a<gi.m;a++){const p=gi.v[a],r={x:gi.v[a+1].x-p.x,y:gi.v[a+1].y-p.y};
@@ -463,7 +463,9 @@ function chain(ids){const gs=ids.map(LN).filter(Boolean).map(lineG),n=gs.length;
   const k=new Array(n).fill(0);let best=null;
   const tryK=()=>{const seq=[];for(let i=0;i<n;i++){const en=cand[(i+n-1)%n][k[(i+n-1)%n]],ex=cand[i][k[i]],t0=en.tj,t1=ex.ti;
       if(Math.abs(t0-t1)<1e-6||Math.hypot(en.x-ex.x,en.y-ex.y)<1e-3)return;
-      const g=gs[i];seq.push({a:{x:en.x,y:en.y},b:{x:ex.x,y:ex.y},Q:g.m===1?{x:(en.x+ex.x)/2,y:(en.y+ex.y)/2}:subQ(g,Math.min(t0,t1),Math.max(t0,t1))})}
+      const g=gs[i];if(g.pl){const at=t=>{const k=Math.min(g.m-1,Math.floor(t*g.m+1e-9)),u=t*g.m-k;return{x:g.pl[k].x+(g.pl[k+1].x-g.pl[k].x)*u,y:g.pl[k].y+(g.pl[k+1].y-g.pl[k].y)*u}},lo=Math.min(t0,t1),hi=Math.max(t0,t1),c=[at(lo)];for(let k=1;k<g.m;k++)if(k/g.m>lo+1e-6&&k/g.m<hi-1e-6)c.push(g.pl[k]);c.push(at(hi));if(t0>t1)c.reverse();
+        c[0]={x:en.x,y:en.y};c[c.length-1]={x:ex.x,y:ex.y};seq.push({a:{x:en.x,y:en.y},b:{x:ex.x,y:ex.y},Q:{x:(en.x+ex.x)/2,y:(en.y+ex.y)/2},c});continue}
+      seq.push({a:{x:en.x,y:en.y},b:{x:ex.x,y:ex.y},Q:g.m===1?{x:(en.x+ex.x)/2,y:(en.y+ex.y)/2}:subQ(g,Math.min(t0,t1),Math.max(t0,t1))})}
     const C=cornersOf(seq);if(C.area<1e-6)return;const sc=(C.sarea<0?1e6:0)+C.area;if(!best||sc>best.sc)best={sc,seq,C}};
   if(cand.reduce((m,c)=>m*c.length,1)<=512){for(let more=true;more;){tryK();let i=0;while(i<n){if(++k[i]<cand[i].length)break;k[i]=0;i++}more=i<n}}else tryK();
   return best?{seq:best.seq,C:best.C}:{err:'لا يمكن تكوين شكل مغلق بهذا الترتيب — اختر الخطوط واحداً تلو الآخر حول القطعة'}}
@@ -480,10 +482,12 @@ function srcGrade(spc){let G=null;try{G=gradeFor(spc)}catch(e){}if(!G)return nul
   for(const i of spc.ls){const l=LN(i);if(!l||l.g||l.s)continue;for(const id of[l.a,l.b]){const o=G.byP.get(id);if(o)cand.push({q:P(id),o})}}
   return{at:(x,y)=>{let b=null,bd=1e9;for(const c of cand){const d=Math.hypot(c.q.x-x,c.q.y-y);if(d<bd){bd=d;b=c}}return b?b.o:null},byId:id=>G.byP.get(id)||null}}
 function putRule(id,st){if(!st||!st.some(q=>Math.abs(q[0])>1e-9||Math.abs(q[1])>1e-9))return;((doc.gr=doc.gr||{}).p=doc.gr.p||{})[id]=st.map(q=>[Math.round(q[0]*1e4)/1e4,Math.round(q[1]*1e4)/1e4])}
-function extract(remove,opt){const ids=[...cutSel].filter(LN);if(ids.some(i=>LN(i).v))return toast('هذه قطعة جربر — استعمل «نسخ»');const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
+function extract(remove,opt){const ids=[...cutSel].filter(LN);const R=chain(ids);if(!R.seq)return toast(R.err);snapshot();
   const xs=R.C.poly.map(q=>q.x),x0=Math.min(...xs),dx=rightEdge()-x0,np=q=>ptAt(q.x+dx,q.y).id,ls=[],SGC=new Map();
   R.seq.forEach((e,xi)=>{const a=np(e.a),b=np(e.b);if(a===b)return;const nl={id:doc.n++,a,b};doc.lines.push(nl);
-    const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};ls.push(nl.id);
+    const hx=(e.Q.x-(e.a.x+e.b.x)/2)/2,hy=(e.Q.y-(e.a.y+e.b.y)/2)/2;if(!e.c&&Math.hypot(hx,hy)>1e-4)nl.h={x:rd(hx),y:rd(hy)};
+    if(e.c&&e.c.length>2){const A=P(a),B=P(b),ddx=B.x-A.x,ddy=B.y-A.y,L2=ddx*ddx+ddy*ddy;if(L2>1e-6)nl.v=e.c.slice(1,-1).map(q=>{const px=q.x+dx-A.x,py=q.y-A.y;return[(px*ddx+py*ddy)/L2,(py*ddx-px*ddy)/L2]})}
+    ls.push(nl.id);
     const sl0=LN(ids[xi]);if(sl0&&!sl0.s&&sl0.sd)nl.sd=sl0.sd;
     {const sp=PC().find(p=>p.ls.includes(ids[xi])),SG=sp&&(SGC.has(sp)?SGC.get(sp):(SGC.set(sp,srcGrade(sp)),SGC.get(sp)));
       if(SG)for(const q of[e.a,e.b]){const nid=np(q);if(!(((doc.gr||{}).p||{})[nid]))putRule(nid,stepsOf(SG.at(q.x,q.y)))}}
