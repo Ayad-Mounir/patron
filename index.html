@@ -588,7 +588,7 @@ const ptPos=r=>r&&(r.p?P(r.p):LN(r.l)&&LN(r.l).v?pts(LN(r.l))[r.i+1]:null);
 let HIDC=null,HIDK=-1;
 function smoothPts(){const k=doc.lines.length+':'+doc.pts.length+':'+doc.lines.reduce((a,l)=>a+(l.v?l.v.length:0)+(l.h?1:0),0);if(HIDC&&HIDK===k&&HIDC.mv===doc.pts.map(p=>p.x+','+p.y).join('|'))return HIDC.set;
   const by=new Map();for(const l of doc.lines){if(l.g||hidden(l))continue;for(const e of['a','b']){if(!by.has(l[e]))by.set(l[e],[]);by.get(l[e]).push([l,e])}}
-  const set=new Set();by.forEach((arr,id)=>{if(arr.length!==2)return;const dirs=arr.map(([l,e])=>{const c=pts(l);if(c.length<2)return null;const p=e==='a'?c[0]:c[c.length-1],q=e==='a'?c[1]:c[c.length-2],L=Math.hypot(q.x-p.x,q.y-p.y);return L<1e-9?null:{x:(q.x-p.x)/L,y:(q.y-p.y)/L}});
+  const set=new Set(),gpS=new Set(doc.pts.filter(p=>p.gp).map(p=>p.id));by.forEach((arr,id)=>{if(arr.length!==2||gpS.has(id))return;const dirs=arr.map(([l,e])=>{const c=pts(l);if(c.length<2)return null;const p=e==='a'?c[0]:c[c.length-1],q=e==='a'?c[1]:c[c.length-2],L=Math.hypot(q.x-p.x,q.y-p.y);return L<1e-9?null:{x:(q.x-p.x)/L,y:(q.y-p.y)/L}});
     if(!dirs[0]||!dirs[1])return;const dot=-(dirs[0].x*dirs[1].x+dirs[0].y*dirs[1].y);if(dot>Math.cos(40*Math.PI/180))set.add(id)});
   HIDC={set,mv:doc.pts.map(p=>p.x+','+p.y).join('|')};HIDK=k;return set}
 function hitVis(X,Y){const H=smoothPts();let best=null,bd=22;for(const p of doc.pts){if(H.has(p.id))continue;const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd&&doc.lines.some(l=>!l.g&&(l.a===p.id||l.b===p.id))){bd=d;best={p:p.id}}}return best}
@@ -1234,8 +1234,11 @@ async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(cons
   showModels(false);snapshot();if(recs.length){doc.mrec=(doc.mrec||[]).filter(k=>!recs.some(r=>r.t===k.t&&r.n===k.n)).concat(recs);for(const r of recs)if(r.s&&!stAll().some(z=>z.n===r.n)){STU.push({n:r.n,s:r.s,b:r.b});stSaveU()}}if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
   for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
-    let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>ptAt(q.x-mx+x,q.y-my-h+y).id,ls=[];
-    for(const s of pc.segs){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.fold)foldId=l.id;if(s.grain)l.g=1;else if(s.t===2&&!window.GB_NOT)l.i=1;
+    let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>{const t=ptAt(q.x-mx+x,q.y-my-h+y);if(q.n!==65535&&q.n!==0)t.gp=1;return t.id},ls=[];
+    const splitSegs=segs=>segs.flatMap(s=>{const P_=s.pt,n=P_.length;if(n<3||s.grain||s.fold)return[s];const ni=n-2,ang=i=>{const a=P_[i-1],b=P_[i],c=P_[i+1],u=Math.atan2(b.y-a.y,b.x-a.x),w=Math.atan2(c.y-b.y,c.x-b.x);let d=Math.abs(w-u);if(d>Math.PI)d=2*Math.PI-d;return d};
+      const cuts=[0];for(let i=1;i<n-1;i++)if(P_[i].n!==65535||(s.t===1&&ni<=2&&ang(i)>.26))cuts.push(i);cuts.push(n-1);if(cuts.length===2)return[s];
+      return cuts.slice(1).map((e,k)=>({...s,pt:P_.slice(cuts[k],e+1)}))});
+    for(const s of splitSegs(pc.segs)){const a=at(s.pt[0]),b=at(s.pt[s.pt.length-1]);if(a===b)continue;const l={id:doc.n++,a,b};if(s.fold)foldId=l.id;if(s.grain)l.g=1;else if(s.t===2&&!window.GB_NOT)l.i=1;
       const A=P(a),B=P(b),dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
