@@ -2004,13 +2004,20 @@ function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length
   // إطار القماش: مسار مغلق يغطي كل الماركر تقريباً — ليس قطعة
   let frameH=0;const bbx=p=>{const xs=p.map(q=>q.x),ys=p.map(q=>q.y);return[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)]};
   for(let i=paths.length-1;i>=0;i--){const p=paths[i];if(p.length<4||Math.hypot(p[0].x-p[p.length-1].x,p[0].y-p[p.length-1].y)>.15)continue;const b=bbx(p);if((b[1]-b[0])>=.97*(Mx-mx)&&(b[3]-b[2])>=.97*(My-my2)&&paths.length>2){frameH=b[3]-b[2];paths.splice(i,1)}}
+  // مسارات مفتوحة تتصل أطرافها (محيط مقسوم إلى أكثر من PD) → تُدمج في مسار واحد
+  {const E=.05,same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<E,isOpen=p=>p.length>2&&!same(p[0],p[p.length-1]);let ch=true;
+   while(ch){ch=false;const op=paths.map((p,i)=>i).filter(i=>isOpen(paths[i])||paths[i].length===2&&false);
+     outer:for(let x=0;x<op.length;x++)for(let y=0;y<op.length;y++){if(x===y)continue;const a=paths[op[x]],b=paths[op[y]];if(!isOpen(a)||!isOpen(b))continue;
+       let m=null;const a0=a[0],a1=a[a.length-1],b0=b[0],b1=b[b.length-1];
+       if(same(a1,b0))m=a.concat(b.slice(1));else if(same(a1,b1))m=a.concat(b.slice(0,-1).reverse());else if(same(a0,b0))m=a.slice().reverse().concat(b.slice(1));else if(same(a0,b1))m=b.concat(a.slice(1));
+       if(m){const i1=Math.max(op[x],op[y]),i2=Math.min(op[x],op[y]);paths.splice(i1,1);paths.splice(i2,1);paths.push(m);ch=true;break outer}}}}
   const all=paths.flat();
   const P2=paths.map(sh),L2=labels.map(l=>({x:l.x-mx,y:l.y-my2,t:l.t})),area=p=>{let a=0;p.forEach((q,i)=>{const r=p[(i+1)%p.length];a+=q.x*r.y-r.x*q.y});return Math.abs(a)/2};
   const closed=P2.filter(p=>p.length>=4&&Math.hypot(p[0].x-p[p.length-1].x,p[0].y-p[p.length-1].y)<.15&&area(p)>4).sort((a,b)=>area(b)-area(a));
   const owner=new Map(),roots=[];
   // القطعة الحقيقية = مسار مغلق يحمل اسماً (LB) داخله؛ المسار المغلق بلا اسم داخل قطعة = قطع داخلي. القطع قد تتداخل هندسياً (تتعشق) في الماركر
   const lab=new Set();L2.forEach(l=>{let b=-1;closed.forEach((p,j)=>{if(mkInside(l,p)&&(b<0||area(p)<area(closed[b])))b=j});if(b>=0)lab.add(b)});
-  closed.forEach((p,i)=>{let o=-1;if(!lab.size||!lab.has(i))for(let j=0;j<i;j++)if((!lab.size||lab.has(j))&&mkInside(p[0],closed[j])&&(o<0||area(closed[j])<area(closed[o])))o=j;if(o<0)roots.push(i);else owner.set(i,o)});
+  closed.forEach((p,i)=>{let o=-1;if(!lab.size||!lab.has(i))for(let j=0;j<i;j++)if((!lab.size||lab.has(j))&&mkInside(p[0],closed[j])&&(o<0||area(closed[j])<area(closed[o])))o=j;if(o>=0&&!lab.has(i)&&area(p)>=Math.max(12,.04*area(closed[o])))o=-1;if(o<0)roots.push(i);else owner.set(i,o)});
   const rootOf=i=>{while(owner.has(i))i=owner.get(i);return i},groups=roots.map(i=>({outline:closed[i],segs:[],name:''}));
   const gOf=new Map(roots.map((r,k)=>[r,k]));
   const bbc=p=>{const xs=p.map(q=>q.x),ys=p.map(q=>q.y);return{x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2}};
@@ -2018,7 +2025,7 @@ function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length
     P2.forEach(p=>groups.push({outline:p.length>2?p:p.concat([p[0]]),segs:[],name:''}));}
   else P2.forEach(p=>{if(closed.includes(p)){const i=closed.indexOf(p);if(owner.has(i))groups[gOf.get(rootOf(i))].segs.push(p);return}
     let k=-1;for(let r=0;r<roots.length&&k<0;r++)if(mkInside(p[0],closed[roots[r]]))k=r;
-    if(k<0){let bd=1e9;const c=p[0];roots.forEach((r,j)=>{const b=bbc(closed[r]),d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;k=j}})}
+    if(k<0){let bd=1e9;const c=p[0];roots.forEach((r,j)=>{const bb=bbx(closed[r]),dx=Math.max(bb[0]-c.x,0,c.x-bb[1]),dy=Math.max(bb[2]-c.y,0,c.y-bb[3]),d=Math.hypot(dx,dy);if(d<bd){bd=d;k=j}});if(bd>3)return}
     groups[k].segs.push(p)});
   L2.forEach(l=>{const g=groups.find(g=>mkInside(l,g.outline));if(!g)return;if(!g.name)g.name=l.t;else if(!g.size&&l.t.length<=6)g.size=l.t});
   // خط الدروا في: أطول مسار مستقيم من نقطتين (≥6 سم) داخل القطعة
