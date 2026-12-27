@@ -492,6 +492,12 @@ function extract(remove,opt){const ids=[...cutSel].filter(LN);const R=chain(ids)
     {const sp=PC().find(p=>p.ls.includes(ids[xi])),SG=sp&&(SGC.has(sp)?SGC.get(sp):(SGC.set(sp,srcGrade(sp)),SGC.get(sp)));
       if(SG)for(const q of[e.a,e.b]){const nid=np(q);if(!(((doc.gr||{}).p||{})[nid]))putRule(nid,stepsOf(SG.at(q.x,q.y)))}}
     const sl=LN(ids[xi]);if(sl&&sl.nt&&sl.nt.length){const c=pts(nl),L=plen(c);notchAt(sl).forEach(n=>{const q={x:n.p.x+dx,y:n.p.y},t=nearT(c,q),m=along(c,t*L);if(Math.hypot(m.x-q.x,m.y-q.y)<.08&&t>.002&&t<.998)(nl.nt=nl.nt||[]).push(t)})}});
+  {const poly=R.C.poly,inP=(q)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c},
+    dB=q=>{let d=1e9;for(let i=1;i<poly.length;i++){const a=poly[i-1],b=poly[i],dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy||1e-12,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/L2));d=Math.min(d,Math.hypot(q.x-a.x-t*dx,q.y-a.y-t*dy))}return d},
+    srcP=new Set();ids.forEach(id=>{const sp=PC().find(p=>p.ls.includes(id));if(sp)srcP.add(sp)});
+    srcP.forEach(sp=>sp.ls.forEach(id=>{if(ids.includes(id)||inner.has(id))return;const l=LN(id);if(!l||l.g||l.s||isMirLn(l))return;if(!(l.i||l.bi))return;
+      const c=pts(l),L=plen(c);let ok=true,mid=false;for(let k=0;k<=8;k++){const q=along(c,L*k/8);if(!(inP(q)||dB(q)<.1)){ok=false;break}if(k&&k<8&&dB(q)>.3&&inP(q))mid=true}
+      if(ok&&mid)inner.set(id,l.i||1)}))}
   for(const[i,type]of inner){const l=LN(i);if(!l)continue;const A=P(l.a),B=P(l.b),nl={id:doc.n++,a:ptAt(A.x+dx,A.y).id,b:ptAt(B.x+dx,B.y).id,i:type};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);ls.push(nl.id)}
   doc.pn=(doc.pn||0)+1;{const np={id:doc.n++,name:(opt&&opt.name)||'قطعة '+doc.pn,ls};PC().push(np);addGrain(np)}
   inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
@@ -1217,7 +1223,7 @@ function gbBaseLines(pc){const ls=pc.ls.map(LN).filter(Boolean),cut=()=>pc.ls.ma
         const n=ptAt(p.x,p.y),nl={id:doc.n++,a:n.id,b:k.b};if(k.sd)nl.sd=k.sd;if(k.nt&&k.nt.length){const nt=k.nt.map(x=>x*L);nl.nt=nt.filter(x=>x>=d).map(x=>(x-d)/(L-d));k.nt=nt.filter(x=>x<d).map(x=>x/d)}
         k.b=n.id;doc.lines.push(nl);const i=pc.ls.indexOf(k.id);pc.ls.splice(i+1,0,nl.id);return n.id}}
     return id};
-  for(const l of cand){l.i=0;l.a=attach(l.a);l.b=attach(l.b)}return cand.length}
+  for(const l of cand){l.i=0;l.bi=1;l.a=attach(l.a);l.b=attach(l.b)}return cand.length}
 async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
       for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m);const r=gerberInfo(u8);if(r)recs.push(r)}}}
