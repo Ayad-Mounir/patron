@@ -653,9 +653,9 @@ function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1
   PC().forEach(p=>p.ls=p.ls.filter(i=>i!==m.id));clean();psel=null;save()}
 // a hidden cut line shows its notches on the sew line
 const isMirLn=l=>!!l&&(doc.pieces||[]).some(p=>p.mir&&(p.mir===l.id||p.mir===l.of));
-const notchAt=l=>{if(isMirLn(l))return[];const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
+const notchAt=l=>{const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
 // a notch always lives on the ORIGINAL line; with a seam it also shows (projected) on the seam / cut line
-function addNotch(l,d){if(isMirLn(l))return toast('خط التماثل (الطية) ما فيه كرانات — كيف جربر');if(l.s&&l.of&&LN(l.of)){const o=LN(l.of);(o.nt=o.nt||[]).push(nearT(pts(o),along(pts(l),d)))}else(l.nt=l.nt||[]).push(d/llen(l))}
+function addNotch(l,d){if(isMirLn(l)){const f=d/llen(l);if(f>.2&&f<.8)toast('كرانة وسط خط التماثل: كتبان فالرسم فقط. فالماركر كتبان غير عند طرفي الخط')}if(l.s&&l.of&&LN(l.of)){const o=LN(l.of);(o.nt=o.nt||[]).push(nearT(pts(o),along(pts(l),d)))}else(l.nt=l.nt||[]).push(d/llen(l))}
 const notchAll=l=>{const out=notchAt(l).map(n=>({...n,l}));const k=!l.s&&l.nt&&l.nt.length&&doc.lines.find(k=>k.s&&k.of===l.id);
   if(k&&!hidden(k)){const oc=pts(l),OL=plen(oc),kc=pts(k),KL=plen(kc);l.nt.forEach((t,i)=>{const d=nearT(kc,along(oc,t*OL))*KL;out.push({i,l,p:along(kc,d),q:along(kc,Math.min(KL,d+.05)),o:along(kc,Math.max(0,d-.05)),sw:1})})}return out};
 function ptTap(X,Y){if(mode==='notch'){
@@ -1736,6 +1736,12 @@ function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l;if
     if(!mkInside({x:p.x+nx*.15,y:p.y+ny*.15},poly)){nx=-nx;ny=-ny}notchShape(p,nx,ny,tx/n,ty/n,ntyNow(),.5).forEach(pl=>out.push(pl))})});return out}
 function mkMirror(pc,sides,cs){if(!pc.mir)return[];const ax=LN(pc.mir);if(!ax)return[];const ai=sides.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);if(ai<0)return[];const c=cs[ai],A=c[0],B=c[c.length-1],dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2<1e-9)return[];
   const R=q=>{const t=((q.x-A.x)*dx+(q.y-A.y)*dy)/L2,fx=A.x+t*dx,fy=A.y+t*dy;return{x:2*fx-q.x,y:2*fy-q.y}};return cs.filter((_,k)=>k!==ai).map(a=>a.map(R))}
+// كرانة على خط التماثل: بعد فتح القطعة تظهر كرانة واحدة في المنتصف (عند طرف الخط)، لا مضاعفة
+function mkFoldNt(pc,lp,fold){const out=[],ai=lp.findIndex(s=>s.l.id===pc.mir||s.l.of===pc.mir);if(ai<0)return out;const sd=lp[ai],l=sd.l,o=l.s&&l.of?LN(l.of):null;let ts=(l.nt||[]).slice();
+  if(o&&o.nt&&o.nt.length){const oc=pts(o),OL=plen(oc),lc=pts(l);o.nt.forEach(t=>ts.push(nearT(lc,along(oc,t*OL))))}
+  const A=fold.A,B=fold.B,L=Math.hypot(B.x-A.x,B.y-A.y)||1,ux=(B.x-A.x)/L,uy=(B.y-A.y)/L,seen=new Set();
+  ts.forEach(t0=>{const t=sd.rev?1-t0:t0;let e=null;if(t<.2)e=0;else if(t>.8)e=1;if(e==null||seen.has(e))return;seen.add(e);
+    const p=e?B:A,nx=e?-ux:ux,ny=e?-uy:uy;notchShape(p,nx,ny,-ny,nx,ntyNow(),.5).forEach(pl=>out.push(pl))});return out}
 function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
   const{main,other,grains}=mkCut(pc),lp=mkLoop(main,true);let poly=lp?lp.flatMap(s=>s.c.slice(0,-1)).concat(lp.open?[lp[lp.length-1].c[lp[lp.length-1].c.length-1]]:[]):null;let segs0=(lp&&!lp.open?lp.map(s=>s.c).concat(lp.extra):main.map(l=>pts(l))).concat(other.map(l=>pts(l)));if(lp&&lp.open&&poly)segs0.push([poly[poly.length-1],poly[0]]);
   if(!poly){const all=main.concat(other).flatMap(l=>pts(l));if(all.length<3)return null;poly=mkHull(all)}
@@ -1750,7 +1756,7 @@ function mkGeom(pc){const c=MK.gc.get(pc.id);if(c)return c.g;
   const segs=mkKeep(segs0,poly),all=segs.flat().concat(poly),x0=Math.min(...all.map(q=>q.x)),y0=Math.min(...all.map(q=>q.y)),x1=Math.max(...all.map(q=>q.x)),y1=Math.max(...all.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
   const gr=grains.map(l=>{const a=pts(l);return[m(a[0]),m(a[a.length-1])]});let ga=0;if(gr.length)ga=Math.atan2(gr[0][1].y-gr[0][0].y,gr[0][1].x-gr[0][0].x);
   let ar=0;poly.forEach((p,i)=>{const q=poly[(i+1)%poly.length];ar+=p.x*q.y-q.x*p.y});
-  const nt0=lp?mkNt(lp,lp.map(s=>s.c),poly):[],g={nt:(fold?nt0.concat(nt0.map(a=>a.map(fold.R))):nt0).map(a=>a.map(m)),mir:fold?[]:(lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[]),name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
+  const nt0=lp?mkNt(lp,lp.map(s=>s.c),poly):[],ntF=fold?mkFoldNt(pc,lp,fold):[],g={nt:(fold?nt0.concat(nt0.map(a=>a.map(fold.R))).concat(ntF):nt0).map(a=>a.map(m)),mir:fold?[]:(lp&&!lp.open?mkMirror(pc,lp,lp.map(s=>s.c)).map(a=>a.map(m)):[]),name:pc.name,w:x1-x0,h:y1-y0,poly:poly.map(m),segs:segs.map(s=>s.map(m)),grains:gr,ga,area:Math.abs(ar)/2,hasGrain:!!gr.length};MK.gc.set(pc.id,{g});return g}
 function mkTf(it,g){const c={x:g.w/2,y:g.h/2},co=Math.cos(it.r*Math.PI/180),si=Math.sin(it.r*Math.PI/180);
   return q=>{let x=q.x-c.x,y=q.y-c.y;if(it.m)y=-y;return{x:it.x+x*co-y*si,y:it.y+x*si+y*co}}}
 const mkPc=it=>PC().find(p=>p.id===it.pid);
