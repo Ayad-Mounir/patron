@@ -652,9 +652,10 @@ function deletePoint(r){if(r.l){snapshot();const l=LN(r.l),mid=pts(l).slice(1,-1
   dirty([l.id,m.id]);const a=end(l),b=end(m);l.a=a;l.b=b;doc.lines=doc.lines.filter(k=>k!==m);setV(l,mid);const T=plen(pts(l));l.nt=notes.map(x=>Math.min(1,x/(L1+L2)));
   PC().forEach(p=>p.ls=p.ls.filter(i=>i!==m.id));clean();psel=null;save()}
 // a hidden cut line shows its notches on the sew line
-const notchAt=l=>{const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
+const isMirLn=l=>!!l&&(doc.pieces||[]).some(p=>p.mir&&(p.mir===l.id||p.mir===l.of));
+const notchAt=l=>{if(isMirLn(l))return[];const sew=hidden(l)&&LN(l.of);return(l.nt||[]).map((t,i)=>{let c=pts(l),L=plen(c),d=t*L;if(sew){const q=along(c,d);c=pts(sew);L=plen(c);d=nearT(c,q)*L}return{i,p:along(c,d),q:along(c,Math.min(L,d+.05)),o:along(c,Math.max(0,d-.05))}})};
 // a notch always lives on the ORIGINAL line; with a seam it also shows (projected) on the seam / cut line
-function addNotch(l,d){if(l.s&&l.of&&LN(l.of)){const o=LN(l.of);(o.nt=o.nt||[]).push(nearT(pts(o),along(pts(l),d)))}else(l.nt=l.nt||[]).push(d/llen(l))}
+function addNotch(l,d){if(isMirLn(l))return toast('خط التماثل (الطية) ما فيه كرانات — كيف جربر');if(l.s&&l.of&&LN(l.of)){const o=LN(l.of);(o.nt=o.nt||[]).push(nearT(pts(o),along(pts(l),d)))}else(l.nt=l.nt||[]).push(d/llen(l))}
 const notchAll=l=>{const out=notchAt(l).map(n=>({...n,l}));const k=!l.s&&l.nt&&l.nt.length&&doc.lines.find(k=>k.s&&k.of===l.id);
   if(k&&!hidden(k)){const oc=pts(l),OL=plen(oc),kc=pts(k),KL=plen(kc);l.nt.forEach((t,i)=>{const d=nearT(kc,along(oc,t*OL))*KL;out.push({i,l,p:along(kc,d),q:along(kc,Math.min(KL,d+.05)),o:along(kc,Math.max(0,d-.05)),sw:1})})}return out};
 function ptTap(X,Y){if(mode==='notch'){
@@ -1728,7 +1729,7 @@ function mkHull(P){const p=P.slice().sort((a,b)=>a.x-b.x||a.y-b.y),cr=(o,a,b)=>(
   for(const q of p){while(h.length>=2&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}const n=h.length+1;
   for(let i=p.length-2;i>=0;i--){const q=p[i];while(h.length>=n&&cr(h[h.length-2],h[h.length-1],q)<=0)h.pop();h.push(q)}h.pop();return h}
 // كرانات + خط التماثل للماركر
-function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l,o=l.s&&l.of?LN(l.of):null,own=l.nt||[],c=cs[k],L=plen(c);let ts=own.slice();
+function mkNt(sides,cs,poly){const out=[];sides.forEach((sd,k)=>{const l=sd.l;if(isMirLn(l))return;const o0=0,o=l.s&&l.of?LN(l.of):null,own=l.nt||[],c=cs[k],L=plen(c);let ts=own.slice();
     if(o&&o.nt&&o.nt.length){const oc=pts(o),OL=plen(oc),lc=pts(l);o.nt.forEach(t=>{ts.push(nearT(lc,along(oc,t*OL)))})}
     if(!ts.length)return;
     ts.forEach(t=>{const d=(sd.rev?1-t:t)*L,p=along(c,d),q=along(c,Math.min(L,d+.05)),o=along(c,Math.max(0,d-.05)),tx=q.x-o.x,ty=q.y-o.y,n=Math.hypot(tx,ty)||1;let nx=-ty/n,ny=tx/n;
