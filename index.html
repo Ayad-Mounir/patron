@@ -1874,6 +1874,7 @@ function mkNestRun(seq,COLS,ROWS,gap,gd){gd=gd||{};const occ=Array.from({length:
     fr=Math.max(fr,cx+mk.w+gap+1);right=Math.max(right,cx+mk.w);res.push({e,v,cx,cy})}
   return{res,len:right*NR}}
 async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return toast('لا توجد قطع للترتيب');
+  mkCalc();const prev={pos:items.map(it=>[it.x,it.y,it.r,it.m]),len:MK.len,bad:MK.bad.size,n:items.length};
   const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
   $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
   const seq=[],GD={};let tot=0;
@@ -1883,10 +1884,15 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
     seq.push({it,gid,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
   const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
   let best=null;
+  {const t0=Date.now();let sd=12345;const rnd=()=>(sd=(sd*1103515245+12345)&0x7fffffff)/0x7fffffff;
+   for(let k=0;k<12&&Date.now()-t0<3500;k++){const f=.15+.05*k,key=new Map(seq.map(e=>[e,e.area*(1+(rnd()-.5)*2*f)]));orders.push((a,b)=>key.get(b)-key.get(a))}}
   for(let o=0;o<orders.length;o++){$('mkinfo').textContent='جاري الترتيب… ('+(o+1)+'/'+orders.length+')';await new Promise(r=>setTimeout(r,20));
     const r=mkNestRun(seq.slice().sort(orders[o]),COLS,ROWS,gap,Object.assign({},GD));if(r&&(!best||r.len<best.len))best=r}
   if(!best){mkCalc();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
   best.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});
+  mkCalc();
+  // لا نقبل ترتيباً أطول (أو بتداخل) من الترتيب الحالي السليم
+  if(prev.bad===0&&prev.n===items.length&&(MK.len>=prev.len-1e-6||MK.bad.size>0)){items.forEach((it,i)=>{[it.x,it.y,it.r,it.m]=prev.pos[i]});mkChg();mkFit();mkDraw();return toast('الترتيب الحالي ('+f(prev.len)+' سم) أقصر من اللي قدر يلقاه البرنامج — بقى كما هو')}
   mkChg();mkFit();mkDraw();toast('تم الترتيب — الطول '+f(MK.len)+' سم، الاستغلال '+f(MK.use)+'%')}
 // ---------- نافذة المواصفات ----------
 function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('لا توجد قطع');const S=mkSpec(),D=mkData();
