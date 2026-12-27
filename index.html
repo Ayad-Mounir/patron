@@ -1852,7 +1852,7 @@ function mkGen(){const S=mkSpec(),out=[];
 function mkShelf(created){const D=mkData();mkCalc();let x0=MK.len>0?MK.len+1:0,cy=0,colW=0;created.forEach(it=>D.items.push(it));
   created.forEach(it=>{const w=mkWorld(it),bw=w.bb.x1-w.bb.x0,bh=w.bb.y1-w.bb.y0;if(cy>0&&cy+bh>D.fw){x0+=colW+.5;cy=0;colW=0}it.x+=x0-w.bb.x0;it.y+=cy-w.bb.y0;cy+=bh+.5;colW=Math.max(colW,bw)})}
 // ---------- الترتيب التلقائي (شبكة 0.5 سم، أسفل-يسار، مع احترام خط الاتجاه) ----------
-const NR=.5;
+let NR=.5;
 function mkMask(poly){const xs=poly.map(q=>q.x),ys=poly.map(q=>q.y),x0=Math.min(...xs),y0=Math.min(...ys),h=Math.ceil((Math.max(...ys)-y0)/NR)+1,w=Math.ceil((Math.max(...xs)-x0)/NR)+1,rows=[];
   for(let k=0;k<h;k++){const iv=[];for(const s of[0,.5,1]){const y=y0+(k+s)*NR+1e-7,X=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];if((a.y<=y)!==(b.y<=y))X.push(a.x+(y-a.y)*(b.x-a.x)/(b.y-a.y))}
       X.sort((p,q)=>p-q);for(let j=0;j+1<X.length;j+=2)iv.push([Math.max(0,Math.floor((X[j]-x0)/NR)),Math.min(w-1,Math.floor((X[j+1]-x0)/NR))])}
@@ -1860,7 +1860,10 @@ function mkMask(poly){const xs=poly.map(q=>q.x),ys=poly.map(q=>q.y),x0=Math.min(
   const order=[],seen=new Set(),add=k=>{k=Math.max(0,Math.min(h-1,k));if(!seen.has(k)){seen.add(k);order.push(k)}};add(h>>1);add(0);add(h-1);add(h>>2);add(h*3>>2);for(let k=0;k<h;k++)add(k);
   return{x0,y0,w,h,rows,order}}
 const mkDir=S=>S.dir||(S.r180===false?'one':'pc');
-function mkNestRun(seq,COLS,ROWS,gap,gd){gd=gd||{};const occ=Array.from({length:ROWS},()=>new Uint8Array(COLS)),pre=Array.from({length:ROWS},()=>new Uint16Array(COLS+1));let fr=0,right=0;const res=[];
+function mkNestRun(seq,COLS,ROWS,gap,gd,fixed){gd=gd||{};const occ=Array.from({length:ROWS},()=>new Uint8Array(COLS)),pre=Array.from({length:ROWS},()=>new Uint16Array(COLS+1));let fr=0,right=0;const res=[];
+  const put=(mk,cx,cy)=>{const touched=new Set();for(let k=0;k<mk.h;k++)for(let d=-gap;d<=gap;d++){const row=cy+k+d;if(row<0||row>=ROWS)continue;touched.add(row);for(const[a,b]of mk.rows[k])occ[row].fill(1,Math.max(0,cx+a-gap),Math.min(COLS,cx+b+gap+1))}
+    touched.forEach(row=>{const P=pre[row],O=occ[row];for(let c=0;c<COLS;c++)P[c+1]=P[c]+O[c]})};
+  if(fixed)for(const f of fixed){put(f.mask,f.cx,f.cy);fr=Math.max(fr,f.cx+f.mask.w+gap+1);right=Math.max(right,f.cx+f.mask.w)}
   for(const e of seq){let best=null;
     for(const v of e.vs){if(e.gid&&gd[e.gid]!=null&&v.f!==gd[e.gid])continue;const mk=v.mask;if(mk.h>ROWS)continue;
       let found=null;for(let cx=0;cx<=fr&&!found;cx++){if(cx+mk.w>COLS)break;for(let cy=0;cy+mk.h<=ROWS;cy++){let ok=true;const o=mk.order;
@@ -1868,14 +1871,25 @@ function mkNestRun(seq,COLS,ROWS,gap,gd){gd=gd||{};const occ=Array.from({length:
         if(ok){found={cx,cy};break}}}
       if(found){const sc=found.cx+mk.w;if(!best||sc<best.sc||(sc===best.sc&&found.cy<best.cy))best={v,cx:found.cx,cy:found.cy,sc}}}
     if(!best)return null;
-    const{v,cx,cy}=best,mk=v.mask,touched=new Set();if(e.gid&&gd[e.gid]==null)gd[e.gid]=v.f;
-    for(let k=0;k<mk.h;k++)for(let d=-gap;d<=gap;d++){const row=cy+k+d;if(row<0||row>=ROWS)continue;touched.add(row);for(const[a,b]of mk.rows[k])occ[row].fill(1,Math.max(0,cx+a-gap),Math.min(COLS,cx+b+gap+1))}
-    touched.forEach(row=>{const P=pre[row],O=occ[row];for(let c=0;c<COLS;c++)P[c+1]=P[c]+O[c]});
+    const{v,cx,cy}=best,mk=v.mask;if(e.gid&&gd[e.gid]==null)gd[e.gid]=v.f;
+    put(mk,cx,cy);
     fr=Math.max(fr,cx+mk.w+gap+1);right=Math.max(right,cx+mk.w);res.push({e,v,cx,cy})}
   return{res,len:right*NR}}
+// تحسين محلي: نُخرج القطع الأبعد يميناً ونعيد إدخالها في الفراغات المتاحة (بما فيها العرض الإضافي)
+async function mkImprove(seq,GD,COLS,ROWS,gap){const t0=Date.now();let improved=true;
+  while(improved&&Date.now()-t0<5000){improved=false;mkCalc();const cur=MK.len;$('mkinfo').textContent='تحسين الترتيب… '+f(cur)+' سم';await new Promise(r=>setTimeout(r,10));
+    const W=seq.map(e=>({e,w:mkWorld(e.it)})).sort((a,b)=>b.w.bb.x1-a.w.bb.x1);
+    for(const K of[1,2,3,4,6,9,13]){if(K>=W.length||improved||Date.now()-t0>5000)break;
+      const rem=W.slice(0,K).map(r=>r.e),fixed=W.slice(K).map(({e})=>{const m=mkMask(mkWorld(Object.assign({},e.it,{x:0,y:0})).poly);return{mask:m,cx:Math.round((e.it.x+m.x0)/NR),cy:Math.round((e.it.y+m.y0)/NR)}});
+      const save=seq.map(e=>[e.it.x,e.it.y,e.it.r]);
+      for(const ord of[(a,b)=>b.area-a.area,(a,b)=>0,(a,b)=>a.area-b.area]){const sq=rem.slice().sort(ord),r=mkNestRun(sq,COLS,ROWS,gap,Object.assign({},GD),fixed);
+        if(!r||r.len>=cur-.3)continue;
+        r.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});mkCalc();
+        if(!MK.bad.size&&MK.len<cur-.3){improved=true;break}
+        seq.forEach((e,i)=>{[e.it.x,e.it.y,e.it.r]=save[i]});mkCalc()}}}}
 async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return toast('لا توجد قطع للترتيب');
   mkCalc();const prev={pos:items.map(it=>[it.x,it.y,it.r,it.m]),len:MK.len,bad:MK.bad.size,n:items.length};
-  const ROWS=Math.floor(D.fw/NR),gap=Math.max(1,Math.round((D.gap==null?.5:D.gap)/NR));
+  NR=items.length<=40?.25:.5;const ROWS=Math.floor(D.fw/NR),gap=Math.max(0,Math.round((D.gap==null?.5:D.gap)/NR));
   $('mkinfo').textContent='جاري تحضير القطع…';await new Promise(r=>setTimeout(r,20));
   const seq=[],GD={};let tot=0;
   for(const it of items){const g=mkGeomOf(it);if(!g)continue;tot+=g.area;
@@ -1883,6 +1897,12 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
     if(gid&&GD[gid]==null)GD[gid]=Object.keys(GD).length%2;
     seq.push({it,gid,vs,area:g.area,bh:Math.max(...vs.map(v=>v.mask.h)),bw:Math.max(...vs.map(v=>v.mask.w))})}
   const COLS=Math.min(8000,Math.ceil((tot/D.fw*2.5+200)/NR)),orders=[(a,b)=>b.area-a.area,(a,b)=>Math.min(b.bh,b.bw)-Math.min(a.bh,a.bw)||b.area-a.area,(a,b)=>b.bw-a.bw||b.area-a.area];
+  // ترتيب إعادة الإدخال حسب مواقع القطع الحالية (يحافظ على بنية الترتيب الجيد ويستغل العرض الجديد)
+  {const bbs=new Map(seq.map(e=>{const w=mkWorld(e.it);return[e,w?w.bb:{x0:0,x1:0,y0:0,y1:0}]}));
+   orders.push((a,b)=>bbs.get(a).x0-bbs.get(b).x0||bbs.get(a).y0-bbs.get(b).y0);
+   orders.push((a,b)=>(bbs.get(a).x0+bbs.get(a).x1)-(bbs.get(b).x0+bbs.get(b).x1));
+   orders.push((a,b)=>bbs.get(a).x1-bbs.get(b).x1||bbs.get(a).y0-bbs.get(b).y0);
+   orders.push((a,b)=>bbs.get(a).x0-bbs.get(b).x0||bbs.get(b).y0-bbs.get(a).y0)}
   let best=null;
   {const t0=Date.now();let sd=12345;const rnd=()=>(sd=(sd*1103515245+12345)&0x7fffffff)/0x7fffffff;
    for(let k=0;k<12&&Date.now()-t0<3500;k++){const f=.15+.05*k,key=new Map(seq.map(e=>[e,e.area*(1+(rnd()-.5)*2*f)]));orders.push((a,b)=>key.get(b)-key.get(a))}}
@@ -1891,6 +1911,11 @@ async function mkNest(items){const D=mkData(),S=mkSpec();if(!items.length)return
   if(!best){mkCalc();return toast('تعذر الترتيب: القطع أكبر من عرض القماش')}
   best.res.forEach(({e,v,cx,cy})=>{e.it.r=v.r;e.it.x=cx*NR-v.mask.x0;e.it.y=cy*NR-v.mask.y0});
   mkCalc();
+  await mkImprove(seq,GD,COLS,ROWS,gap);
+  // نحاول أيضاً تحسين الترتيب الحالي نفسه، ونختار الأقصر من الاثنين
+  if(prev.bad===0&&prev.n===items.length){const A=items.map(it=>[it.x,it.y,it.r,it.m]),la=MK.bad.size?1e9:MK.len;
+    items.forEach((it,i)=>{[it.x,it.y,it.r,it.m]=prev.pos[i]});mkCalc();await mkImprove(seq,GD,COLS,ROWS,gap);mkCalc();const lb=MK.bad.size?1e9:MK.len;
+    if(la<lb)items.forEach((it,i)=>{[it.x,it.y,it.r,it.m]=A[i]});mkCalc()}
   // لا نقبل ترتيباً أطول (أو بتداخل) من الترتيب الحالي السليم
   if(prev.bad===0&&prev.n===items.length&&(MK.len>=prev.len-1e-6||MK.bad.size>0)){items.forEach((it,i)=>{[it.x,it.y,it.r,it.m]=prev.pos[i]});mkChg();mkFit();mkDraw();return toast('الترتيب الحالي ('+f(prev.len)+' سم) أقصر من اللي قدر يلقاه البرنامج — بقى كما هو')}
   mkChg();mkFit();mkDraw();toast('تم الترتيب — الطول '+f(MK.len)+' سم، الاستغلال '+f(MK.use)+'%')}
