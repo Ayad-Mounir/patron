@@ -1031,8 +1031,9 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pflip'&&PO){PO.sg=-PO.sg;render()}
   else if(a==='pclear'){PO=null;render()}
   else if(a==='pmode'){poMove=b.dataset.v==='m';render()}
-  else if(a==='par'&&PO){const l=LN(PO.id);if(!l)return;const o=PO.d;if(!(o>0))return toast('أدخل البعد (سم)');if(poMove){const dv=poDir(l),A=P(l.a),B=P(l.b);if(doc.lines.some(k=>k.v&&(k.a===l.a||k.b===l.a||k.a===l.b||k.b===l.b)))return toast('الخط متصل بمنحنى جربر — النقل غير متاح');snapshot();
-      A.x=rd(A.x+dv[0]*o);A.y=rd(A.y+dv[1]*o);B.x=rd(B.x+dv[0]*o);B.y=rd(B.y+dv[1]*o);poD=o;save();PO=null;render();toast('تم نقل الخط');return}
+  else if(a==='par'&&PO){const l=LN(PO.id);if(!l)return;const o=PO.d;if(!(o>0))return toast('أدخل البعد (سم)');if(poMove){const dv=poDir(l),A=P(l.a),B=P(l.b);const cvs=doc.lines.filter(k=>k.v&&k!==l&&(k.a===l.a||k.b===l.a||k.a===l.b||k.b===l.b)).map(k=>({k,abs:pts(k).slice(1,-1)}));snapshot();
+      A.x=rd(A.x+dv[0]*o);A.y=rd(A.y+dv[1]*o);B.x=rd(B.x+dv[0]*o);B.y=rd(B.y+dv[1]*o);
+      cvs.forEach(({k,abs})=>{const a=P(k.a),b=P(k.b),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;if(L2<1e-9)return;k.v=abs.map(q=>{const px=q.x-a.x,py=q.y-a.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]})});poD=o;save();PO=null;render();toast('تم نقل الخط');return}
     const R=offsetLine(l,o,poDir(l));if(R.err)return toast(R.err);snapshot();
     for(const q of R.segs){const nl=connect(ptAt(q.a.x,q.a.y).id,ptAt(q.b.x,q.b.y).id);if(nl&&q.Q)setCtrl(nl,q.a,q.Q,q.b)}
     poD=o;save();PO=null;render();toast(R.segs.length>1?'تم رسم الموازي ('+R.segs.length+' أجزاء)':'تم رسم الخط الموازي')}
