@@ -505,7 +505,7 @@ function extract(remove,opt){const ids=[...cutSel].filter(LN);const R=chain(ids)
   inner.clear();innerMode=0;if(remove){const rm=new Set(ids);doc.lines=doc.lines.filter(l=>!rm.has(l.id));clean()}
   if(opt&&opt.stay){cutSel=new Set();save();fit();return true}
   cutSel=new Set(ls);pcTool='move';mode='name';group='Piece';sheetOpen=true;save();fit();setTimeout(()=>fitPc(curPiece()),80);toast('تم قص القطعة — اكتب اسمها')}
-function pcMoveIds(pc){const ids=new Set(pcPtIds(pc));let poly=null;try{const q=loopSeq(pc.ls);poly=q&&cornersOf(q).poly}catch(e){}
+function pcMoveIds(pc){const ids=new Set(pcPtIds(pc));(pc.mp||[]).forEach(i=>ids.add(i));let poly=null;try{const q=loopSeq(pc.ls);poly=q&&cornersOf(q).poly}catch(e){}
   if(!poly||poly.length<3)return[...ids];const owned=new Set(PC().flatMap(p=>p.ls)),other=new Set(PC().filter(q=>q!==pc).flatMap(q=>pcPtIds(q)));
   const near=(p)=>{for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/L));if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<.06)return true}return false};
   const inside=p=>{if(near(p))return true;let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
