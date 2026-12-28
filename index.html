@@ -1005,6 +1005,7 @@ function renderSheet(){
         <div class="r">${fl('pmx','نقل X (سم)','0')}${fl('pmy','نقل Y (سم)','0')}${btn('pmv','نقل','on')}</div>
         <div class="r">${fl('pra','الزاوية (°)',f(pcAng))}${btn('prot','↺ تدوير','','l')}${btn('prot','↻ تدوير','','r')}</div>
         <div class="r">${btn('pflip','⇋ قلب أفقي','','x')}${btn('pflip','⇅ قلب عمودي','','y')}${btn('pdup','⧉ نسخ')}</div>
+        <div class="r">${btn('pcin','📌 نسخ المحيط كخط داخلي على القطعة تحتها')}</div>
         <div class="r">${btn('inmode','┄ شكل داخلي',innerMode===1?'on':'','1')}${btn('inmode','✂ تفريغ داخلي',innerMode===2?'on':'','2')}</div>${innerMode?'<div class="hint">اضغط على الشكل داخل القطعة لإضافته أو إزالته، ثم أطفئ الزر</div>':''}
         <div class="r">${btn('pdxf','⬇ DXF','on')}${btn('pgbz','⬇ ZIP جربر')}${btn('pexp','⬇ SVG')}${btn('pdel','🗑 حذف')}${btn('pclear','إلغاء')}</div>`}
     else h=`<div class="ttl">🧩 قص قطعة — اختر الخطوط بالتسلسل ↻ باتجاه عقارب الساعة</div>`+(ids.length?
@@ -1109,6 +1110,12 @@ $('sheet').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a
   else if(a==='pflip'){const pc=curPiece();if(pc){const bx=pcBox(pc),cx=(bx.x0+bx.x1)/2,cy=(bx.y0+bx.y1)/2;
     if(b.dataset.v==='x')pcXform(pc,q=>({x:2*cx-q.x,y:q.y}),h=>({x:-h.x,y:h.y}));else pcXform(pc,q=>({x:q.x,y:2*cy-q.y}),h=>({x:h.x,y:-h.y}));pc.ls.forEach(i=>{const l=LN(i);if(l.v)l.v=l.v.map(([u,w])=>[u,-w])});save()}}
   else if(a==='pdup'){const pc=curPiece();if(pc)dupPiece(pc)}
+  else if(a==='pcin'){const pc=curPiece();if(!pc)return;const src=mkCut(pc).main;if(!src.length)return toast('لا يوجد محيط');const bb=pcBox(pc),cen={x:(bb.x0+bb.x1)/2,y:(bb.y0+bb.y1)/2};
+    const inP=(q,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a1=poly[i],b1=poly[j];if((a1.y>q.y)!==(b1.y>q.y)&&q.x<(b1.x-a1.x)*(q.y-a1.y)/(b1.y-a1.y)+a1.x)c=!c}return c};
+    let tgt=null,ta=1e18;for(const p of PC()){if(p===pc||p.off)continue;let poly=null;try{const q=loopSeq(p.ls.filter(i=>{const l=LN(i);return l&&!l.s&&!l.i&&!l.g}));poly=q&&cornersOf(q).poly}catch(e){}if(!poly||poly.length<3)continue;if(!inP(cen,poly))continue;const b2=pcBox(p),ar=(b2.x1-b2.x0)*(b2.y1-b2.y0);if(ar<ta){ta=ar;tgt=p}}
+    if(!tgt)return toast('ضع القطعة فوق قطعة أخرى أولاً');snapshot();let n=0;
+    for(const l of src){const A=P(l.a),B=P(l.b),a2=ptAt(A.x,A.y).id,b2=ptAt(B.x,B.y).id;if(a2===b2)continue;const nl={id:doc.n++,a:a2,b:b2,i:1};if(l.h)nl.h={...l.h};if(l.v)nl.v=l.v.map(q=>[...q]);doc.lines.push(nl);tgt.ls.push(nl.id);n++}
+    MK.gc&&MK.gc.clear();save();render();toast('تم نسخ '+n+' خط داخل «'+tgt.name+'» — يبان فالماركر والتدريج')}
   else if(a==='pdxf'){const pc=curPiece();if(pc)exportDxf([pc])}
   else if(a==='pgbz'){const pc=curPiece();if(pc)exportGbZip([pc])}
   else if(a==='pexp'){const pc=curPiece();if(pc)dlSvg(svgOf([pcGeom(pc)]),pc.name)}
