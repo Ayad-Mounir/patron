@@ -156,7 +156,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 #sett .top h2{margin:0;flex:1;font-size:20px}#sett .top button{flex:none;min-height:44px;padding:0 14px}
 #sett h3{margin:4px 14px 0;font-size:15px}#sett .row{display:flex;gap:8px;padding:0 14px;flex:none}#sett .row button{flex:1;min-height:52px;padding:0 10px;background:#fff;color:#14213d;border:1.5px solid #d9dee7;border-radius:14px}
 #sett .row button.on{background:#14213d;color:#fff}#sett .note{margin:0 14px;color:#5b6579;font-size:13px}
-header #mdl,header #exp,header #zipx,header #gbz,header #shb,header #hsb,header #gvb{display:none!important}
+header #mdl,header #exp,header #zipx,header #gbz,header #shb{display:none!important}
 #tabs [data-sec=marker]{display:none!important}
 </style>
 </head>
@@ -2176,10 +2176,8 @@ function recGo(k){const r=(doc.mrec||[])[+k];if(!r)return;
     else toast('«'+r.n+'» إعداد خاص بجربر — محفوظ فقط، ما كيتفتحش هنا')}
 function showSett(on){const el=$('sett');el.style.display=on?'flex':'none';if(!on)return;
   el.innerHTML=`<div class="top"><h2>⚙️ الإعدادات</h2><button data-s="close">✕ رجوع</button></div>
-  <h3>العرض</h3><div class="row"><button data-s="hs" class="${hideSeam?'on':''}">🧵 ${hideSeam?'الخياطة مخفية':'الخياطة ظاهرة'}</button><button data-s="gv" class="${SZ.on?'on':''}">📏 ${SZ.on?'التدريج ظاهر':'التدريج مخفي'}</button></div>
-  <div class="row"><button data-s="fit">⊙ ملاءمة العرض</button></div>
-  `+(()=>{const q=t=>String(esc(t)).replace(/"/g,'&quot;');return `<h3>نوع الكرانات</h3>`+sttBlocks(q)})()+`
-  <h3>التطبيق</h3><div class="row"><button data-s="upd">🔄 تحديث التطبيق (مسح الكاش)</button></div><div class="note">الإصدار v83 — زر 🏠 فالأعلى كيرجعك للرئيسية</div>`}
+    `+(()=>{const q=t=>String(esc(t)).replace(/"/g,'&quot;');return `<h3>نوع الكرانات</h3>`+sttBlocks(q)})()+`
+  <h3>التطبيق</h3><div class="row"><button data-s="upd">🔄 تحديث التطبيق (مسح الكاش)</button></div><div class="note">الإصدار v85 — زر 🏠 فالأعلى كيرجعك للرئيسية</div>`}
 $('home').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const k=b.dataset.h;$('home').style.display='none';
   if(k==='draw'){setSec('draw');setTimeout(fit,60)}else if(k==='files')showModels(true);else if(k==='settings')showSett(true);else mkOpen().then(markMK)};
 $('sett').onclick=async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
