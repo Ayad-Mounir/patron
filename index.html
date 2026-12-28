@@ -1814,7 +1814,7 @@ function mkDraw(){if(!MK.open)return;const D=mkData(),V=MK.view,c=mkg;c.setTrans
     if(V.s>3){const cx=mx((w.bb.x0+w.bb.x1)/2),cy=my((w.bb.y0+w.bb.y1)/2);c.fillStyle='#123';c.font='600 11px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText(mkLabel(D.items[i]),cx,cy-9);
       if(w.g.hasGrain){const it=D.items[i],ang=(((it.r+w.g.ga*180/Math.PI)%180)+180)%180;if(Math.min(ang,180-ang)>1){c.fillStyle='#e8590c';c.fillText('⚠ خط الاتجاه',cx,cy+6)}}}});
   c.textBaseline='alphabetic'}
-function mkFit(){mkSize();const D=mkData(),L=Math.max(MK.len||0,60)+10;MK.view.s=Math.min(MK.cw/(L+6),(MK.ch-20)/(D.fw+6));MK.view.ox=10;MK.view.oy=MK.ch-10-(MK.ch-20-D.fw*MK.view.s)/2}
+function mkFit(){mkSize();const D=mkData();try{mkCalc()}catch(e){}let y0=0,y1=D.fw,x1=Math.max(MK.len||0,60);(MK.W||[]).forEach(w=>{if(w){y0=Math.min(y0,w.bb.y0);y1=Math.max(y1,w.bb.y1);x1=Math.max(x1,w.bb.x1)}});const L=x1+10,Hh=y1-y0;MK.view.s=Math.min(MK.cw/(L+6),(MK.ch-20)/(Hh+6));MK.view.ox=10;MK.view.oy=MK.ch-10-(MK.ch-20-Hh*MK.view.s)/2+y0*MK.view.s}
 // ---------- تغييرات ----------
 const mkSnap=()=>{MK.undo.push(JSON.stringify(mkData()));if(MK.undo.length>60)MK.undo.shift()};
 const mkChg=()=>{mkCalc();save();mkDraw();mkBtns()};
@@ -1966,7 +1966,7 @@ $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;c
   if(a==='allm'){ps.forEach(p=>{S.pc[p.id].q=1});if(!SIZES.some(z=>S.sz[z.t]>0))S.sz[BT()]=1}
   S.dir=$('mkdir').value;S.r180=S.dir!=='one';const gv=parseFloat($('mkgap').value);D.gap=gv>=0?gv:.5;
   if(a==='ok'||a==='auto'||a==='allm'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
-    if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}}};
+    if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;if(a==='allm'){D.mag=false;mkMagUI();toast('كل القطع ظاهرة — الحركة حرة (المغناطيس متوقف). زر المغناطيس كيرجعو')}mkChg();mkFit();mkDraw()}}};
 // ---------- PLT (HPGL، 40 وحدة = 1 مم) ----------
 function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('الماركر فارغ');if(MK.bad.size&&!confirm('⚠ هناك قطع متداخلة أو خارج القماش. تصدير على كل حال؟'))return;
   const U=v=>Math.round(v*400),o=['IN','SP1','LT'];
