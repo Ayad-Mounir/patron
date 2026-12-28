@@ -370,9 +370,10 @@ function draw(){
   const cs=mode==='piece'?new Set([...cutSel].filter(LN)):null;
   const badSet=mode==='piece'&&cutRes&&cutRes.bad?new Set(cutRes.bad.map(i=>[...cutSel].filter(LN)[i])):null;
   if(mode==='piece'&&cutRes&&cutRes.C){g.fillStyle=v('sel');g.globalAlpha=.13;g.beginPath();cutRes.C.poly.forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.closePath();g.fill();g.globalAlpha=1}
+  const apc=PC().find(p=>p.id===actPc&&!p.off)||curPiece(),act=new Set(apc&&PC().length>1?apc.ls:[]);
   const sew=sewSet(),fold=new Set(PC().map(p=>p.mir).filter(Boolean));doc.lines.forEach(l=>{if(l.s&&fold.has(l.of))fold.add(l.id)});
   for(const l of doc.lines){if(hidden(l))continue;const a=P(l.a),b=P(l.b),on=sel&&sel.t==='l'&&sel.id===l.id,inP=pc&&pc.has(l.id),cl=cs&&cs.has(l.id),bd=badSet&&badSet.has(l.id);
-    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:1.8;g.beginPath();const c=pts(l);const it0=l.i||inner.get(l.id),it=it0===3?0:it0;if(l.g)g.lineWidth=1;if((sew.has(l.id)&&!it)||fold.has(l.id))g.setLineDash([10,6]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+    g.strokeStyle=bd?'#dc2626':on||inP||cl?v('sel'):act.has(l.id)?'#ffe066':v('ink');g.globalAlpha=inP&&!on?.55:1;g.lineWidth=on?3:cl?3.4:inP?2.6:act.has(l.id)&&!l.g?2.6:1.8;g.beginPath();const c=pts(l);const it0=l.i||inner.get(l.id),it=it0===3?0:it0;if(l.g)g.lineWidth=1;if((sew.has(l.id)&&!it)||fold.has(l.id))g.setLineDash([10,6]);if(it){g.strokeStyle=it===2?'#b91c1c':'#0a3d91';if(it===1)g.setLineDash([6,4])}c.forEach((p,i)=>g[i?'lineTo':'moveTo'](sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);g.globalAlpha=1;
     if(l.g){const e=c[c.length-1],q=c[0],an=Math.atan2(sy(e.y)-sy(q.y),sx(e.x)-sx(q.x)),X=sx(e.x),Y=sy(e.y);for(const[X2,Y2,a2]of[[X,Y,an],[sx(q.x),sy(q.y),an+Math.PI]]){g.beginPath();g.moveTo(X2-10*Math.cos(a2-.45),Y2-10*Math.sin(a2-.45));g.lineTo(X2,Y2);g.lineTo(X2-10*Math.cos(a2+.45),Y2-10*Math.sin(a2+.45));g.closePath();g.stroke()}}
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
@@ -527,6 +528,7 @@ function phit(X,Y){const pc=curPiece();if(!pc)return{k:'pan'};
     for(const i of pc.ls){const l=LN(i);if(l.v)continue;const A=P(l.a),B=P(l.b),h=l.h||{x:0,y:0},d=Math.hypot(sx((A.x+B.x)/2+h.x)-X,sy((A.y+B.y)/2+h.y)-Y);if(d<26&&d<bd){bd=d;best={k:'pe',id:l.id}}}
     return best||{k:'pan'}}
   const b=pcBox(pc),x=wx(X),y=wy(Y);return b&&x>=b.x0-.5&&x<=b.x1+.5&&y>=b.y0-.5&&y<=b.y1+.5?{k:'pm'}:{k:'pan'}}
+let actPc=null;
 function pickPiece(X,Y){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(own)return own;const x=wx(X),y=wy(Y);
   return PC().map(p=>({p,b:pcBox(p)})).filter(({b})=>b&&x>=b.x0&&x<=b.x1&&y>=b.y0&&y<=b.y1).sort((m,n)=>m.b.w*m.b.h-n.b.w*n.b.h).map(m=>m.p)[0]}
 let mirOpen=false,seamIds=[],lastTap=null,innerMode=0;
@@ -839,7 +841,7 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
   else if(x==='del'){if(window._dm!==id){window._dm=id;b.textContent='⚠ تأكيد الحذف';b.style.cssText='background:#dc2626;color:#fff;width:auto;padding:0 10px';clearTimeout(window._dmt);window._dmt=setTimeout(()=>{window._dm=null;showModels(true)},4000);return}window._dm=null;const last=meta.list.length===1;dropModel(id);showModels(true);toast(last?'تم الحذف — بقا موديل فارغ جديد (ضروري يبقى موديل واحد)':'تم حذف الموديل')}
   else if(x==='pvis'){const pc=PC()[+b.dataset.i];if(pc){pc.off=pc.off?0:1;save();showModels(true)}}
   else if(x==='pall'){PC().forEach(p=>p.off=b.dataset.v==='1'?0:1);save();showModels(true);render()}
-  else{const pc=PC()[+b.dataset.i];if(pc.off){pc.off=0;save()}showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+  else{const pc=PC()[+b.dataset.i];actPc=pc.id;if(pc.off){pc.off=0;save()}showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
 $('models').oninput=e=>{if(e.target.id==='newm'){const v=e.target.value,c=v.replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'');if(v!==c)e.target.value=c}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),own=h&&PC().find(p=>p.ls.includes(h.id));if(own&&!h.i&&!h.g&&!h.s){cutSel=new Set(own.ls);sside=h.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
@@ -1154,6 +1156,7 @@ cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const[X,Y]=xy(e);ptrs.set(
   drag.moved=true;if(drag.kind!=='pan'){dragMove(X,Y);draw();sync()}else{view.ox=drag.ox+X-drag.X;view.oy=drag.oy+Y-drag.Y;draw()}};
 cv.onpointerup=e=>{const[X,Y]=xy(e);ptrs.delete(e.pointerId);if(pinch){if(!ptrs.size)pinch=null;return}
   if(!drag)return;const d=drag;drag=null;
+  if(!d.moved&&mode!=='draw'){const hp=pickPiece(X,Y);if(hp&&actPc!==hp.id){actPc=hp.id;requestAnimationFrame(()=>draw())}}
   if(d.kind==='mv'&&d.pre){resnapAnc();BL=null}
   if(!d.moved){const now=Date.now();
     if(lastTap&&now-lastTap.t<350&&Math.hypot(X-lastTap.X,Y-lastTap.Y)<35){const on=!document.body.classList.contains('full');
