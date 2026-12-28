@@ -539,7 +539,8 @@ const setFull=on=>{document.body.classList.toggle('full',on);if(on)toast('تحر
 const nearPt=(q,c)=>c.some((b,i)=>{if(!i)return false;const a=c[i-1],dx=b.x-a.x,dy=b.y-a.y,u=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(q.x-a.x-u*dx,q.y-a.y-u*dy)<.05});
 function touches(m,n){const a=pts(m),b=pts(n);if(nearPt(a[0],b)||nearPt(a[a.length-1],b)||nearPt(b[0],a)||nearPt(b[b.length-1],a))return true;
   for(let i=1;i<a.length;i++)for(let j=1;j<b.length;j++){const x=isect(a[i-1],a[i],b[j-1],b[j]);if(x&&x.t>=0&&x.t<=1&&x.u>=0&&x.u<=1)return true}return false}
-function withDrawn(ids){const set=new Set(ids),owned=new Set(PC().flatMap(p=>p.ls));for(let more=true;more;){more=false;for(const l of doc.lines)if(!set.has(l.id)&&!owned.has(l.id)&&[...set].some(i=>touches(LN(i),l))){set.add(l.id);more=true}}return[...set]}
+function withDrawn(ids){const set=new Set(ids),owned=new Set(PC().flatMap(p=>p.ls)),foreign=new Set();PC().forEach(p=>p.ls.forEach(i=>{if(set.has(i))return;const l=LN(i);if(l){foreign.add(l.a);foreign.add(l.b)}}));
+  for(let more=true;more;){more=false;for(const l of doc.lines)if(!set.has(l.id)&&!owned.has(l.id)&&!foreign.has(l.a)&&!foreign.has(l.b)&&[...set].some(i=>touches(LN(i),l))){set.add(l.id);more=true}}return[...set]}
 function freeStart(X,Y){const l=hitLn(X,Y),pc=pickPiece(X,Y),ids=pc?withDrawn(pc.ls):l?withDrawn([...piece(l)]):null;if(!ids)return null;
   return[...new Set(ids.flatMap(i=>[LN(i).a,LN(i).b]))]}
 function freeMove(X,Y){if(!drag.pre){drag.pre=true;snapshot();drag.pts=drag.ids.map(id=>{const q=P(id);return{id,x:q.x,y:q.y}})}
