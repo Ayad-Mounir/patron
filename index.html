@@ -182,7 +182,7 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
     <button id="mkmag" title="مغناطيس">🧲</button><button id="mkopen">📂 PLT</button><input type="file" id="mkplt" accept=".plt,.hpgl,.hgl,.txt,.prn" hidden><button data-k="plt" class="pri" onclick="mkAct('plt')">PLT ⬇</button></div>
   <div id="mkinfo"></div>
   <canvas id="mkc"></canvas>
-  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="multi" id="mkmulti">☑ تحديد</button><button data-k="todraw">✂ للرسم</button><button data-k="del">🗑</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
+  <div id="mkbar"><button data-k="add">＋ قطع</button><button data-k="auto">✨ ترتيب</button><button data-k="r180">⟲ 180°</button><button data-k="r90">⟲ 90°</button><button data-k="mir">↔ مرآة</button><button data-k="dup">⧉ نسخ</button><button data-k="multi" id="mkmulti">☑ تحديد</button><button data-k="todraw">✂ للرسم</button><button data-k="del">🗑</button><button data-k="msave">💾</button><button data-k="undo">↶</button><button data-k="fit">⊙</button></div>
   <div id="mkadd"></div>
 </div>
 
@@ -363,7 +363,7 @@ function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
     const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
 let SOLO=false;
 function draw(){
-  migInner();reseamAll();if(hideSeam)origCut=findOrigCut();
+  refreshOff();migInner();reseamAll();if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
   const pc=mode==='del'&&sel&&sel.t==='l'&&LN(sel.id)?piece(LN(sel.id)):null;
@@ -377,7 +377,7 @@ function draw(){
     const L=plen(c),m=along(c,L/2),mx=sx(m.x),my=sy(m.y),t=f(L);g.font='600 11px system-ui';const w=g.measureText(t).width+6;
     if((L*view.s<40||l.g)&&!on)continue;g.fillStyle=v('bg');g.fillRect(mx-w/2,my-8,w,16);g.fillStyle=on||cl?v('sel'):v('mute');g.textAlign='center';g.textBaseline='middle';g.fillText(t,mx,my)}
   drawMir(v);
-  for(const p of PC()){const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';const gl=p.ls.map(LN).find(l=>l&&l.g),a=gl&&P(gl.a),z=gl&&P(gl.b);g.fillText(p.name,gl?sx((a.x+z.x)/2):sx((b.x0+b.x1)/2),gl?sy((a.y+z.y)/2)+12:sy((b.y0+b.y1)/2))}
+  for(const p of PC()){if(p.off)continue;const b=pcBox(p);if(!b)continue;g.fillStyle=v('acc');g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';const gl=p.ls.map(LN).find(l=>l&&l.g),a=gl&&P(gl.a),z=gl&&P(gl.b);g.fillText(p.name,gl?sx((a.x+z.x)/2):sx((b.x0+b.x1)/2),gl?sy((a.y+z.y)/2)+12:sy((b.y0+b.y1)/2))}
   if(mode==='piece'){
     const cp=curPiece();
     if(!cp)[...cutSel].filter(LN).forEach((id,i)=>{const c=pts(LN(id)),m=along(c,plen(c)*.3),X=sx(m.x),Y=sy(m.y);g.fillStyle=v('sel');g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.fillStyle='#fff';g.font='700 12px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(String(i+1),X,Y)});
@@ -404,14 +404,15 @@ function draw(){
   if(mode==='trim'&&pend&&LN(pend.id)){const l=LN(pend.id),p=P(l[pend.end]);g.strokeStyle='#dc2626';g.lineWidth=3;g.beginPath();g.arc(sx(p.x),sy(p.y),13,0,7);g.stroke();if(pend.cl&&LN(pend.cl)){g.strokeStyle='#16a34a';g.lineWidth=4;g.beginPath();pts(LN(pend.cl)).forEach((q,i)=>g[i?'lineTo':'moveTo'](sx(q.x),sy(q.y)));g.stroke();if(pend.cx){g.fillStyle='#16a34a';g.beginPath();g.arc(sx(pend.cx.x),sy(pend.cx.y),9,0,7);g.fill()}}}
   drawPds(v);drawTools(v);
   const onlyGrain=new Set();doc.lines.forEach(l=>{if(l.g){onlyGrain.add(l.a);onlyGrain.add(l.b)}});doc.lines.forEach(l=>{if(!l.g){onlyGrain.delete(l.a);onlyGrain.delete(l.b)}});
-  const onlySeam=new Set();if(hideSeam){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
+  const onlySeam=new Set();if(hideSeam||OFFS.size){doc.lines.forEach(l=>{if(hidden(l)){onlySeam.add(l.a);onlySeam.add(l.b)}});doc.lines.forEach(l=>{if(!hidden(l)){onlySeam.delete(l.a);onlySeam.delete(l.b)}})}
   const HID=smoothPts();
   const solo=mode==='point'&&psub==='move'&&psel;
   for(const p of doc.pts){if(solo)break;if(onlySeam.has(p.id)||mode!=='point'&&onlyGrain.has(p.id))continue;if(mode!=='point'&&HID.has(p.id)&&!(sel&&sel.t==='p'&&sel.id===p.id))continue;const on=sel&&sel.t==='p'&&sel.id===p.id;g.fillStyle=on?v('sel'):v('acc');g.beginPath();g.arc(sx(p.x),sy(p.y),on?8:5,0,7);g.fill()}
 }
 function resize(){const r=cv.getBoundingClientRect(),k=devicePixelRatio||1,first=!(W>50&&H>50)&&r.width>50&&r.height>50;if(W&&H){view.ox+=(r.width-W)/2;view.oy+=(r.height-H)/2}W=r.width;H=r.height;cv.width=W*k;cv.height=H*k;g.setTransform(k,0,0,k,0,0);if(first&&typeof doc!=='undefined'&&doc.pts&&doc.pts.length)fit();else draw()}
 function fit(){if(ensureGrains())save();if(!(W>50&&H>50)){setTimeout(()=>{resize();if(W>50&&H>50)fit()},120);return}if(!doc.pts.length){view={ox:30,oy:H-40,s:14};return draw()}
-  const xs=doc.pts.map(p=>p.x),ys=doc.pts.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  refreshOff();const vp=new Set();doc.lines.forEach(l=>{if(!OFFS.has(l.id)){vp.add(l.a);vp.add(l.b)}});const PPf=doc.pts.filter(p=>vp.has(p.id)),PPs=PPf.length?PPf:doc.pts;
+  const xs=PPs.map(p=>p.x),ys=PPs.map(p=>p.y),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   view.s=Math.max(.5,Math.min(40,Math.min((W-60)/Math.max(x1-x0,10),(H-80)/Math.max(y1-y0,10))));
   view.ox=W/2-(x0+x1)/2*view.s;view.oy=H/2+(y0+y1)/2*view.s;draw()}
 
@@ -566,7 +567,8 @@ function findOrigCut(){const out=new Set();for(const pc of PC()){const rest=new 
         for(let k=0;k<=m&&ok;k++){const p=along(c,L*k/m);let d=1e9;for(const sg of cut)d=Math.min(d,dSeg(p,sg));if(d>3)ok=false}
         if(ok)out.add(l.id)}}}
   return out}
-const hidden=l=>hideSeam&&(!!l.s||origCut.has(l.id));
+let OFFS=new Set();function refreshOff(){OFFS=new Set();for(const p of doc.pieces||[])if(p.off)p.ls.forEach(i=>OFFS.add(i))}
+const hidden=l=>OFFS.has(l.id)||hideSeam&&(!!l.s||origCut.has(l.id));
 function setHide(v){origCut=findOrigCut();if(v&&!origCut.size&&!doc.lines.some(l=>l.s))return toast('لا يوجد خط خياطة لإخفائه');hideSeam=v;hsMark();try{localStorage.setItem('patron-hs',v?'1':'0')}catch(e){}sside=null;toast(v?'الخياطة مخفية':'الخياطة ظاهرة')}
 const hsMark=()=>{const b=$('hsb');if(!b)return;b.style.background=hideSeam?'#ffe066':'';b.style.opacity=hideSeam?'1':'.6';b.title=hideSeam?'الخياطة مخفية — اضغط للإظهار':'الخياطة ظاهرة — اضغط للإخفاء'};
 function nearT(c,q){let best=1e9,at=0,run=0;for(let i=1;i<c.length;i++){const p=c[i-1],dx=c[i].x-p.x,dy=c[i].y-p.y,n=Math.hypot(dx,dy),u=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(n*n||1))),e=Math.hypot(q.x-p.x-u*dx,q.y-p.y-u*dy);if(e<best){best=e;at=run+u*n}run+=n}return run?at/run:0}
@@ -818,7 +820,7 @@ function showModels(on){const el=$('models');el.style.display=on?'flex':'none';i
   <div class="row"><button data-x="save" class="on">💾 حفظ التعديلات</button><button data-x="opn">📂 فتح ملف جربر</button></div>
   <div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
   +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
-  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?PC().map((p,i)=>`<div class="row"><button data-x="piece" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
+  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?'<div class="row"><button data-x="pall" data-v="1">👁 إظهار الكل</button><button data-x="pall" data-v="0">🚫 إخفاء الكل</button></div>'+PC().map((p,i)=>`<div class="row"><button data-x="pvis" data-i="${i}" style="flex:none;width:52px;${p.off?'opacity:.45':''}">${p.off?'🚫':'👁'}</button><button data-x="piece" data-i="${i}" style="${p.off?'opacity:.55':''}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
   +`<h3>نوع الكرانات</h3><div class="row" style="flex-wrap:wrap">`+NTY.map(t=>`<button data-x="nty" data-t="${t[0]}" class="${ntyNow()===t[0]?'on':''}" style="width:auto;padding:0 14px;min-height:40px">${t[1]}</button>`).join('')+`</div>`
   +(()=>{const R=doc.mrec||[];const ks=[...new Set(R.map(r=>r.t))].filter(t=>t===23||t===9).sort((a,b)=>a-b);if(!ks.length)return'';
     return`<h3>محتوى الموديل</h3>`+ks.map(t=>`<div style="margin:6px 0"><div style="font-weight:700;font-size:13px;opacity:.7">${GB_KIND[t]}</div>`+R.filter(r=>r.t===t).map(r=>`<div class="row"><button data-x="rec" data-k="${R.indexOf(r)}" style="flex:1;text-align:start;padding:8px 10px"><bdi>${q(r.n)}</bdi>${r.s?` — <bdi>${q(r.s.join(' '))}</bdi>`:''}${r.w?` — عرض <bdi>${r.w}</bdi> سم · طول أقصى <bdi>${r.l}</bdi> سم · مستعمل <bdi>${r.u}</bdi>`:''}</button></div>`).join('')+'</div>').join('')})()}
@@ -835,7 +837,9 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
     else toast('«'+r.n+'» إعداد خاص بجربر — محفوظ فقط، ما كيتفتحش هنا')}
   else if(x==='ren'){const n=mName(prompt('اسم الموديل (إنجليزي فقط)',m.name));if(!n)return;if(meta.list.some(k=>k!==m&&k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');m.name=n;saveMeta();showModels(true)}
   else if(x==='del'){if(window._dm!==id){window._dm=id;b.textContent='⚠ تأكيد الحذف';b.style.cssText='background:#dc2626;color:#fff;width:auto;padding:0 10px';clearTimeout(window._dmt);window._dmt=setTimeout(()=>{window._dm=null;showModels(true)},4000);return}window._dm=null;const last=meta.list.length===1;dropModel(id);showModels(true);toast(last?'تم الحذف — بقا موديل فارغ جديد (ضروري يبقى موديل واحد)':'تم حذف الموديل')}
-  else{const pc=PC()[+b.dataset.i];showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+  else if(x==='pvis'){const pc=PC()[+b.dataset.i];if(pc){pc.off=pc.off?0:1;save();showModels(true)}}
+  else if(x==='pall'){PC().forEach(p=>p.off=b.dataset.v==='1'?0:1);save();showModels(true);render()}
+  else{const pc=PC()[+b.dataset.i];if(pc.off){pc.off=0;save()}showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
 $('models').oninput=e=>{if(e.target.id==='newm'){const v=e.target.value,c=v.replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'');if(v!==c)e.target.value=c}};
 $('mdl').onclick=$('mname').onclick=()=>showModels(true);
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),own=h&&PC().find(p=>p.ls.includes(h.id));if(own&&!h.i&&!h.g&&!h.s){cutSel=new Set(own.ls);sside=h.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
@@ -1224,15 +1228,21 @@ function gbBaseLines(pc){const ls=pc.ls.map(LN).filter(Boolean),cut=()=>pc.ls.ma
         k.b=n.id;doc.lines.push(nl);const i=pc.ls.indexOf(k.id);pc.ls.splice(i+1,0,nl.id);return n.id}}
     return id};
   for(const l of cand){l.i=0;l.bi=1;l.a=attach(l.a);l.b=attach(l.b)}return cand.length}
+function pickPieces(names){return new Promise(res=>{const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99;background:#000a;display:flex;align-items:center;justify-content:center';
+  d.innerHTML='<div style="background:#fff;color:#111;border-radius:14px;width:min(92vw,420px);max-height:84vh;display:flex;flex-direction:column;padding:12px;gap:8px"><b>اختر القطع اللي تبان فالرسم ('+names.length+')</b><div style="display:flex;gap:6px"><button data-p="all" style="flex:1;min-height:40px">الكل</button><button data-p="none" style="flex:1;min-height:40px">لا شيء</button></div><div style="overflow:auto;flex:1">'
+   +names.map((n,i)=>'<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px"><input type="checkbox" data-i="'+i+'" checked style="width:22px;height:22px"><bdi>'+esc(n)+'</bdi></label>').join('')
+   +'</div><div style="font-size:12px;opacity:.7">القطع غير المختارة كتبقى فالموديل وكتبان فالماركر، وتقدر تظهرها من 📁 قائمة الموديلات</div><button data-p="ok" style="min-height:46px;background:#0b4f47;color:#fff;border-radius:10px;font-size:16px">فتح</button></div>';
+  document.body.appendChild(d);d.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const cb=[...d.querySelectorAll('input')];if(b.dataset.p==='all')cb.forEach(c=>c.checked=true);else if(b.dataset.p==='none')cb.forEach(c=>c.checked=false);else{d.remove();res(new Set(cb.filter(c=>c.checked).map(c=>+c.dataset.i)))}}})}
 async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(const file of files){const buf=await file.arrayBuffer();
     if(/\.zip$/i.test(file.name)){const z='z'+Date.now()+Math.random().toString(36).slice(2,6);await keepZip(z,{name:file.name,buf});
       for(const x of zipDir(buf).es){const u8=new Uint8Array(await readEntry(x)),g=gerberPiece(u8);if(g){g.z=z;g.rec=x.name;found.push(g)}else{const m=gerberMarker(u8);if(m)mkDefs.push(m);const r=gerberInfo(u8);if(r)recs.push(r)}}}
     else{const g=gerberPiece(new Uint8Array(buf));if(g)found.push(g)}}
   if(!found.length)return toast('لم أجد قطعاً في هذا الملف');
+  let selP=null;if(found.length>1)selP=await pickPieces(found.map(g=>g.name||'؟'));
   const title=files[0].name.replace(/\.(zip|tmp)$/i,'').replace(/^[0-9a-f]{8}-/,'');
   {let t=mName(title);if(!/[A-Za-z]/.test(t))t='MODEL-'+t;t=t.replace(/-$/,'');let b=t,q=2;while(meta.list.some(k=>k.name.toLowerCase()===t.toLowerCase()))t=b.slice(0,26)+'-'+(q++);if(doc.lines.length)newModel(t);else if(/^MODEL-\d+$/.test(curModel().name)){curModel().name=t;saveMeta()}}
   showModels(false);snapshot();if(recs.length){doc.mrec=(doc.mrec||[]).filter(k=>!recs.some(r=>r.t===k.t&&r.n===k.n)).concat(recs);for(const r of recs)if(r.s&&!stAll().some(z=>z.n===r.n)){STU.push({n:r.n,s:r.s,b:r.b});stSaveU()}}if(mkDefs.length){const cur=(doc.mkdefs||[]).filter(m=>!mkDefs.some(n=>n.name===m.name));doc.mkdefs=cur.concat(mkDefs)}let x=isFinite(rightEdge())?rightEdge():0,y=0,rowH=0,x0=x;
-  for(const pc of found){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
+  for(const [fi,pc] of found.entries()){const all=pc.segs.flatMap(s=>s.pt),mx=Math.min(...all.map(q=>q.x)),my=Math.min(...all.map(q=>q.y)),w=Math.max(...all.map(q=>q.x))-mx,h=Math.max(...all.map(q=>q.y))-my;
     if(x>x0&&x+w-x0>320){x=x0;y-=rowH+8;rowH=0}
     let foldId=0;const map=[],ref=(q,r)=>map.push({...r,X:q.X,Y:q.Y}),at=q=>{const t=ptAt(q.x-mx+x,q.y-my-h+y);if(q.n!==65535&&q.n!==0)t.gp=1;return t.id},ls=[];
     const splitSegs=segs=>segs.flatMap(s=>{const P_=s.pt,n=P_.length;if(n<3||s.grain||s.fold)return[s];const ni=n-2,ang=i=>{const a=P_[i-1],b=P_[i],c=P_[i+1],u=Math.atan2(b.y-a.y,b.x-a.x),w=Math.atan2(c.y-b.y,c.x-b.x);let d=Math.abs(w-u);if(d>Math.PI)d=2*Math.PI-d;return d};
@@ -1243,8 +1253,8 @@ async function importGerber(files){try{const found=[],mkDefs=[],recs=[];for(cons
       if(s.pt.length>2&&L2>1e-6)l.v=s.pt.slice(1,-1).map(q=>{const px=q.x-mx+x-A.x,py=q.y-my-h+y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]});
       doc.lines.push(l);ls.push(l.id);ref(s.pt[0],{p:a});ref(s.pt[s.pt.length-1],{p:b});if(l.v)s.pt.slice(1,-1).forEach((q,i)=>ref(q,{l:l.id,i}))}
     for(const r of map){const q=livePoint(r);r.x=q.x;r.y=q.y}
-    doc.pn=(doc.pn||0)+1;{const npc={id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined};PC().push(npc);try{gbBaseLines(npc)}catch(e){}}x+=w+8;rowH=Math.max(rowH,h)}
-  mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast('تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
+    doc.pn=(doc.pn||0)+1;{const npc={id:doc.n++,name:pc.name||('قطعة '+doc.pn),ls,off:selP&&!selP.has(fi)?1:undefined,mir:foldId||undefined,gb:pc.z?{z:pc.z,rec:pc.rec,map}:undefined};PC().push(npc);try{gbBaseLines(npc)}catch(e){}}x+=w+8;rowH=Math.max(rowH,h)}
+  mode='mv';sheetOpen=false;cutSel=new Set();save();render();fit();toast(selP?'تم فتح '+selP.size+' من '+found.length+' قطعة':'تم فتح '+found.length+' قطعة')}catch(e){toast('تعذر فتح الملف: '+e.message)}}
 
 $('file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)importGerber(f)};
 
@@ -1815,6 +1825,7 @@ function mkAct(k){const D=mkData(),it=D.items[MK.sel];
   if(k==='mall'){MK.mm=true;MK.multi=new Set(D.items.map((_,i)=>i));mkBtns();mkDraw();return}
   if(k==='fit'){mkFit();mkDraw();return}
   if(k==='undo'){const s=MK.undo.pop();if(!s)return toast('لا شيء للتراجع');doc.mk=JSON.parse(s);MK.sel=-1;mkChg();return}
+  if(k==='msave'){const D=mkData();if(!D.items.length)return toast('الماركر فارغ');mkCalc();const L=doc.mks=doc.mks||[];const nm=prompt('اسم الماركر',MK.cur||('ماركر '+(L.length+1)));if(!nm||!nm.trim())return;const e={name:nm.trim(),at:Date.now(),len:Math.round((MK.len||0)*10)/10,mk:JSON.parse(JSON.stringify(D))},i=L.findIndex(m=>m.name===e.name);if(i>=0)L[i]=e;else L.push(e);MK.cur=e.name;save();toast('تم حفظ الماركر «'+e.name+'» فمجلد الموديل ✔');return}
   if(k==='add')return mkShowAdd();
   if(k==='auto'){mkSnap();return mkNest(D.items)}
   if(k==='plt')return mkPlt();
@@ -1933,11 +1944,12 @@ function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('ل
   box.innerHTML='<div class="gh"><b>🧩 مواصفات الماركر</b><button data-a="x" style="min-width:44px;min-height:40px">✕</button></div>'
    +'<div class="gl">المقاسات (عدد الطبقات/الأطقم لكل مقاس)</div>'+SIZES.map((z,i)=>'<div class="mkr"><i style="width:12px;height:12px;border-radius:50%;background:'+z.c+';border:1px solid #0005"></i><span>'+szEsc(z.n)+(Math.abs(z.t-BT())<1e-9?' (أساسي)':'')+'</span><button data-a="sm" data-i="'+i+'">−</button><b id="sq'+i+'">'+(S.sz[z.t]||0)+'</b><button data-a="sp" data-i="'+i+'">+</button></div>').join('')
    +((doc.mkdefs||[]).length?'<div class="gl" style="margin-top:8px">ماركرات جاهزة من ملف جربر (تملأ القطع والكميات)</div><div class="ga" style="flex-wrap:wrap">'+doc.mkdefs.map((m,i)=>'<button data-a="mdef" data-i="'+i+'">'+esc(m.name)+' ('+m.items.length+')</button>').join('')+'</div>':'')
+   +((doc.mks||[]).length?'<div class="gl" style="margin-top:8px">ماركرات محفوظة فهاد الموديل</div>'+doc.mks.map((m,i)=>'<div class="mkr"><span><bdi>'+esc(m.name)+'</bdi> — '+m.mk.items.length+' قطعة'+(m.len?' — '+m.len+' سم':'')+'</span><button data-a="mld" data-i="'+i+'">📂 فتح</button><button data-a="mrm" data-i="'+i+'">🗑</button></div>').join(''):'')
    +'<div class="gl" style="margin-top:8px">القطع (عدد النسخ في الطقم الواحد)</div>'
    +ps.map((p,i)=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});return'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="pr" data-i="'+i+'" id="pr'+i+'" style="font-size:13px;min-width:70px;'+(e.pair?'background:#7c3aed;color:#fff':'')+'">↔ زوج</button><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">'+e.q+'</b><button data-a="p" data-i="'+i+'">+</button></div>'}).join('')
    +'<label class="mkp">اتجاه القطع <select id="mkdir" style="min-height:40px;font-size:15px;flex:1">'+[['one','كل القطع باتجاه واحد'],['pc','180° لكل قطعة'],['size','طاية لفوق وطاية لتحت — لكل مقاس'],['bundle','طاية لفوق وطاية لتحت — لكل باكي (طقم)']].map(o=>'<option value="'+o[0]+'"'+(mkDir(S)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'
    +'<label class="mkp">المسافة بين القطع <input id="mkgap" type="number" step="0.1" value="'+(D.gap==null?.5:D.gap)+'" style="width:64px;min-height:36px;font-size:16px;text-align:center"> سم</label>'
-   +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="ok">إضافة بدون ترتيب</button></div>';
+   +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="allm">📥 كل القطع للماركر (ترتيب يدوي)</button><button data-a="ok">إضافة بدون ترتيب</button></div>';
   box.classList.add('open')}
 $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=$('mkadd'),a=b.dataset.a,i=+b.dataset.i,S=mkSpec(),ps=PC(),D=mkData();
   if(a==='x')return box.classList.remove('open');
@@ -1945,11 +1957,14 @@ $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;c
   if(a==='p'||a==='m'){const e2=S.pc[ps[i].id];e2.q=Math.max(0,Math.min(20,e2.q+(a==='p'?1:-1)));$('mq'+i).textContent=e2.q;return}
   if(a==='pr'){const e2=S.pc[ps[i].id];e2.pair=!e2.pair;b.style.background=e2.pair?'#7c3aed':'';b.style.color=e2.pair?'#fff':'';if(e2.pair&&e2.q<2){e2.q=2;$('mq'+i).textContent=2}return}
   if(a==='all'){ps.forEach((p,k)=>{S.pc[p.id].q=1;$('mq'+k).textContent=1});return}
+  if(a==='mld'){const m=(doc.mks||[])[i];if(!m)return;if(D.items.length&&!confirm('استبدال الماركر الحالي بـ «'+m.name+'»؟'))return;mkSnap();doc.mk=JSON.parse(JSON.stringify(m.mk));MK.cur=m.name;MK.sel=-1;box.classList.remove('open');mkChg();mkFit();mkDraw();return}
+  if(a==='mrm'){const m=(doc.mks||[])[i];if(!m)return;if(!confirm('حذف الماركر «'+m.name+'»؟'))return;doc.mks.splice(i,1);save();mkShowAdd();return}
   if(a==='mdef'){const m=(doc.mkdefs||[])[i];if(!m)return;const nz=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,''),miss=[];ps.forEach(p=>{S.pc[p.id].q=0;S.pc[p.id].pair=false});
     for(const it of m.items){const a1=nz(it.n),hit=ps.find(p=>nz(p.name)===a1)||ps.find(p=>{const b1=nz(p.name);return Math.min(a1.length,b1.length)>=4&&(b1.startsWith(a1)||a1.startsWith(b1))});if(hit)S.pc[hit.id].q=it.q;else miss.push(it.n)}
     save();mkShowAdd();toast('ماركر '+m.name+': '+(m.items.length-miss.length)+' قطعة'+(miss.length?' — غير موجودة: '+miss.join(', '):''));return}
+  if(a==='allm'){ps.forEach(p=>{S.pc[p.id].q=1});if(!SIZES.some(z=>S.sz[z.t]>0))S.sz[BT()]=1}
   S.dir=$('mkdir').value;S.r180=S.dir!=='one';const gv=parseFloat($('mkgap').value);D.gap=gv>=0?gv:.5;
-  if(a==='ok'||a==='auto'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
+  if(a==='ok'||a==='auto'||a==='allm'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
     if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;mkChg();mkFit();mkDraw()}}};
 // ---------- PLT (HPGL، 40 وحدة = 1 مم) ----------
 function mkPlt(){mkCalc();const D=mkData();if(!D.items.length)return toast('الماركر فارغ');if(MK.bad.size&&!confirm('⚠ هناك قطع متداخلة أو خارج القماش. تصدير على كل حال؟'))return;
