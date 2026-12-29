@@ -144,14 +144,20 @@ body.full header,body.full #bar,body.full #tabs,body.full #sheet,body.full #grip
 #szp .szf input{flex:1.2;min-width:0}
 #szp select{flex:1.5;min-width:0;min-height:44px;border:1px solid var(--edge);border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;padding:0 6px}
 #home,#sett{display:none;position:fixed;inset:0;z-index:30;background:#f3f5f9;color:#14213d;overflow-y:auto;flex-direction:column;gap:14px;padding:0 0 calc(20px + env(safe-area-inset-bottom));direction:rtl}
-#home .top{background:#14213d;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 18px 18px}
-#home .top h1{margin:0;font-size:26px}#home .top .sub{opacity:.75;font-size:14px;margin-top:2px}
-#home .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 14px}
-#home .card{min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:24px;border:1.5px solid #d9dee7;background:#fff;color:#14213d;font-size:22px;font-weight:700;padding:10px;text-align:center;box-shadow:0 2px 8px rgba(20,33,61,.06)}
-#home .card.wide{grid-column:1/3;min-height:140px}
-#home .card span{font-size:54px;line-height:1.1}#home .card small{font-size:13.5px;font-weight:400;color:#5b6579}
-#home .info{margin:0 14px;background:#fff;border:1.5px solid #d9dee7;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:15px}
-#home .info b{font-size:17px}
+#home{background:#eef1f6}
+#home .top{background:linear-gradient(160deg,#0f1b33,#1d3557);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 22px;position:relative;border-radius:0 0 26px 26px}
+#home .top h1{margin:0;font-size:24px;letter-spacing:.3px;font-weight:700}#home .top .sub{opacity:.8;font-size:14px;margin-top:4px}
+#home .gear{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;width:42px;height:42px;min-height:0;border-radius:12px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font-size:20px;padding:0}
+#home .stats{display:flex;gap:10px;margin-top:14px}#home .stats div{flex:1;background:#ffffff14;border-radius:12px;padding:8px 10px;font-size:12px;opacity:.95}#home .stats b{display:block;font-size:20px;margin-bottom:1px}
+#home .grid{display:flex;flex-direction:column;gap:12px;padding:6px 14px 0}
+#home .card{display:flex;flex-direction:row;align-items:center;gap:14px;border-radius:18px;border:1px solid #dfe4ec;background:#fff;color:#14213d;padding:14px 16px;text-align:start;box-shadow:0 1px 3px rgba(20,33,61,.06);min-height:88px;font-size:19px;font-weight:700}
+#home .card .ic{flex:none;width:56px;height:56px;border-radius:15px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff}
+#home .card .tx{flex:1;display:flex;flex-direction:column;gap:3px}#home .card small{font-size:13px;font-weight:400;color:#5b6579}
+#home .card .ch{font-size:24px;opacity:.35;font-weight:400}
+#home h4{margin:10px 18px 0;font-size:13px;color:#5b6579;font-weight:600}
+#home .rec{margin:0 14px;display:flex;flex-direction:column;background:#fff;border:1px solid #dfe4ec;border-radius:16px;overflow:hidden}
+#home .rec button{background:none;border:0;border-bottom:1px solid #eef1f6;border-radius:0;min-height:48px;padding:8px 14px;display:flex;justify-content:space-between;color:#14213d;font-size:15px;text-align:start}
+#home .rec button:last-child{border-bottom:0}
 #sett .top{background:#14213d;color:#fff;padding:calc(14px + env(safe-area-inset-top)) 14px 14px;display:flex;align-items:center;gap:10px}
 #sett .top h2{margin:0;flex:1;font-size:20px}#sett .top button{flex:none;min-height:44px;padding:0 14px}
 #sett h3{margin:4px 14px 0;font-size:15px}#sett .row{display:flex;gap:8px;padding:0 14px;flex:none}#sett .row button{flex:1;min-height:52px;padding:0 10px;background:#fff;color:#14213d;border:1.5px solid #d9dee7;border-radius:14px}
@@ -2163,9 +2169,10 @@ new MutationObserver(()=>document.body.style.setProperty('--szh',szp.classList.c
 function showHome(on){const h=$('home');h.style.display=on?'flex':'none';if(!on)return;
   try{if(MK.open){mkClose();markMK()}}catch(e){}try{if(GON)gStop()}catch(e){}showModels(false);$('sett').style.display='none';setSec('');
   const n=PC().length,m=curModel().name,sz=(()=>{try{return stCur().s.length}catch(e){return 0}})(),sv=(doc.mks||[]).length;
-  h.innerHTML=`<div class="top"><h1>🧵 باترون</h1><div class="sub">الموديل: <bdi>${esc(m)}</bdi></div></div><div class="grid">`
-  +[['draw','✏️','الرسم','رسم وتعديل وتدريج القطع',''],['files','📁','الملفات','الموديلات · فتح · حفظ · تصدير',''],['marker','🧩','الماركر','ترتيب القطع على القماش',''],['settings','⚙️','الإعدادات','العرض · الخياطة · التطبيق','']].map(c=>`<button class="card ${c[4]}" data-h="${c[0]}"><span>${c[1]}</span>${c[2]}<small>${c[3]}</small></button>`).join('')
-  +`</div><div class="info"><b>📊 الموديل الحالي</b><div>القطع: <b>${n}</b>${PC().some(p=>p.off)?' (المخفية: '+PC().filter(p=>p.off).length+')':''}</div>`+(sz?`<div>المقاسات: <b>${sz}</b></div>`:'')+(sv?`<div>ماركرات محفوظة: <b>${sv}</b></div>`:'')+`</div>`}
+  const hid=PC().filter(p=>p.off).length,rc=meta.list.filter(k=>k.id!==meta.cur).slice(-4).reverse();
+  h.innerHTML=`<div class="top"><button class="gear" data-h="settings" aria-label="الإعدادات">⚙</button><h1>باترون</h1><div class="sub"><bdi>${esc(m)}</bdi></div><div class="stats"><div><b>${n}</b>قطعة${hid?' · '+hid+' مخفية':''}</div><div><b>${sz||'—'}</b>مقاس</div><div><b>${sv}</b>ماركر</div></div></div><div class="grid">`
+  +[['draw','✏️','الرسم','رسم وتعديل وتدريج القطع','#2563eb'],['files','📁','الملفات','الموديلات · فتح · حفظ · تصدير','#d97706'],['marker','🧩','الماركر','ترتيب القطع على القماش','#16a34a']].map(c=>`<button class="card" data-h="${c[0]}"><span class="ic" style="background:${c[4]}">${c[1]}</span><span class="tx">${c[2]}<small>${c[3]}</small></span><span class="ch">‹</span></button>`).join('')
+  +`</div>`+(rc.length?`<h4>موديلات أخرى</h4><div class="rec">`+rc.map(k=>`<button data-h="open" data-id="${k.id}"><bdi>${esc(k.name)}</bdi><span>‹</span></button>`).join('')+`</div>`:'')}
 function sttBlocks(q){return ''
   +`<h3>نوع الكرانات</h3><div class="row" style="flex-wrap:wrap">`+NTY.map(t=>`<button data-s="nty" data-t="${t[0]}" class="${ntyNow()===t[0]?'on':''}" style="width:auto;padding:0 14px;min-height:40px">${t[1]}</button>`).join('')+`</div>`
   +(()=>{const R=doc.mrec||[];const ks=[...new Set(R.map(r=>r.t))].filter(t=>t===23||t===9).sort((a,b)=>a-b);if(!ks.length)return'';
@@ -2177,9 +2184,9 @@ function recGo(k){const r=(doc.mrec||[])[+k];if(!r)return;
 function showSett(on){const el=$('sett');el.style.display=on?'flex':'none';if(!on)return;
   el.innerHTML=`<div class="top"><h2>⚙️ الإعدادات</h2><button data-s="close">✕ رجوع</button></div>
     `+(()=>{const q=t=>String(esc(t)).replace(/"/g,'&quot;');return `<h3>نوع الكرانات</h3>`+sttBlocks(q)})()+`
-  <h3>التطبيق</h3><div class="row"><button data-s="upd">🔄 تحديث التطبيق (مسح الكاش)</button></div><div class="note">الإصدار v85 — زر 🏠 فالأعلى كيرجعك للرئيسية</div>`}
+  <h3>التطبيق</h3><div class="row"><button data-s="upd">🔄 تحديث التطبيق (مسح الكاش)</button></div><div class="note">الإصدار v87 — زر 🏠 فالأعلى كيرجعك للرئيسية</div>`}
 $('home').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const k=b.dataset.h;$('home').style.display='none';
-  if(k==='draw'){setSec('draw');setTimeout(fit,60)}else if(k==='files')showModels(true);else if(k==='settings')showSett(true);else mkOpen().then(markMK)};
+  if(k==='open'){openModel(b.dataset.id);showHome(false);setSec('draw');setTimeout(fit,60)}else if(k==='draw'){setSec('draw');setTimeout(fit,60)}else if(k==='files')showModels(true);else if(k==='settings')showSett(true);else mkOpen().then(markMK)};
 $('sett').onclick=async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
   if(k==='close'){showSett(false);showHome(true)}
   else if(k==='hs'){setHide(!hideSeam);render();showSett(true)}
