@@ -378,7 +378,7 @@ function sewSet(){const S=new Set();for(const l of doc.lines)if(l.s)S.add(l.id);
   for(const pc of PC().filter(p=>p.gb)){const ls=pc.ls.map(LN).filter(l=>l&&!l.g&&!l.i&&!l.s),R=loopsOf(ls).loops;if(R.length<2||R[1].area<.6*R[0].area)continue;
     const on=(q,L)=>L.poly.some(t=>Math.hypot(t.x-q.x,t.y-q.y)<1e-3);for(const l of ls)if(pts(l).every(q=>on(q,R[0])))S.add(l.id)}return S}
 let SOLO=false;
-function draw(){
+function draw(){{const r=cv.getBoundingClientRect();if(r.width>50&&r.height>50&&(Math.abs(r.width-W)>1||Math.abs(r.height-H)>1)){resize();return}if(W>0&&H>0)g.setTransform(cv.width/W,0,0,cv.height/H,0,0)}
   refreshOff();migInner();reseamAll();if(hideSeam)origCut=findOrigCut();
   const CT={bg:'#3fb8a8',ink:'#ffffff',mute:'#e3f7f3',acc:'#0b4f47',sel:'#e8590c'},v=n=>CT[n];
   g.fillStyle=v('bg');g.fillRect(0,0,W,H);
