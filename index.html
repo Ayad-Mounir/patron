@@ -60,6 +60,18 @@ svg .d{stroke-dasharray:3 3;stroke:#4b5563}
 #models button,#models input{min-height:46px;padding:0 12px}
 #models .row.cur>button:first-child{border:2px solid var(--acc);font-weight:700}
 #models h3{margin:6px 0 0;font-size:15px}
+#models .mhead{display:flex;align-items:center;gap:8px;flex:none}#models .mhead h3{flex:1;font-size:19px;margin:0}
+#models .mcard{display:flex;gap:8px;align-items:stretch;flex:none}
+#models .mcard>.mo{flex:1;min-width:0;text-align:start;display:flex;flex-direction:column;gap:3px;padding:10px 14px;min-height:64px;border-radius:14px;justify-content:center}
+#models .mcard>.mo b{font-size:17px}#models .mcard>.mo small{opacity:.65;font-size:13px}
+#models .mcard.cur>.mo{border:2px solid var(--acc)}
+#models .mcard>.sm{flex:none;width:50px;padding:0}
+#models .pcr{display:flex;gap:8px;align-items:center;flex:none}
+#models .pcr>.pt{flex:none;width:52px;font-size:20px;padding:0}#models .pcr>.pn{flex:1;text-align:start}
+#models .pcr.off>*{opacity:.5}
+#models .acts{display:flex;gap:8px;flex:none}#models .acts>button{flex:1;min-height:56px;font-size:16px;font-weight:700;border-radius:14px}
+#models .acts>button.on,#models .big.on{background:var(--acc);color:#fff}
+#models .hint{font-size:12.5px;opacity:.65;padding:0 4px}
 #menu{display:none;position:fixed;bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 6px);left:6px;right:6px;z-index:8;grid-template-columns:repeat(3,1fr);gap:4px;padding:6px;background:var(--bar);border:2px solid var(--acc);border-radius:14px;max-height:66vh;overflow-y:auto;direction:ltr}
 #menu button{flex-direction:column;justify-content:flex-start;gap:1px;padding:5px 2px;text-align:center;line-height:1.15;min-height:74px}
 #menu svg{width:34px;height:34px}
@@ -845,28 +857,37 @@ function notchShape(p,nx,ny,tx,ty,type,len){len=len||.5;const A=(a,b)=>({x:p.x+n
     case'castle':return[[A(0,-h),A(len,-h),A(len,h),A(0,h)]];case'dbl':return[[A(0,-.2),A(len,-.2)],[A(0,.2),A(len,.2)]];
     default:return[[A(0,0),A(len,0)]]}}
 const ntyNow=()=>doc.nty||'slit';
-function showModels(on){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;const q=t=>String(esc(t)).replace(/"/g,'&quot;');
-  el.innerHTML=`<div class="row"><h3 style="flex:1">📁 الملفات</h3><button data-x="close">✕ إغلاق</button></div>
-  <div class="row"><button data-x="save" class="on">💾 حفظ التعديلات</button><button data-x="opn">📂 فتح ملف جربر</button></div>
-  <h3>تصدير ومشاركة</h3><div class="row"><button data-x="hx" data-id="gbz">⬇ ZIP✚ جربر</button><button data-x="hx" data-id="zipx">⬇ ZIP</button></div><div class="row"><button data-x="hx" data-id="exp">⬇ DXF</button><button data-x="hx" data-id="shb">📤 مشاركة</button></div>
-  <h3>موديل جديد</h3><div class="row"><input id="newm" placeholder="Model name (English only)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on">إنشاء</button></div>`
-  +meta.list.map(m=>`<div class="row${m.id===meta.cur?' cur':''}"><button data-x="open" data-id="${m.id}"><bdi>${q(m.name)}</bdi> — <bdi>${((m.id===meta.cur?doc:readModel(m.id)).pieces||[]).length} قطعة</bdi></button><button data-x="ren" data-id="${m.id}">✎</button><button data-x="del" data-id="${m.id}">🗑</button></div>`).join('')
-  +`<h3>قطع «<bdi>${q(curModel().name)}</bdi>»</h3>`+(PC().length?'<div class="row"><button data-x="pall" data-v="1">👁 إظهار الكل</button><button data-x="pall" data-v="0">🚫 إخفاء الكل</button></div>'+PC().map((p,i)=>`<div class="row"><button data-x="pvis" data-i="${i}" style="flex:none;width:52px;${p.off?'opacity:.45':''}">${p.off?'🚫':'👁'}</button><button data-x="piece" data-i="${i}" style="${p.off?'opacity:.55':''}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد</div>')
-  +''}
+let FV={v:'lib',mode:''};
+function showModels(on,mode){const el=$('models');el.style.display=on?'flex':'none';if(!on)return;if(mode!==undefined){FV.mode=mode;FV.v='lib'}const q=t=>String(esc(t)).replace(/"/g,'&quot;');
+  if(FV.v==='det'){const P=PC(),vis=P.filter(p=>!p.off).length,mk=FV.mode==='mk';
+    el.innerHTML=`<div class="mhead"><button data-x="back" style="min-width:52px">›</button><h3><bdi>${q(curModel().name)}</bdi></h3><button data-x="close">✕</button></div>
+    <div class="hint">${P.length} قطعة · ${(doc.mks||[]).length} ماركر محفوظ — كل موديل كيتحفظ فملفو الخاص</div>
+    <div class="acts"><button data-x="godraw" class="${mk?'':'on'}">✏️ الرسم (${vis})</button><button data-x="gomk" class="${mk?'on':''}">🧩 ماركر (${vis})</button></div>
+    <h3>حدد القطع اللي كتحتاج</h3><div class="row"><button data-x="pall" data-v="1">✓ الكل</button><button data-x="pall" data-v="0">✗ لا شيء</button></div>`
+    +(P.length?P.map((p,i)=>`<div class="pcr${p.off?' off':''}"><button class="pt" data-x="pvis" data-i="${i}">${p.off?'☐':'☑'}</button><button class="pn" data-x="pvis" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد — افتح الرسم وارسم، أو استورد ملف جربر</div>')
+    +`<h3>حفظ وتصدير</h3><div class="row"><button data-x="save" class="on">💾 حفظ فالموديل</button></div><div class="row"><button data-x="hx" data-id="gbz">⬇ ملف جربر (ZIP✚)</button></div><div class="row"><button data-x="hx" data-id="zipx">⬇ ZIP</button><button data-x="hx" data-id="exp">⬇ DXF</button><button data-x="hx" data-id="shb">📤 مشاركة</button></div>`;return}
+  el.innerHTML=`<div class="mhead"><h3>${FV.mode==='mk'?'🧩 اختر الموديل للماركر':'📁 الموديلات'}</h3><button data-x="close">✕</button></div>
+  <div class="acts"><button data-x="opn" class="on">📥 استيراد ملف جربر</button></div>
+  <div class="row"><input id="newm" placeholder="موديل جديد — Model name (English)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on" style="flex:none">➕ إنشاء</button></div>
+  <h3>موديلاتي (${meta.list.length})</h3>`
+  +meta.list.slice().reverse().map(m=>{const d=m.id===meta.cur?doc:readModel(m.id),np=(d.pieces||[]).length,nm=(d.mks||[]).length;return`<div class="mcard${m.id===meta.cur?' cur':''}"><button class="mo" data-x="det" data-id="${m.id}"><b><bdi>${q(m.name)}</bdi></b><small>${np} قطعة · ${nm} ماركر</small></button><button class="sm" data-x="ren" data-id="${m.id}">✎</button><button class="sm" data-x="del" data-id="${m.id}">🗑</button></div>`}).join('')}
 $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,id=b.dataset.id,m=meta.list.find(k=>k.id===id);
   if(x==='close'){showModels(false);showHome(true)}
+  else if(x==='back'){FV.v='lib';showModels(true)}
+  else if(x==='det'){openModel(id);FV.v='det';showModels(true)}
+  else if(x==='godraw'){showModels(false);setSec('draw');setTimeout(fit,60)}
+  else if(x==='gomk'){const S=mkSpec();PC().forEach(p=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});e.q=p.off?0:1});save();showModels(false);mkOpen().then(()=>{markMK();mkShowAdd()})}
   else if(x==='hx'){showModels(false);$(b.dataset.id).click()}
   else if(x==='save'){save();toast('تم الحفظ ✔ — «'+curModel().name+'»')}
   else if(x==='opn'){showModels(false);$('file').click()}
-  else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);showModels(false);toast('موديل جديد: '+n)}
-  else if(x==='open'){openModel(id);showModels(false)}
+  else if(x==='new'){const n=mName($('newm').value);if(!n)return toast('اكتب اسم الموديل بالإنجليزية (حروف وأرقام و - _ فقط)');if(meta.list.some(k=>k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');newModel(n);FV.v='det';showModels(true);toast('موديل جديد: '+n)}
   else if(x==='ren'){const n=mName(prompt('اسم الموديل (إنجليزي فقط)',m.name));if(!n)return;if(meta.list.some(k=>k!==m&&k.name.toLowerCase()===n.toLowerCase()))return toast('هاد الاسم مستعمل من قبل');m.name=n;saveMeta();showModels(true)}
   else if(x==='del'){if(window._dm!==id){window._dm=id;b.textContent='⚠ تأكيد الحذف';b.style.cssText='background:#dc2626;color:#fff;width:auto;padding:0 10px';clearTimeout(window._dmt);window._dmt=setTimeout(()=>{window._dm=null;showModels(true)},4000);return}window._dm=null;const last=meta.list.length===1;dropModel(id);showModels(true);toast(last?'تم الحذف — بقا موديل فارغ جديد (ضروري يبقى موديل واحد)':'تم حذف الموديل')}
   else if(x==='pvis'){const pc=PC()[+b.dataset.i];if(pc){pc.off=pc.off?0:1;save();showModels(true)}}
   else if(x==='pall'){PC().forEach(p=>p.off=b.dataset.v==='1'?0:1);save();showModels(true);render()}
-  else{const pc=PC()[+b.dataset.i];actPc=pc.id;if(pc.off){pc.off=0;save()}showModels(false);setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}};
+  };
 $('models').oninput=e=>{if(e.target.id==='newm'){const v=e.target.value,c=v.replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'');if(v!==c)e.target.value=c}};
-$('mdl').onclick=$('mname').onclick=()=>showModels(true);
+$('mdl').onclick=$('mname').onclick=()=>showModels(true,'');
 function toolTap(X,Y){if(mode==='name'){const l=hitLn(X,Y),own=l&&PC().find(p=>p.ls.includes(l.id));if(l&&!own){const ids=[...piece(l)];if(loopSeq(ids)){cutSel=new Set(ids);return}}const pc=own||pickPiece(X,Y);cutSel=new Set(pc?pc.ls:[]);return}if(mode==='mirror'){const h=hitLn(X,Y),own=h&&PC().find(p=>p.ls.includes(h.id));if(own&&!h.i&&!h.g&&!h.s){cutSel=new Set(own.ls);sside=h.id;return}const pc=pickPiece(X,Y);sside=null;cutSel=new Set(pc?pc.ls:[]);return}if(mode==='len'){const l=hitLn(X,Y);if(!l){lsel=null;return}const a=P(l.a),b=P(l.b);lsel={id:l.id,end:Math.hypot(sx(a.x)-X,sy(a.y)-Y)<Math.hypot(sx(b.x)-X,sy(b.y)-Y)?'a':'b'};return}
   if(mode==='seam'){const h=hitLn(X,Y),l=h&&h.s?LN(h.of):h,own=l&&PC().find(p=>p.ls.includes(l.id)),pc0=own||pickPiece(X,Y),cur=seamSel();
     if(!pc0){seamIds=[];sside=null;cutSel=new Set();return}
@@ -1988,7 +2009,7 @@ function mkShowAdd(){const box=$('mkadd'),ps=PC();if(!ps.length)return toast('ل
    +ps.map((p,i)=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});return'<div class="mkr"><span>'+esc(p.name)+'</span><button data-a="pr" data-i="'+i+'" id="pr'+i+'" style="font-size:13px;min-width:70px;'+(e.pair?'background:#7c3aed;color:#fff':'')+'">↔ زوج</button><button data-a="m" data-i="'+i+'">−</button><b id="mq'+i+'">'+e.q+'</b><button data-a="p" data-i="'+i+'">+</button></div>'}).join('')
    +'<label class="mkp">اتجاه القطع <select id="mkdir" style="min-height:40px;font-size:15px;flex:1">'+[['one','كل القطع باتجاه واحد'],['pc','180° لكل قطعة'],['size','طاية لفوق وطاية لتحت — لكل مقاس'],['bundle','طاية لفوق وطاية لتحت — لكل باكي (طقم)']].map(o=>'<option value="'+o[0]+'"'+(mkDir(S)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></label>'
    +'<label class="mkp">المسافة بين القطع <input id="mkgap" type="number" step="0.1" value="'+(D.gap==null?.5:D.gap)+'" style="width:64px;min-height:36px;font-size:16px;text-align:center"> سم</label>'
-   +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="allm">📥 كل القطع للماركر (ترتيب يدوي)</button><button data-a="ok">إضافة بدون ترتيب</button></div>';
+   +'<div class="ga"><button data-a="all">كل قطعة ×1</button><button data-a="auto" class="pri">✨ ترتيب تلقائي</button></div><div class="ga" style="margin-top:6px"><button data-a="allm">📥 القطع المحددة للماركر (ترتيب يدوي)</button><button data-a="ok">إضافة بدون ترتيب</button></div>';
   box.classList.add('open')}
 $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const box=$('mkadd'),a=b.dataset.a,i=+b.dataset.i,S=mkSpec(),ps=PC(),D=mkData();
   if(a==='x')return box.classList.remove('open');
@@ -2001,7 +2022,7 @@ $('mkadd').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;c
   if(a==='mdef'){const m=(doc.mkdefs||[])[i];if(!m)return;const nz=t=>String(t).toUpperCase().replace(/[^A-Z0-9]/g,''),miss=[];ps.forEach(p=>{S.pc[p.id].q=0;S.pc[p.id].pair=false});
     for(const it of m.items){const a1=nz(it.n),hit=ps.find(p=>nz(p.name)===a1)||ps.find(p=>{const b1=nz(p.name);return Math.min(a1.length,b1.length)>=4&&(b1.startsWith(a1)||a1.startsWith(b1))});if(hit)S.pc[hit.id].q=it.q;else miss.push(it.n)}
     save();mkShowAdd();toast('ماركر '+m.name+': '+(m.items.length-miss.length)+' قطعة'+(miss.length?' — غير موجودة: '+miss.join(', '):''));return}
-  if(a==='allm'){ps.forEach(p=>{S.pc[p.id].q=1});if(!SIZES.some(z=>S.sz[z.t]>0))S.sz[BT()]=1}
+  if(a==='allm'){const sel=ps.filter(p=>S.pc[p.id]&&S.pc[p.id].q>0);(sel.length?sel:ps).forEach(p=>{S.pc[p.id].q=1});if(!SIZES.some(z=>S.sz[z.t]>0))S.sz[BT()]=1}
   S.dir=$('mkdir').value;S.r180=S.dir!=='one';const gv=parseFloat($('mkgap').value);D.gap=gv>=0?gv:.5;
   if(a==='ok'||a==='auto'||a==='allm'){const items=mkGen();if(!items.length)return toast('اختر مقاساً وقطعة على الأقل');if(items.length>400)return toast('عدد القطع كبير جداً');box.classList.remove('open');mkSnap();
     if(a==='auto'){D.items=items;MK.sel=-1;mkCalc();await mkNest(D.items)}else{mkShelf(items);MK.sel=D.items.length-1;if(a==='allm'){D.mag=false;mkMagUI();toast('كل القطع ظاهرة — الحركة حرة (المغناطيس متوقف). زر المغناطيس كيرجعو')}mkChg();mkFit();mkDraw()}}};
@@ -2186,7 +2207,7 @@ function showSett(on){const el=$('sett');el.style.display=on?'flex':'none';if(!o
     `+(()=>{const q=t=>String(esc(t)).replace(/"/g,'&quot;');return `<h3>نوع الكرانات</h3>`+sttBlocks(q)})()+`
   <h3>التطبيق</h3><div class="row"><button data-s="upd">🔄 تحديث التطبيق (مسح الكاش)</button></div><div class="note">الإصدار v87 — زر 🏠 فالأعلى كيرجعك للرئيسية</div>`}
 $('home').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;const k=b.dataset.h;$('home').style.display='none';
-  if(k==='open'){openModel(b.dataset.id);showHome(false);setSec('draw');setTimeout(fit,60)}else if(k==='draw'){setSec('draw');setTimeout(fit,60)}else if(k==='files')showModels(true);else if(k==='settings')showSett(true);else mkOpen().then(markMK)};
+  if(k==='open'){openModel(b.dataset.id);showHome(false);setSec('draw');setTimeout(fit,60)}else if(k==='draw'){setSec('draw');setTimeout(fit,60)}else if(k==='files')showModels(true,'');else if(k==='settings')showSett(true);else showModels(true,'mk')};
 $('sett').onclick=async e=>{const b=e.target.closest('[data-s]');if(!b)return;const k=b.dataset.s;
   if(k==='close'){showSett(false);showHome(true)}
   else if(k==='hs'){setHide(!hideSeam);render();showSett(true)}
