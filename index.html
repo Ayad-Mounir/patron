@@ -863,11 +863,12 @@ function showModels(on,mode){const el=$('models');el.style.display=on?'flex':'no
     el.innerHTML=`<div class="mhead"><button data-x="back" style="min-width:52px">›</button><h3><bdi>${q(curModel().name)}</bdi></h3><button data-x="close">✕</button></div>
     <div class="hint">${P.length} قطعة · ${(doc.mks||[]).length} ماركر محفوظ — كل موديل كيتحفظ فملفو الخاص</div>
     <div class="acts"><button data-x="godraw" class="${mk?'':'on'}">✏️ الرسم (${vis})</button><button data-x="gomk" class="${mk?'on':''}">🧩 ماركر (${vis})</button></div>
+    <div class="acts"><button data-x="plti" style="min-height:46px;font-size:15px">📂 فتح ماركر PLT فهاد الموديل</button></div>
     <h3>حدد القطع اللي كتحتاج</h3><div class="row"><button data-x="pall" data-v="1">✓ الكل</button><button data-x="pall" data-v="0">✗ لا شيء</button></div>`
     +(P.length?P.map((p,i)=>`<div class="pcr${p.off?' off':''}"><button class="pt" data-x="pvis" data-i="${i}">${p.off?'☐':'☑'}</button><button class="pn" data-x="pvis" data-i="${i}">${q(p.name)}</button></div>`).join(''):'<div>لا توجد قطع بعد — افتح الرسم وارسم، أو استورد ملف جربر</div>')
     +`<h3>حفظ وتصدير</h3><div class="row"><button data-x="save" class="on">💾 حفظ فالموديل</button></div><div class="row"><button data-x="hx" data-id="gbz">⬇ ملف جربر (ZIP✚)</button></div><div class="row"><button data-x="hx" data-id="zipx">⬇ ZIP</button><button data-x="hx" data-id="exp">⬇ DXF</button><button data-x="hx" data-id="shb">📤 مشاركة</button></div>`;return}
   el.innerHTML=`<div class="mhead"><h3>${FV.mode==='mk'?'🧩 اختر الموديل للماركر':'📁 الموديلات'}</h3><button data-x="close">✕</button></div>
-  <div class="acts"><button data-x="opn" class="on">📥 استيراد ملف جربر</button></div>
+  <div class="acts">${FV.mode==='mk'?'<button data-x="plti" class="on">📂 فتح ماركر PLT</button>':'<button data-x="opn" class="on">📥 استيراد ملف جربر</button>'}</div>
   <div class="row"><input id="newm" placeholder="موديل جديد — Model name (English)" maxlength="30" dir="ltr" autocomplete="off"><button data-x="new" class="on" style="flex:none">➕ إنشاء</button></div>
   <h3>موديلاتي (${meta.list.length})</h3>`
   +meta.list.slice().reverse().map(m=>{const d=m.id===meta.cur?doc:readModel(m.id),np=(d.pieces||[]).length,nm=(d.mks||[]).length;return`<div class="mcard${m.id===meta.cur?' cur':''}"><button class="mo" data-x="det" data-id="${m.id}"><b><bdi>${q(m.name)}</bdi></b><small>${np} قطعة · ${nm} ماركر</small></button><button class="sm" data-x="ren" data-id="${m.id}">✎</button><button class="sm" data-x="del" data-id="${m.id}">🗑</button></div>`}).join('')}
@@ -875,6 +876,7 @@ $('models').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const 
   if(x==='close'){showModels(false);showHome(true)}
   else if(x==='back'){FV.v='lib';showModels(true)}
   else if(x==='det'){openModel(id);FV.v='det';showModels(true)}
+  else if(x==='plti'){showModels(false);mkOpen().then(()=>{markMK();$('mkbox')&&0;$('mkadd').classList.remove('open');$('mkplt').click()})}
   else if(x==='godraw'){showModels(false);setSec('draw');setTimeout(fit,60)}
   else if(x==='gomk'){const S=mkSpec();PC().forEach(p=>{const e=S.pc[p.id]||(S.pc[p.id]={q:0,pair:false});e.q=p.off?0:1});save();showModels(false);mkOpen().then(()=>{markMK();mkShowAdd()})}
   else if(x==='hx'){showModels(false);$(b.dataset.id).click()}
