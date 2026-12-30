@@ -2150,7 +2150,7 @@ function mkImport(txt,fname){const{paths,labels}=hpglParse(txt);if(!paths.length
   const items=groups.map((g,n)=>{let pl=g.outline.slice(0,-1).length>2&&Math.hypot(g.outline[0].x-g.outline.at(-1).x,g.outline[0].y-g.outline.at(-1).y)<.15?g.outline.slice(0,-1):g.outline,
     segs=[g.outline].concat(g.segs),ps=pl.concat(segs.flat()),x0=Math.min(...ps.map(q=>q.x)),y0=Math.min(...ps.map(q=>q.y)),x1=Math.max(...ps.map(q=>q.x)),y1=Math.max(...ps.map(q=>q.y)),m=q=>({x:q.x-x0,y:q.y-y0});
     const sp=mkSpikes(pl);if(sp.nt.length){pl=sp.poly;segs[0]=pl.concat([pl[0]])}
-    const raw={imp:1,name:(g.name||('قطعة '+(n+1)))+(g.size?' '+g.size:''),w:x1-x0,h:y1-y0,poly:pl.map(m),nt:sp.nt.map(a=>a.map(m)),segs:segs.map(s=>s.map(m)),grains:g.grain?[g.grain.map(m)]:[],ga:g.grain?Math.atan2(g.grain[1].y-g.grain[0].y,g.grain[1].x-g.grain[0].x):0,area:area(pl),hasGrain:!!g.grain};
+    const raw={imp:1,bn:g.name||'',sz:g.size||'',name:(g.name||('قطعة '+(n+1)))+(g.size?' '+g.size:''),w:x1-x0,h:y1-y0,poly:pl.map(m),nt:sp.nt.map(a=>a.map(m)),segs:segs.map(s=>s.map(m)),grains:g.grain?[g.grain.map(m)]:[],ga:g.grain?Math.atan2(g.grain[1].y-g.grain[0].y,g.grain[1].x-g.grain[0].x):0,area:area(pl),hasGrain:!!g.grain};
     return{raw,pid:-1,x:x0+raw.w/2,y:y0+raw.h/2,r:0,m:false}});
   const D=mkData();mkSnap();D.items=items;mkSpec().dir='one';D.fw=frameH>10?Math.round(frameH*10)/10:Math.max(10,Math.ceil(Math.max(...all.map(q=>q.y))-my2+1));$('mkfw').value=D.fw;MK.sel=-1;$('mkadd').classList.remove('open');
   mkChg();mkFit();mkDraw();toast('تم فتح الماركر: '+items.length+' قطعة، عرض '+D.fw+' سم')}
@@ -2176,7 +2176,33 @@ function mkToDraw(it,quiet){if(!it.raw){if(quiet)return null;mkClose();const pc=
   w.segs.slice(1).forEach(sg=>{if(sg.length<2)return;const id=mkLn(sg.map(T),3);if(id)ids.push(id)});
   (w.grains||[]).forEach(gr=>{const A=ptAt(T(gr[0]).x,T(gr[0]).y),B=ptAt(T(gr[1]).x,T(gr[1]).y);if(A===B)return;const l={id:doc.n++,a:A.id,b:B.id,g:1};doc.lines.push(l);ids.push(l.id)});
   if(ids.length<3){return quiet?null:toast('تعذر بناء القطعة')}
-  const pc={id:doc.n++,name:nm2,ls:ids};PC().push(pc);if(quiet)return pc;save();mkClose();setMode('mv');cutSel=new Set(ids);render();setTimeout(()=>{fitPc(pc);toast('تم فتح «'+nm2+'» في الرسم — '+ids.length+' خط')},80)}
+  const pc={id:doc.n++,name:nm2,ls:ids};PC().push(pc);let ng=0;try{ng=mkAutoGrade(it,pc,P0,T)}catch(e){}if(quiet)return pc;save();mkClose();setMode('mv');cutSel=new Set(ids);render();setTimeout(()=>{fitPc(pc);toast('تم فتح «'+nm2+'» في الرسم — '+ids.length+' خط'+(it.raw.sz?' — المقاس '+it.raw.sz:'')+(ng?' — تدريج تلقائي من '+ng+' مقاسات':''))},80)}
+
+// ---- تدريج تلقائي من ماركر فيه عدة مقاسات لنفس القطعة (PLT) ----
+function mkSizeIdx(lbl){const t=String(lbl||'').trim().toUpperCase();if(!t)return null;let k=stCur().s.findIndex(x=>String(x).toUpperCase()===t);if(k>=0)return{k,tab:null};
+  for(const tb of stAll()){k=tb.s.findIndex(x=>String(x).toUpperCase()===t);if(k>=0)return{k,tab:tb.n}}return null}
+function mkMatch(A,B){const n=A.length;if(B.length!==n||n<4)return null;const cen=p=>{const x=p.reduce((s,q)=>s+q.x,0)/n,y=p.reduce((s,q)=>s+q.y,0)/n;return p.map(q=>({x:q.x-x,y:q.y-y}))};
+  const a=cen(A),b=cen(B);let best=null;
+  for(const rot of[0,1])for(const mir of[0,1])for(const rev of[0,1]){let C=b.map(q=>({x:rot?-q.x:q.x,y:rot?-q.y:q.y}));C=C.map(q=>({x:mir?-q.x:q.x,y:q.y}));if(rev)C=C.slice().reverse();
+    for(let k=0;k<n;k++){let e=0;for(let i=0;i<n;i++){const d=C[(i+k)%n];e+=Math.hypot(a[i].x-d.x,a[i].y-d.y)}e/=n;if(!best||e<best.e){best={e,D:a.map((q,i)=>{const d=C[(i+k)%n];return[d.x-q.x,d.y-q.y]})}}}}
+  return best}
+function mkAutoGrade(it,pc,P0,T){const r=it.raw;if(!r||!r.sz||!r.bn)return 0;const si=mkSizeIdx(r.sz);if(!si)return 0;const D=mkData(),A0=mkWorld(it);if(!A0)return 0;
+  const known=new Map();known.set(si.k,null);
+  // أفضل نظير لكل مقاس آخر: نفس الاسم، نفس عدد النقط، أقل خطأ (القطعتان بنفس المقاس = نسختان، تُتجاهلان)
+  const byS=new Map();
+  for(const o of D.items){if(o===it||!o.raw||o.raw.bn!==r.bn||!o.raw.sz||String(o.raw.sz).toUpperCase()===String(r.sz).toUpperCase())continue;const oi=mkSizeIdx(o.raw.sz);if(!oi||(si.tab&&oi.tab&&oi.tab!==si.tab))continue;
+    const w=mkWorld(o);if(!w||w.poly.length!==A0.poly.length)continue;const m=mkMatch(A0.poly,w.poly);if(!m||m.e>8)continue;const cur=byS.get(oi.k);if(!cur||m.e<cur.m.e)byS.set(oi.k,{m,k:oi.k})}
+  if(!byS.size)return 0;
+  if(si.tab&&si.tab!==STN)stApply(si.tab);
+  const pts_=new Set();pc.ls.forEach(id=>{const l=LN(id);if(l&&!l.g&&!l.i){pts_.add(l.a);pts_.add(l.b)}});let n=0;
+  const ks=[si.k,...byS.keys()].sort((a,b)=>a-b);
+  pts_.forEach(pid=>{const p=P(pid);let bi=-1,bd=.03;P0.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;bi=i}});if(bi<0)return;
+    const off=new Map([[si.k,[0,0]]]);byS.forEach((v,k)=>off.set(k,v.m.D[bi]));
+    const R=[];for(let j=0;j<6;j++){let lo=null,hi=null;for(const k of ks){if(k<=j)lo=k;if(k>=j+1&&hi==null)hi=k}
+      let a=lo,b=hi;if(a==null){a=ks[0];b=ks[1]??ks[0]}else if(b==null){b=ks[ks.length-1];a=ks[ks.length-2]??b}
+      if(a===b)R.push([0,0]);else{const u=off.get(a),v=off.get(b),d=b-a;R.push([(v[0]-u[0])/d,(v[1]-u[1])/d])}}
+    putRule(pid,R);n++});
+  pc.bt=si.k;return n?byS.size+1:0}
 function mkToDrawMany(list){snapshot();const made=[];list.forEach(it=>{const pc=mkToDraw(it,true);if(pc)made.push(pc)});
   if(!made.length)return toast('تعذر فتح القطع');save();mkClose();setMode('mv');cutSel=new Set(made.flatMap(p=>p.ls));render();setTimeout(()=>{fit();toast('تم فتح '+made.length+' قطعة في الرسم')},80)}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
