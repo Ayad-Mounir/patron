@@ -2178,7 +2178,7 @@ async function mkOpen(){setTimeout(()=>{try{mkPl()}catch(e){}},300);try{await lo
 function mkToDraw(it,quiet){if(!it.raw){if(quiet)return null;mkClose();const pc=mkPc(it);if(pc){setMode('mv');cutSel=new Set(pc.ls);render();setTimeout(()=>fitPc(pc),80)}return toast('هذه القطعة موجودة أصلاً في الرسم')}
   const w=mkWorld(it);if(!w||w.poly.length<3)return quiet?null:toast('القطعة غير صالحة');
   const nm=String(it.raw.name||'PIECE').replace(/\s+/g,'-').replace(/[^A-Za-z0-9_-]/g,'')||'PIECE',nm2=(PC().some(p=>p.name===nm)?nm+'-'+(PC().length+1):nm);
-  if(!quiet)snapshot();const mx=doc.pts.length?Math.max(...doc.pts.map(p=>p.x))+10:0,ox=mx-w.bb.x0,oy=-w.bb.y0,T=q=>({x:q.x+ox,y:q.y+oy});
+  if(!quiet)snapshot();let ox,oy;if(window.DRL){const W=w.bb.x1-w.bb.x0,H=w.bb.y1-w.bb.y0,L=window.DRL;if(L.x>L.x0&&L.x+W>L.x0+L.wrap){L.x=L.x0;L.y+=L.rh+14;L.rh=0}ox=L.x-w.bb.x0;oy=L.y-w.bb.y0;L.x+=W+14;L.rh=Math.max(L.rh,H)}else{const mx=doc.pts.length?Math.max(...doc.pts.map(p=>p.x))+10:0;ox=mx-w.bb.x0;oy=-w.bb.y0}const T=q=>({x:q.x+ox,y:q.y+oy});
   const ang=(a,b,c)=>{const u1=b.x-a.x,v1=b.y-a.y,u2=c.x-b.x,v2=c.y-b.y,n=Math.hypot(u1,v1)*Math.hypot(u2,v2);if(n<1e-9)return 0;return Math.abs(Math.atan2(u1*v2-v1*u2,u1*u2+v1*v2))};
   const mkLn=(c,type)=>{c=mkDP(c,.02);if(c.length<2)return null;const A=ptAt(c[0].x,c[0].y),B=ptAt(c[c.length-1].x,c[c.length-1].y);if(A===B)return null;const l={id:doc.n++,a:A.id,b:B.id};if(type)l.i=type;
     if(c.length>2){const dx=B.x-A.x,dy=B.y-A.y,L2=dx*dx+dy*dy;if(L2>1e-6)l.v=c.slice(1,-1).map(q=>{const px=q.x-A.x,py=q.y-A.y;return[(px*dx+py*dy)/L2,(py*dx-px*dy)/L2]})}
@@ -2221,7 +2221,7 @@ function mkSelDxf(l){const P=mkSelParts(l),o=[],g=(...a)=>o.push(...a),mm=v=>(v*
   const poly=(c,layer)=>{const shut=c.length>2&&Math.hypot(c[0][0]-c.at(-1)[0],c[0][1]-c.at(-1)[1])<.01;g(0,'POLYLINE',8,layer,66,1,70,shut?1:0);(shut?c.slice(0,-1):c).forEach(q=>g(0,'VERTEX',8,layer,10,mm(q[0]),20,mm(q[1])));g(0,'SEQEND',8,layer)},text=(q,s)=>g(0,'TEXT',8,1,10,mm(q[0]),20,mm(q[1]),40,8,1,s);
   g(0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC');g(0,'SECTION',2,'BLOCKS');P.forEach((p,i)=>{g(0,'BLOCK',8,0,2,'P'+(i+1),70,0,10,0,20,0);poly(p.pts,1);p.in.forEach(c=>poly(c,grain(c)?7:8));const s=mkSpot(p);text(s,'Piece Name: '+p.name);text([s[0],s[1]-1.2],'Size: '+p.size);g(0,'ENDBLK',8,0)});
   g(0,'ENDSEC',0,'SECTION',2,'ENTITIES');let y=0;P.forEach((p,i)=>{g(0,'INSERT',8,1,2,'P'+(i+1),10,0,20,mm(y));y+=p.h+3});g(0,'ENDSEC',0,'EOF');return o.join('\n')+'\n'}
-function mkToDrawMany(list){snapshot();const made=[];list.forEach(it=>{const pc=mkToDraw(it,true);if(pc)made.push(pc)});
+function mkToDrawMany(list){snapshot();const made=[];const x0=doc.pts.length?Math.max(...doc.pts.map(p=>p.x))+10:0;let ar=0,mw=0;list.forEach(it=>{try{const w=mkWorld(it);if(w){const W=w.bb.x1-w.bb.x0,H=w.bb.y1-w.bb.y0;ar+=(W+14)*(H+14);mw=Math.max(mw,W)}}catch(e){}});window.DRL={x:x0,x0,y:0,rh:0,wrap:Math.max(mw,Math.sqrt(ar*1.1))};try{list.forEach(it=>{const pc=mkToDraw(it,true);if(pc)made.push(pc)})}finally{window.DRL=null}
   if(!made.length)return toast('تعذر فتح القطع');save();mkClose();setMode('mv');cutSel=new Set(made.flatMap(p=>p.ls));render();setTimeout(()=>{fit();toast('تم فتح '+made.length+' قطعة في الرسم')},80)}
 function mkClose(){MK.open=false;$('mk').classList.remove('open');$('mkadd').classList.remove('open');document.body.classList.remove('mkon');markMK()}
 function markMK(){const t=document.querySelector('#tabs [data-sec=marker]');if(t)t.classList.toggle('open',MK.open)}
