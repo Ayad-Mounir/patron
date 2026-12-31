@@ -632,7 +632,7 @@ let HIDC=null,HIDK=-1;
 function smoothPts(){const k=doc.lines.length+':'+doc.pts.length+':'+doc.lines.reduce((a,l)=>a+(l.v?l.v.length:0)+(l.h?1:0),0);if(HIDC&&HIDK===k&&HIDC.mv===doc.pts.map(p=>p.x+','+p.y).join('|'))return HIDC.set;
   const by=new Map();for(const l of doc.lines){if(l.g||hidden(l))continue;for(const e of['a','b']){if(!by.has(l[e]))by.set(l[e],[]);by.get(l[e]).push([l,e])}}
   const set=new Set(),gpS=new Set(doc.pts.filter(p=>p.gp).map(p=>p.id));by.forEach((arr,id)=>{if(arr.length!==2||gpS.has(id))return;const dirs=arr.map(([l,e])=>{const c=pts(l);if(c.length<2)return null;const p=e==='a'?c[0]:c[c.length-1],q=e==='a'?c[1]:c[c.length-2],L=Math.hypot(q.x-p.x,q.y-p.y);return L<1e-9?null:{x:(q.x-p.x)/L,y:(q.y-p.y)/L}});
-    if(!dirs[0]||!dirs[1])return;const dot=-(dirs[0].x*dirs[1].x+dirs[0].y*dirs[1].y);if(dot>Math.cos(40*Math.PI/180))set.add(id)});
+    if(!dirs[0]||!dirs[1])return;if((pts(arr[0][0]).length>2)!==(pts(arr[1][0]).length>2))return;const dot=-(dirs[0].x*dirs[1].x+dirs[0].y*dirs[1].y);if(dot>Math.cos(40*Math.PI/180))set.add(id)});
   HIDC={set,mv:doc.pts.map(p=>p.x+','+p.y).join('|')};HIDK=k;return set}
 function hitVis(X,Y){const H=smoothPts();let best=null,bd=22;for(const p of doc.pts){if(H.has(p.id))continue;const d=Math.hypot(sx(p.x)-X,sy(p.y)-Y);if(d<bd&&doc.lines.some(l=>!l.g&&(l.a===p.id||l.b===p.id))){bd=d;best={p:p.id}}}return best}
 function hitAny(X,Y,ends){let best=null,bd=ends?16:24;const t=(q,r)=>{const d=Math.hypot(sx(q.x)-X,sy(q.y)-Y);if(d<bd){bd=d;best=r}};
