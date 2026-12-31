@@ -2201,15 +2201,16 @@ function mkPl(){const el=$('mkpl'),D=mkData();if(!D.src||!D.items.length||!D.ite
   el.innerHTML=`<div class="st"><span>المقاسات ${sizes.length} · القطع ${D.items.length}</span><span>المحددة ${MK.multi?MK.multi.size:0}</span></div>`
    +['الكل',...sizes].map(s=>`<button data-pl="s" data-v="${s}" class="${s===fs?'on':''}">${s} (${D.items.filter(i=>s==='الكل'||mkSz(i)===s).length})${q[s]?' · '+q[s]+' لباس':''}</button>`).join('')
    +`<button data-pl="one">لباس واحد</button><button data-pl="uni" class="${MK.uni?'on':''}">دون تكرار</button><button data-pl="all">تحديد المعروض</button><button data-pl="none">إلغاء التحديد</button><button data-pl="xplt">PLT محدد ⬇</button><button data-pl="xdxf">DXF محدد ⬇</button>`}
+function mkOneGarment(){const D=mkData(),fs=MK.fs||'الكل',q=(D.src&&D.src.qty)||{},g=new Map();D.items.forEach((it,i)=>{if(fs==='الكل'||mkSz(it)===fs){const k=it.raw.kind+'|'+mkSz(it);g.set(k,[...(g.get(k)||[]),i])}});
+  const pick=[];let bad=0;g.forEach(l=>{const n=q[mkSz(D.items[l[0]])]||1;if(l.length%n)bad++;pick.push(...l.slice(0,Math.ceil(l.length/n)))});mkSelSet(pick);
+  toast(Object.keys(q).length?'حُددت تلقائياً '+pick.length+' قطعة للباس واحد'+(fs!=='الكل'?' (مقاس '+fs+')':'')+(bad?' — ⚠ '+bad+' أنواع عددها لا يقبل القسمة على الكمية':''):'ما لقيت الكميات فرأس الملف؛ حُددت كل القطع')}
 function mkSelSet(set){MK.mm=true;MK.multi=new Set(set);MK.sel=-1;const b=$('mkmulti');if(b)b.classList.add('on');mkBtns();mkPl();mkDraw()}
 $('mkpl').onclick=e=>{const b=e.target.closest('[data-pl]');if(!b)return;const D=mkData(),a=b.dataset.pl;
-  if(a==='s'){MK.fs=b.dataset.v;mkPl();mkDraw();return}
+  if(a==='s'){MK.fs=b.dataset.v;if(MK.fs!=='الكل')return $('mkpl').querySelector('[data-pl=one]')&&(mkPl(),mkOneGarment());mkSelSet([]);return}
   if(a==='uni'){MK.uni=!MK.uni;mkPl();mkDraw();return}
   if(a==='all')return mkSelSet(mkShown());
   if(a==='none')return mkSelSet([]);
-  if(a==='one'){const fs=MK.fs||'الكل',q=(D.src&&D.src.qty)||{},g=new Map();D.items.forEach((it,i)=>{if(fs==='الكل'||mkSz(it)===fs){const k=it.raw.kind+'|'+mkSz(it);g.set(k,[...(g.get(k)||[]),i])}});
-    const pick=[];let bad=0;g.forEach(l=>{const n=q[mkSz(D.items[l[0]])]||1;if(l.length%n)bad++;pick.push(...l.slice(0,Math.ceil(l.length/n)))});mkSelSet(pick);
-    return toast(Object.keys(q).length?'حُددت '+pick.length+' قطعة للباس واحد'+(bad?' — ⚠ '+bad+' أنواع عددها لا يقبل القسمة على الكمية':''):'ما لقيت الكميات فرأس الملف؛ حُددت كل القطع')}
+  if(a==='one')return mkOneGarment();
   if(a==='xplt'||a==='xdxf'){const idx=(MK.multi&&MK.multi.size?[...MK.multi]:[...mkShown()]).sort((x,y)=>x-y),l=idx.map(i=>D.items[i]).filter(Boolean);if(!l.length)return toast('لا توجد قطع');
     const txt=a==='xplt'?mkSelPlt(l):mkSelDxf(l),ext=a==='xplt'?'plt':'dxf',u=URL.createObjectURL(new Blob([txt])),k=document.createElement('a');k.href=u;k.download='patron_'+l.length+'pcs.'+ext;k.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('تم تجهيز '+l.length+' قطعة ('+ext.toUpperCase()+')')}};
 const mkClean=s=>String(s||'').replace(/[^\x20-\x7e]/g,'').replace(/;/g,'').trim();
